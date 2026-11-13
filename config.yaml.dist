@@ -1,0 +1,14 @@
+listen: 127.0.0.1:8080
+log:
+  level: info
+  dir: logs
+  file: app.log
+postgres:
+  dsn: postgres://app:app@127.0.0.1:5433/iam?sslmode=disable
+signing:
+  kek: MTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTE=
+console:
+  name: ""
+  client_secret: ""
+cors:
+  origins: []
