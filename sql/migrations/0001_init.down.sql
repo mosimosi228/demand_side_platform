@@ -1,0 +1,23 @@
+DROP TABLE IF EXISTS campaign_targets;
+DROP TABLE IF EXISTS native_creative_assets;
+DROP TABLE IF EXISTS native_creative_eventtrackers;
+DROP TABLE IF EXISTS native_asset_types;
+DROP TABLE IF EXISTS native_creative_settings;
+DROP TABLE IF EXISTS display_creative_settings;
+DROP TABLE IF EXISTS url_creative_settings;
+DROP TABLE IF EXISTS video_creative_settings;
+DROP TABLE IF EXISTS campaigns_creatives;
+DROP TABLE IF EXISTS campaign_limits;
+DROP TABLE IF EXISTS campaigns_auctions;
+DROP TABLE IF EXISTS campaigns;
+DROP TABLE IF EXISTS auctions;
+
+DROP TYPE IF EXISTS native_asset_kind;
+DROP TYPE IF EXISTS tab_behavior_type;
+DROP TYPE IF EXISTS payment_model_type;
+DROP TYPE IF EXISTS creative_rotation_type;
+DROP TYPE IF EXISTS auction_type;
+DROP TYPE IF EXISTS limit_type;
+DROP TYPE IF EXISTS status_type;
+DROP TYPE IF EXISTS iab_category_type;
+DROP TYPE IF EXISTS format_type;
