@@ -1,0 +1,31 @@
+openapi: 3.0.3
+info:
+  title: Demand
+  version: 0.1.0
+paths:
+  /api/v1/auctions/{id}/bid:
+    post:
+      operationId: runAuction
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: OpenRTB 2.x BidRequest
+      responses:
+        "200":
+          description: OpenRTB BidResponse
+        "204":
+          description: No bid
+        "400":
+          description: Validation error
+        "404":
+          description: Auction is not in the cache

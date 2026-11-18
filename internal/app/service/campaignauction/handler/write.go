@@ -1,0 +1,66 @@
+package handler
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"ad-network/demand/internal/app/service/campaignauction/command"
+	"ad-network/demand/internal/domain"
+	"ad-network/demand/internal/infra/cache"
+	"ad-network/demand/internal/infra/db"
+	"ad-network/demand/internal/infra/db/maps"
+	"github.com/google/uuid"
+	"github.com/mosimosi228/kit/eventbus"
+	"github.com/mosimosi228/kit/eventbuslocal"
+)
+
+// Register binds campaign-auction writes.
+func Register(b *eventbuslocal.Bus) {
+	b.RegisterWork(domain.EntityCampaignAuction, func(ctx context.Context, msg eventbus.Message) (any, error) {
+		switch op, _ := msg.Meta[domain.MetaOp].(string); op {
+		case domain.OpCreate:
+			return create(ctx, b, msg)
+		case domain.OpDelete:
+			return remove(ctx, b, msg)
+		default:
+			return nil, fmt.Errorf("campaign_auction: unknown op")
+		}
+	})
+	b.RegisterFanout(domain.EntityCampaignAuction, func(msg eventbus.Message) {
+		id, _ := msg.EntityID.(uuid.UUID)
+		cache.InvalidateAuction(id)
+	})
+}
+
+func create(ctx context.Context, b *eventbuslocal.Bus, msg eventbus.Message) (any, error) {
+	in, ok := msg.Meta[domain.MetaInput].(command.CreateInput)
+	if !ok {
+		return nil, errors.New("campaign_auction: bad input")
+	}
+	row, err := db.Q.CreateCampaignAuction(ctx, mapping.CreateCampaignAuctionParams{
+		AuctionID:  in.AuctionID,
+		CampaignID: in.CampaignID,
+	})
+	if err != nil {
+		return nil, db.MapWrite(err)
+	}
+	b.Fanout(eventbus.Message{Entity: domain.EntityCampaignAuction, EntityID: in.AuctionID})
+	return row, nil
+}
+
+func remove(ctx context.Context, b *eventbuslocal.Bus, msg eventbus.Message) (any, error) {
+	in, ok := msg.Meta[domain.MetaInput].(command.DeleteInput)
+	if !ok {
+		return nil, errors.New("campaign_auction: bad input")
+	}
+	n, err := db.Q.DeleteCampaignAuction(ctx, mapping.DeleteCampaignAuctionParams{
+		AuctionID:  in.AuctionID,
+		CampaignID: in.CampaignID,
+	})
+	if err = db.Removed(n, err); err != nil {
+		return nil, err
+	}
+	b.Fanout(eventbus.Message{Entity: domain.EntityCampaignAuction, EntityID: in.AuctionID})
+	return true, nil
+}

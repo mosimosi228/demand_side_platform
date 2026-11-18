@@ -45,7 +45,54 @@ func apiV1() http.Handler {
 	r := chi.NewRouter()
 	r.Use(render.SetContentType(render.ContentTypeJSON))
 	r.Route("/v1", func(r chi.Router) {
-		r.Get("/quota", handler.Quota.Reserve)
+		r.Post("/auctions", handler.CreateAuction)
+		r.With(mws.Paginate).Get("/auctions", handler.ListAuctions)
+		r.Delete("/auctions/{id}", handler.DeleteAuction)
+		r.Post("/auctions/{id}/bid", handler.RunAuction)
+
+		r.Post("/campaigns", handler.CreateCampaign)
+		r.With(mws.Paginate).Get("/campaigns", handler.ListCampaigns)
+		r.Delete("/campaigns/{id}", handler.DeleteCampaign)
+
+		r.Post("/campaign-auctions", handler.CreateCampaignAuction)
+		r.Get("/campaign-auctions", handler.ListCampaignAuctions)
+		r.Delete("/campaign-auctions/{auction_id}/{campaign_id}", handler.DeleteCampaignAuction)
+
+		r.Post("/campaign-limits", handler.CreateCampaignLimit)
+		r.Get("/campaign-limits", handler.ListCampaignLimits)
+		r.Delete("/campaign-limits/{id}", handler.DeleteCampaignLimit)
+
+		r.Post("/campaign-targets", handler.CreateCampaignTarget)
+		r.Get("/campaign-targets", handler.ListCampaignTargets)
+		r.Delete("/campaign-targets", handler.DeleteCampaignTarget)
+
+		r.Post("/creatives", handler.CreateCreative)
+		r.With(mws.Paginate).Get("/creatives", handler.ListCreatives)
+		r.Delete("/creatives/{id}", handler.DeleteCreative)
+
+		r.Post("/url-creative-settings", handler.CreateURLSettings)
+		r.Delete("/url-creative-settings/{creative_id}", handler.DeleteURLSettings)
+
+		r.Post("/video-creative-settings", handler.CreateVideoSettings)
+		r.Delete("/video-creative-settings/{creative_id}", handler.DeleteVideoSettings)
+
+		r.Post("/display-creative-settings", handler.CreateDisplaySettings)
+		r.Delete("/display-creative-settings/{creative_id}", handler.DeleteDisplaySettings)
+
+		r.Post("/native-creative-settings", handler.CreateNativeSettings)
+		r.Delete("/native-creative-settings/{creative_id}", handler.DeleteNativeSettings)
+
+		r.Post("/native-eventtrackers", handler.CreateNativeEventtracker)
+		r.Get("/native-eventtrackers", handler.ListNativeEventtrackers)
+		r.Delete("/native-eventtrackers/{id}", handler.DeleteNativeEventtracker)
+
+		r.Post("/native-asset-types", handler.CreateNativeAssetType)
+		r.Get("/native-asset-types", handler.ListNativeAssetTypes)
+		r.Delete("/native-asset-types/{id}", handler.DeleteNativeAssetType)
+
+		r.Post("/native-assets", handler.CreateNativeAsset)
+		r.Get("/native-assets", handler.ListNativeAssets)
+		r.Delete("/native-assets/{id}", handler.DeleteNativeAsset)
 	})
 
 	return r

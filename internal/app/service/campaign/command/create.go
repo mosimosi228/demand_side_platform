@@ -1,0 +1,45 @@
+package command
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"ad-network/demand/internal/app/bus"
+	"ad-network/demand/internal/domain"
+	"ad-network/demand/internal/infra/db/maps"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/mosimosi228/kit/eventbus"
+)
+
+// CreateInput is a new campaign.
+type CreateInput struct {
+	Title                pgtype.Text
+	Format               mapping.FormatType
+	Status               mapping.StatusType
+	PaymentModel         mapping.PaymentModelType
+	CreativeRotationType mapping.CreativeRotationType
+	Categories           []mapping.IabCategoryType
+}
+
+// Create stores a campaign and returns the row.
+func Create(ctx context.Context, in CreateInput) (*mapping.Campaign, error) {
+	if !in.Format.Valid() || !in.Status.Valid() || !in.PaymentModel.Valid() || !in.CreativeRotationType.Valid() {
+		return nil, fmt.Errorf("%w: campaign enum", domain.ErrValidation)
+	}
+	res, err := bus.Submit(ctx, eventbus.Message{
+		Entity: domain.EntityCampaign,
+		Meta: map[string]any{
+			domain.MetaOp:    domain.OpCreate,
+			domain.MetaInput: in,
+		},
+	})
+	if err != nil {
+		return nil, err
+	}
+	row, ok := res.(*mapping.Campaign)
+	if !ok || row == nil {
+		return nil, errors.New("campaign: empty result")
+	}
+	return row, nil
+}

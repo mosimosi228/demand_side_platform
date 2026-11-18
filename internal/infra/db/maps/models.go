@@ -5,143 +5,926 @@
 package mapping
 
 import (
+	"database/sql/driver"
 	"encoding/json"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
-type AuditLog struct {
-	ID        uuid.UUID       `json:"id"`
-	ProjectID uuid.UUID       `json:"project_id"`
-	UserID    *uuid.UUID      `json:"user_id"`
-	Event     string          `json:"event"`
-	Meta      json.RawMessage `json:"meta"`
-	CreatedAt time.Time       `json:"created_at"`
+type AuctionType string
+
+const (
+	AuctionTypePmp AuctionType = "pmp"
+	AuctionTypeOa  AuctionType = "oa"
+	AuctionTypePg  AuctionType = "pg"
+)
+
+func (e *AuctionType) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = AuctionType(s)
+	case string:
+		*e = AuctionType(s)
+	default:
+		return fmt.Errorf("unsupported scan type for AuctionType: %T", src)
+	}
+	return nil
 }
 
-type Client struct {
-	ID           uuid.UUID `json:"id"`
-	ProjectID    uuid.UUID `json:"project_id"`
-	ClientID     string    `json:"client_id"`
-	Type         string    `json:"type"`
-	RedirectUris []string  `json:"redirect_uris"`
-	SecretHash   *string   `json:"secret_hash"`
+type NullAuctionType struct {
+	AuctionType AuctionType `json:"auction_type"`
+	Valid       bool        `json:"valid"` // Valid is true if AuctionType is not NULL
 }
 
-type Credential struct {
+// Scan implements the Scanner interface.
+func (ns *NullAuctionType) Scan(value interface{}) error {
+	if value == nil {
+		ns.AuctionType, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.AuctionType.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullAuctionType) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.AuctionType), nil
+}
+
+func (e AuctionType) Valid() bool {
+	switch e {
+	case AuctionTypePmp,
+		AuctionTypeOa,
+		AuctionTypePg:
+		return true
+	}
+	return false
+}
+
+func AllAuctionTypeValues() []AuctionType {
+	return []AuctionType{
+		AuctionTypePmp,
+		AuctionTypeOa,
+		AuctionTypePg,
+	}
+}
+
+type CampaignListKind string
+
+const (
+	CampaignListKindWhitelist CampaignListKind = "whitelist"
+	CampaignListKindBlacklist CampaignListKind = "blacklist"
+)
+
+func (e *CampaignListKind) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = CampaignListKind(s)
+	case string:
+		*e = CampaignListKind(s)
+	default:
+		return fmt.Errorf("unsupported scan type for CampaignListKind: %T", src)
+	}
+	return nil
+}
+
+type NullCampaignListKind struct {
+	CampaignListKind CampaignListKind `json:"campaign_list_kind"`
+	Valid            bool             `json:"valid"` // Valid is true if CampaignListKind is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullCampaignListKind) Scan(value interface{}) error {
+	if value == nil {
+		ns.CampaignListKind, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.CampaignListKind.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullCampaignListKind) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.CampaignListKind), nil
+}
+
+func (e CampaignListKind) Valid() bool {
+	switch e {
+	case CampaignListKindWhitelist,
+		CampaignListKindBlacklist:
+		return true
+	}
+	return false
+}
+
+func AllCampaignListKindValues() []CampaignListKind {
+	return []CampaignListKind{
+		CampaignListKindWhitelist,
+		CampaignListKindBlacklist,
+	}
+}
+
+type CampaignListType string
+
+const (
+	CampaignListTypeIp     CampaignListType = "ip"
+	CampaignListTypeSite   CampaignListType = "site"
+	CampaignListTypeSpot   CampaignListType = "spot"
+	CampaignListTypeDomain CampaignListType = "domain"
+	CampaignListTypeSource CampaignListType = "source"
+)
+
+func (e *CampaignListType) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = CampaignListType(s)
+	case string:
+		*e = CampaignListType(s)
+	default:
+		return fmt.Errorf("unsupported scan type for CampaignListType: %T", src)
+	}
+	return nil
+}
+
+type NullCampaignListType struct {
+	CampaignListType CampaignListType `json:"campaign_list_type"`
+	Valid            bool             `json:"valid"` // Valid is true if CampaignListType is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullCampaignListType) Scan(value interface{}) error {
+	if value == nil {
+		ns.CampaignListType, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.CampaignListType.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullCampaignListType) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.CampaignListType), nil
+}
+
+func (e CampaignListType) Valid() bool {
+	switch e {
+	case CampaignListTypeIp,
+		CampaignListTypeSite,
+		CampaignListTypeSpot,
+		CampaignListTypeDomain,
+		CampaignListTypeSource:
+		return true
+	}
+	return false
+}
+
+func AllCampaignListTypeValues() []CampaignListType {
+	return []CampaignListType{
+		CampaignListTypeIp,
+		CampaignListTypeSite,
+		CampaignListTypeSpot,
+		CampaignListTypeDomain,
+		CampaignListTypeSource,
+	}
+}
+
+type CreativeRotationType string
+
+const (
+	CreativeRotationTypeRandom   CreativeRotationType = "random"
+	CreativeRotationTypeWeight   CreativeRotationType = "weight"
+	CreativeRotationTypeCtrBased CreativeRotationType = "ctr_based"
+)
+
+func (e *CreativeRotationType) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = CreativeRotationType(s)
+	case string:
+		*e = CreativeRotationType(s)
+	default:
+		return fmt.Errorf("unsupported scan type for CreativeRotationType: %T", src)
+	}
+	return nil
+}
+
+type NullCreativeRotationType struct {
+	CreativeRotationType CreativeRotationType `json:"creative_rotation_type"`
+	Valid                bool                 `json:"valid"` // Valid is true if CreativeRotationType is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullCreativeRotationType) Scan(value interface{}) error {
+	if value == nil {
+		ns.CreativeRotationType, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.CreativeRotationType.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullCreativeRotationType) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.CreativeRotationType), nil
+}
+
+func (e CreativeRotationType) Valid() bool {
+	switch e {
+	case CreativeRotationTypeRandom,
+		CreativeRotationTypeWeight,
+		CreativeRotationTypeCtrBased:
+		return true
+	}
+	return false
+}
+
+func AllCreativeRotationTypeValues() []CreativeRotationType {
+	return []CreativeRotationType{
+		CreativeRotationTypeRandom,
+		CreativeRotationTypeWeight,
+		CreativeRotationTypeCtrBased,
+	}
+}
+
+type FormatType string
+
+const (
+	FormatTypeUrl     FormatType = "url"
+	FormatTypeVideo   FormatType = "video"
+	FormatTypeNative  FormatType = "native"
+	FormatTypeDisplay FormatType = "display"
+)
+
+func (e *FormatType) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = FormatType(s)
+	case string:
+		*e = FormatType(s)
+	default:
+		return fmt.Errorf("unsupported scan type for FormatType: %T", src)
+	}
+	return nil
+}
+
+type NullFormatType struct {
+	FormatType FormatType `json:"format_type"`
+	Valid      bool       `json:"valid"` // Valid is true if FormatType is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullFormatType) Scan(value interface{}) error {
+	if value == nil {
+		ns.FormatType, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.FormatType.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullFormatType) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.FormatType), nil
+}
+
+func (e FormatType) Valid() bool {
+	switch e {
+	case FormatTypeUrl,
+		FormatTypeVideo,
+		FormatTypeNative,
+		FormatTypeDisplay:
+		return true
+	}
+	return false
+}
+
+func AllFormatTypeValues() []FormatType {
+	return []FormatType{
+		FormatTypeUrl,
+		FormatTypeVideo,
+		FormatTypeNative,
+		FormatTypeDisplay,
+	}
+}
+
+type IabCategoryType string
+
+const (
+	IabCategoryTypeIAB24  IabCategoryType = "IAB24"
+	IabCategoryTypeIAB253 IabCategoryType = "IAB25-3"
+	IabCategoryTypeIAB19  IabCategoryType = "IAB19"
+	IabCategoryTypeIAB18  IabCategoryType = "IAB18"
+	IabCategoryTypeIAB17  IabCategoryType = "IAB17"
+	IabCategoryTypeIAB16  IabCategoryType = "IAB16"
+	IabCategoryTypeIAB15  IabCategoryType = "IAB15"
+	IabCategoryTypeIAB14  IabCategoryType = "IAB14"
+	IabCategoryTypeIAB13  IabCategoryType = "IAB13"
+	IabCategoryTypeIAB12  IabCategoryType = "IAB12"
+	IabCategoryTypeIAB9   IabCategoryType = "IAB9"
+	IabCategoryTypeIAB8   IabCategoryType = "IAB8"
+	IabCategoryTypeIAB7   IabCategoryType = "IAB7"
+	IabCategoryTypeIAB3   IabCategoryType = "IAB3"
+	IabCategoryTypeIAB2   IabCategoryType = "IAB2"
+)
+
+func (e *IabCategoryType) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = IabCategoryType(s)
+	case string:
+		*e = IabCategoryType(s)
+	default:
+		return fmt.Errorf("unsupported scan type for IabCategoryType: %T", src)
+	}
+	return nil
+}
+
+type NullIabCategoryType struct {
+	IabCategoryType IabCategoryType `json:"iab_category_type"`
+	Valid           bool            `json:"valid"` // Valid is true if IabCategoryType is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullIabCategoryType) Scan(value interface{}) error {
+	if value == nil {
+		ns.IabCategoryType, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.IabCategoryType.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullIabCategoryType) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.IabCategoryType), nil
+}
+
+func (e IabCategoryType) Valid() bool {
+	switch e {
+	case IabCategoryTypeIAB24,
+		IabCategoryTypeIAB253,
+		IabCategoryTypeIAB19,
+		IabCategoryTypeIAB18,
+		IabCategoryTypeIAB17,
+		IabCategoryTypeIAB16,
+		IabCategoryTypeIAB15,
+		IabCategoryTypeIAB14,
+		IabCategoryTypeIAB13,
+		IabCategoryTypeIAB12,
+		IabCategoryTypeIAB9,
+		IabCategoryTypeIAB8,
+		IabCategoryTypeIAB7,
+		IabCategoryTypeIAB3,
+		IabCategoryTypeIAB2:
+		return true
+	}
+	return false
+}
+
+func AllIabCategoryTypeValues() []IabCategoryType {
+	return []IabCategoryType{
+		IabCategoryTypeIAB24,
+		IabCategoryTypeIAB253,
+		IabCategoryTypeIAB19,
+		IabCategoryTypeIAB18,
+		IabCategoryTypeIAB17,
+		IabCategoryTypeIAB16,
+		IabCategoryTypeIAB15,
+		IabCategoryTypeIAB14,
+		IabCategoryTypeIAB13,
+		IabCategoryTypeIAB12,
+		IabCategoryTypeIAB9,
+		IabCategoryTypeIAB8,
+		IabCategoryTypeIAB7,
+		IabCategoryTypeIAB3,
+		IabCategoryTypeIAB2,
+	}
+}
+
+type LimitType string
+
+const (
+	LimitTypeMoneyDay LimitType = "money_day"
+	LimitTypeShowDay  LimitType = "show_day"
+	LimitTypeClickDay LimitType = "click_day"
+	LimitTypeMoneyAll LimitType = "money_all"
+	LimitTypeClickAll LimitType = "click_all"
+	LimitTypeShowAll  LimitType = "show_all"
+)
+
+func (e *LimitType) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = LimitType(s)
+	case string:
+		*e = LimitType(s)
+	default:
+		return fmt.Errorf("unsupported scan type for LimitType: %T", src)
+	}
+	return nil
+}
+
+type NullLimitType struct {
+	LimitType LimitType `json:"limit_type"`
+	Valid     bool      `json:"valid"` // Valid is true if LimitType is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullLimitType) Scan(value interface{}) error {
+	if value == nil {
+		ns.LimitType, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.LimitType.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullLimitType) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.LimitType), nil
+}
+
+func (e LimitType) Valid() bool {
+	switch e {
+	case LimitTypeMoneyDay,
+		LimitTypeShowDay,
+		LimitTypeClickDay,
+		LimitTypeMoneyAll,
+		LimitTypeClickAll,
+		LimitTypeShowAll:
+		return true
+	}
+	return false
+}
+
+func AllLimitTypeValues() []LimitType {
+	return []LimitType{
+		LimitTypeMoneyDay,
+		LimitTypeShowDay,
+		LimitTypeClickDay,
+		LimitTypeMoneyAll,
+		LimitTypeClickAll,
+		LimitTypeShowAll,
+	}
+}
+
+type NativeAssetKind string
+
+const (
+	NativeAssetKindTitle      NativeAssetKind = "title"
+	NativeAssetKindText       NativeAssetKind = "text"
+	NativeAssetKindSponsored  NativeAssetKind = "sponsored"
+	NativeAssetKindCta        NativeAssetKind = "cta"
+	NativeAssetKindRating     NativeAssetKind = "rating"
+	NativeAssetKindLikes      NativeAssetKind = "likes"
+	NativeAssetKindDownloads  NativeAssetKind = "downloads"
+	NativeAssetKindPrice      NativeAssetKind = "price"
+	NativeAssetKindSalePrice  NativeAssetKind = "sale_price"
+	NativeAssetKindPhone      NativeAssetKind = "phone"
+	NativeAssetKindAddress    NativeAssetKind = "address"
+	NativeAssetKindDisplayUrl NativeAssetKind = "display_url"
+	NativeAssetKindHtml       NativeAssetKind = "html"
+	NativeAssetKindIcon       NativeAssetKind = "icon"
+	NativeAssetKindImage      NativeAssetKind = "image"
+	NativeAssetKindVideo      NativeAssetKind = "video"
+)
+
+func (e *NativeAssetKind) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = NativeAssetKind(s)
+	case string:
+		*e = NativeAssetKind(s)
+	default:
+		return fmt.Errorf("unsupported scan type for NativeAssetKind: %T", src)
+	}
+	return nil
+}
+
+type NullNativeAssetKind struct {
+	NativeAssetKind NativeAssetKind `json:"native_asset_kind"`
+	Valid           bool            `json:"valid"` // Valid is true if NativeAssetKind is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullNativeAssetKind) Scan(value interface{}) error {
+	if value == nil {
+		ns.NativeAssetKind, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.NativeAssetKind.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullNativeAssetKind) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.NativeAssetKind), nil
+}
+
+func (e NativeAssetKind) Valid() bool {
+	switch e {
+	case NativeAssetKindTitle,
+		NativeAssetKindText,
+		NativeAssetKindSponsored,
+		NativeAssetKindCta,
+		NativeAssetKindRating,
+		NativeAssetKindLikes,
+		NativeAssetKindDownloads,
+		NativeAssetKindPrice,
+		NativeAssetKindSalePrice,
+		NativeAssetKindPhone,
+		NativeAssetKindAddress,
+		NativeAssetKindDisplayUrl,
+		NativeAssetKindHtml,
+		NativeAssetKindIcon,
+		NativeAssetKindImage,
+		NativeAssetKindVideo:
+		return true
+	}
+	return false
+}
+
+func AllNativeAssetKindValues() []NativeAssetKind {
+	return []NativeAssetKind{
+		NativeAssetKindTitle,
+		NativeAssetKindText,
+		NativeAssetKindSponsored,
+		NativeAssetKindCta,
+		NativeAssetKindRating,
+		NativeAssetKindLikes,
+		NativeAssetKindDownloads,
+		NativeAssetKindPrice,
+		NativeAssetKindSalePrice,
+		NativeAssetKindPhone,
+		NativeAssetKindAddress,
+		NativeAssetKindDisplayUrl,
+		NativeAssetKindHtml,
+		NativeAssetKindIcon,
+		NativeAssetKindImage,
+		NativeAssetKindVideo,
+	}
+}
+
+type PaymentModelType string
+
+const (
+	PaymentModelTypePerShow  PaymentModelType = "per_show"
+	PaymentModelTypePerClick PaymentModelType = "per_click"
+)
+
+func (e *PaymentModelType) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = PaymentModelType(s)
+	case string:
+		*e = PaymentModelType(s)
+	default:
+		return fmt.Errorf("unsupported scan type for PaymentModelType: %T", src)
+	}
+	return nil
+}
+
+type NullPaymentModelType struct {
+	PaymentModelType PaymentModelType `json:"payment_model_type"`
+	Valid            bool             `json:"valid"` // Valid is true if PaymentModelType is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullPaymentModelType) Scan(value interface{}) error {
+	if value == nil {
+		ns.PaymentModelType, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.PaymentModelType.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullPaymentModelType) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.PaymentModelType), nil
+}
+
+func (e PaymentModelType) Valid() bool {
+	switch e {
+	case PaymentModelTypePerShow,
+		PaymentModelTypePerClick:
+		return true
+	}
+	return false
+}
+
+func AllPaymentModelTypeValues() []PaymentModelType {
+	return []PaymentModelType{
+		PaymentModelTypePerShow,
+		PaymentModelTypePerClick,
+	}
+}
+
+type StatusType string
+
+const (
+	StatusTypeActive    StatusType = "active"
+	StatusTypeInactive  StatusType = "inactive"
+	StatusTypeBlocked   StatusType = "blocked"
+	StatusTypeDeleted   StatusType = "deleted"
+	StatusTypeModerated StatusType = "moderated"
+)
+
+func (e *StatusType) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = StatusType(s)
+	case string:
+		*e = StatusType(s)
+	default:
+		return fmt.Errorf("unsupported scan type for StatusType: %T", src)
+	}
+	return nil
+}
+
+type NullStatusType struct {
+	StatusType StatusType `json:"status_type"`
+	Valid      bool       `json:"valid"` // Valid is true if StatusType is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullStatusType) Scan(value interface{}) error {
+	if value == nil {
+		ns.StatusType, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.StatusType.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullStatusType) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.StatusType), nil
+}
+
+func (e StatusType) Valid() bool {
+	switch e {
+	case StatusTypeActive,
+		StatusTypeInactive,
+		StatusTypeBlocked,
+		StatusTypeDeleted,
+		StatusTypeModerated:
+		return true
+	}
+	return false
+}
+
+func AllStatusTypeValues() []StatusType {
+	return []StatusType{
+		StatusTypeActive,
+		StatusTypeInactive,
+		StatusTypeBlocked,
+		StatusTypeDeleted,
+		StatusTypeModerated,
+	}
+}
+
+type TabBehaviorType string
+
+const (
+	TabBehaviorTypeRedirect302      TabBehaviorType = "redirect_302"
+	TabBehaviorTypeIntermediatePage TabBehaviorType = "intermediate_page"
+)
+
+func (e *TabBehaviorType) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = TabBehaviorType(s)
+	case string:
+		*e = TabBehaviorType(s)
+	default:
+		return fmt.Errorf("unsupported scan type for TabBehaviorType: %T", src)
+	}
+	return nil
+}
+
+type NullTabBehaviorType struct {
+	TabBehaviorType TabBehaviorType `json:"tab_behavior_type"`
+	Valid           bool            `json:"valid"` // Valid is true if TabBehaviorType is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullTabBehaviorType) Scan(value interface{}) error {
+	if value == nil {
+		ns.TabBehaviorType, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.TabBehaviorType.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullTabBehaviorType) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.TabBehaviorType), nil
+}
+
+func (e TabBehaviorType) Valid() bool {
+	switch e {
+	case TabBehaviorTypeRedirect302,
+		TabBehaviorTypeIntermediatePage:
+		return true
+	}
+	return false
+}
+
+func AllTabBehaviorTypeValues() []TabBehaviorType {
+	return []TabBehaviorType{
+		TabBehaviorTypeRedirect302,
+		TabBehaviorTypeIntermediatePage,
+	}
+}
+
+type Auction struct {
+	ID           uuid.UUID         `json:"id"`
+	Title        pgtype.Text       `json:"title"`
+	Format       FormatType        `json:"format"`
+	Type         AuctionType       `json:"type"`
+	Status       StatusType        `json:"status"`
+	FloorPrice   float64           `json:"floor_price"`
+	IsFixedPrice bool              `json:"is_fixed_price"`
+	PaymentModel PaymentModelType  `json:"payment_model"`
+	RateWindow   int32             `json:"rate_window"`
+	RateLimit    int32             `json:"rate_limit"`
+	Categories   []IabCategoryType `json:"categories"`
+	CreatedAt    time.Time         `json:"created_at"`
+	UpdatedAt    time.Time         `json:"updated_at"`
+}
+
+type Campaign struct {
+	ID                   uuid.UUID            `json:"id"`
+	BitID                int32                `json:"bit_id"`
+	Title                pgtype.Text          `json:"title"`
+	Format               FormatType           `json:"format"`
+	Status               StatusType           `json:"status"`
+	PaymentModel         PaymentModelType     `json:"payment_model"`
+	CreativeRotationType CreativeRotationType `json:"creative_rotation_type"`
+	Categories           []IabCategoryType    `json:"categories"`
+	CreatedAt            time.Time            `json:"created_at"`
+	UpdatedAt            time.Time            `json:"updated_at"`
+}
+
+type CampaignLimit struct {
 	ID         uuid.UUID `json:"id"`
-	UserID     uuid.UUID `json:"user_id"`
-	Type       string    `json:"type"`
-	SecretHash string    `json:"secret_hash"`
+	CampaignID uuid.UUID `json:"campaign_id"`
+	LimitType  LimitType `json:"limit_type"`
+	LimitValue int64     `json:"limit_value"`
+	CreatedAt  time.Time `json:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at"`
+}
+
+type CampaignList struct {
+	CampaignID uuid.UUID        `json:"campaign_id"`
+	Kind       CampaignListKind `json:"kind"`
+	Type       CampaignListType `json:"type"`
+	Value      string           `json:"value"`
+}
+
+type CampaignTarget struct {
+	CampaignID uuid.UUID `json:"campaign_id"`
+	Dimension  string    `json:"dimension"`
+	TargetFlag int64     `json:"target_flag"`
+	IsExclude  bool      `json:"is_exclude"`
 	CreatedAt  time.Time `json:"created_at"`
 }
 
-type Identity struct {
-	ID       uuid.UUID `json:"id"`
-	UserID   uuid.UUID `json:"user_id"`
-	Provider string    `json:"provider"`
-	Subject  string    `json:"subject"`
+type CampaignsAuction struct {
+	AuctionID  uuid.UUID `json:"auction_id"`
+	CampaignID uuid.UUID `json:"campaign_id"`
 }
 
-type Invitation struct {
-	ID        uuid.UUID `json:"id"`
-	OrgID     uuid.UUID `json:"org_id"`
-	Email     string    `json:"email"`
-	RoleID    uuid.UUID `json:"role_id"`
-	TokenHash string    `json:"token_hash"`
-	ExpiresAt time.Time `json:"expires_at"`
-}
-
-type Membership struct {
-	ID     uuid.UUID `json:"id"`
-	OrgID  uuid.UUID `json:"org_id"`
-	UserID uuid.UUID `json:"user_id"`
-	RoleID uuid.UUID `json:"role_id"`
-	Status string    `json:"status"`
-}
-
-type Organization struct {
-	ID        uuid.UUID  `json:"id"`
-	ProjectID uuid.UUID  `json:"project_id"`
-	Name      string     `json:"name"`
-	Type      string     `json:"type"`
-	ParentID  *uuid.UUID `json:"parent_id"`
-	Status    string     `json:"status"`
-}
-
-type Project struct {
-	ID        uuid.UUID       `json:"id"`
-	Slug      string          `json:"slug"`
-	Name      string          `json:"name"`
-	Status    string          `json:"status"`
-	Settings  json.RawMessage `json:"settings"`
-	CreatedAt time.Time       `json:"created_at"`
-}
-
-type ProjectUser struct {
-	ProjectID uuid.UUID       `json:"project_id"`
-	UserID    uuid.UUID       `json:"user_id"`
-	Status    string          `json:"status"`
-	Profile   json.RawMessage `json:"profile"`
-	CreatedAt time.Time       `json:"created_at"`
-}
-
-type RefreshToken struct {
+type CampaignsCreative struct {
 	ID         uuid.UUID  `json:"id"`
-	SessionID  uuid.UUID  `json:"session_id"`
-	TokenHash  string     `json:"token_hash"`
-	ExpiresAt  time.Time  `json:"expires_at"`
-	ReplacedBy *uuid.UUID `json:"replaced_by"`
+	CampaignID uuid.UUID  `json:"campaign_id"`
+	Status     StatusType `json:"status"`
+	Weight     int32      `json:"weight"`
+	StartAt    time.Time  `json:"start_at"`
+	EndAt      *time.Time `json:"end_at"`
+	TargetUrl  string     `json:"target_url"`
+	Adomain    []string   `json:"adomain"`
+	CreatedAt  time.Time  `json:"created_at"`
+	UpdatedAt  time.Time  `json:"updated_at"`
 }
 
-type Role struct {
-	ID        uuid.UUID `json:"id"`
-	ProjectID uuid.UUID `json:"project_id"`
-	Name      string    `json:"name"`
-	IsSystem  bool      `json:"is_system"`
+type DisplayCreativeSetting struct {
+	CreativeID  uuid.UUID       `json:"creative_id"`
+	Width       int32           `json:"width"`
+	Height      int32           `json:"height"`
+	ImageUrl    *string         `json:"image_url"`
+	MimeType    *string         `json:"mime_type"`
+	AltText     *string         `json:"alt_text"`
+	IframeUrl   *string         `json:"iframe_url"`
+	RedirectUrl *string         `json:"redirect_url"`
+	Pixels      json.RawMessage `json:"pixels"`
 }
 
-type RolePermission struct {
-	RoleID     uuid.UUID `json:"role_id"`
-	Permission string    `json:"permission"`
+type NativeAssetType struct {
+	ID        uuid.UUID       `json:"id"`
+	AuctionID *uuid.UUID      `json:"auction_id"`
+	Code      int32           `json:"code"`
+	Kind      NativeAssetKind `json:"kind"`
+	Name      string          `json:"name"`
+	CreatedAt time.Time       `json:"created_at"`
 }
 
-type ServiceAccount struct {
+type NativeCreativeAsset struct {
+	ID          uuid.UUID       `json:"id"`
+	CreativeID  uuid.UUID       `json:"creative_id"`
+	AssetTypeID uuid.UUID       `json:"asset_type_id"`
+	Kind        NativeAssetKind `json:"kind"`
+	Position    int32           `json:"position"`
+	Required    bool            `json:"required"`
+	TextValue   *string         `json:"text_value"`
+	NumberValue pgtype.Numeric  `json:"number_value"`
+	ImageUrl    *string         `json:"image_url"`
+	ImageWidth  pgtype.Int4     `json:"image_width"`
+	ImageHeight pgtype.Int4     `json:"image_height"`
+	MimeType    *string         `json:"mime_type"`
+	VastUrl     *string         `json:"vast_url"`
+	CreatedAt   time.Time       `json:"created_at"`
+	UpdatedAt   time.Time       `json:"updated_at"`
+}
+
+type NativeCreativeEventtracker struct {
 	ID         uuid.UUID `json:"id"`
-	ProjectID  uuid.UUID `json:"project_id"`
-	Name       string    `json:"name"`
-	SecretHash string    `json:"secret_hash"`
+	CreativeID uuid.UUID `json:"creative_id"`
+	Event      int32     `json:"event"`
+	Method     int32     `json:"method"`
+	Url        string    `json:"url"`
+	CreatedAt  time.Time `json:"created_at"`
 }
 
-type Session struct {
+type NativeCreativeSetting struct {
+	CreativeID    uuid.UUID `json:"creative_id"`
+	NativeVersion string    `json:"native_version"`
+	LinkUrl       string    `json:"link_url"`
+	Clicktrackers []string  `json:"clicktrackers"`
+}
+
+type Source struct {
 	ID        uuid.UUID  `json:"id"`
-	UserID    uuid.UUID  `json:"user_id"`
-	ProjectID uuid.UUID  `json:"project_id"`
-	ClientID  uuid.UUID  `json:"client_id"`
-	Ip        *string    `json:"ip"`
-	UserAgent *string    `json:"user_agent"`
-	ExpiresAt time.Time  `json:"expires_at"`
-	RevokedAt *time.Time `json:"revoked_at"`
-	OrgID     uuid.UUID  `json:"org_id"`
+	SourceID  string     `json:"source_id"`
+	Name      string     `json:"name"`
+	Status    StatusType `json:"status"`
+	CreatedAt time.Time  `json:"created_at"`
+	UpdatedAt time.Time  `json:"updated_at"`
 }
 
-type SigningKey struct {
-	ID            uuid.UUID  `json:"id"`
-	ProjectID     *uuid.UUID `json:"project_id"`
-	Kid           string     `json:"kid"`
-	Alg           string     `json:"alg"`
-	PublicKey     string     `json:"public_key"`
-	PrivateKeyEnc []byte     `json:"private_key_enc"`
-	Status        string     `json:"status"`
+type UrlCreativeSetting struct {
+	CreativeID  uuid.UUID       `json:"creative_id"`
+	RedirectUrl string          `json:"redirect_url"`
+	TabBehavior TabBehaviorType `json:"tab_behavior"`
 }
 
-type User struct {
-	ID            uuid.UUID  `json:"id"`
-	Email         string     `json:"email"`
-	EmailVerified bool       `json:"email_verified"`
-	Status        string     `json:"status"`
-	CreatedAt     time.Time  `json:"created_at"`
-	LastLoginAt   *time.Time `json:"last_login_at"`
-	Username      string     `json:"username"`
+type VideoCreativeSetting struct {
+	CreativeID  uuid.UUID       `json:"creative_id"`
+	VastUrl     string          `json:"vast_url"`
+	MimeTypes   []string        `json:"mime_types"`
+	Duration    pgtype.Int4     `json:"duration"`
+	Width       pgtype.Int4     `json:"width"`
+	Height      pgtype.Int4     `json:"height"`
+	SkipAfter   int32           `json:"skip_after"`
+	RedirectUrl *string         `json:"redirect_url"`
+	IsVpaid     bool            `json:"is_vpaid"`
+	Pixels      json.RawMessage `json:"pixels"`
 }

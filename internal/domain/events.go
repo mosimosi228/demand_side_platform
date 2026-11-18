@@ -12,6 +12,7 @@ var (
 	ErrRefresh      = errors.New("refresh")
 	ErrNoSigningKey = errors.New("signing key")
 	ErrInUse        = errors.New("in use")
+	ErrNoBid        = errors.New("no bid")
 )
 
 // InUseError names the table that still references the row.
@@ -33,19 +34,32 @@ func (e *InUseError) Unwrap() error {
 }
 
 const (
-	EntityProject        = "project"
-	EntityUser           = "user"
-	EntityCredential     = "credential"
-	EntityIdentity       = "identity"
-	EntityProjectUser    = "project_user"
-	EntityOrganization   = "organization"
-	EntityRole           = "role"
-	EntityRolePermission = "role_permission"
-	EntityMembership     = "membership"
-	EntityClient         = "client"
-	EntitySigningKey     = "signing_key"
-	EntitySession        = "session"
-	EntityTimeline       = "timeline"
+	EntityProject                    = "project"
+	EntityUser                       = "user"
+	EntityCredential                 = "credential"
+	EntityIdentity                   = "identity"
+	EntityProjectUser                = "project_user"
+	EntityOrganization               = "organization"
+	EntityRole                       = "role"
+	EntityRolePermission             = "role_permission"
+	EntityMembership                 = "membership"
+	EntityClient                     = "client"
+	EntitySigningKey                 = "signing_key"
+	EntitySession                    = "session"
+	EntityTimeline                   = "timeline"
+	EntityAuction                    = "auction"
+	EntityCampaign                   = "campaign"
+	EntityCampaignAuction            = "campaign_auction"
+	EntityCampaignLimit              = "campaign_limit"
+	EntityCreative                   = "creative"
+	EntityVideoCreativeSettings      = "video_creative_settings"
+	EntityURLCreativeSettings        = "url_creative_settings"
+	EntityDisplayCreativeSettings    = "display_creative_settings"
+	EntityNativeCreativeSettings     = "native_creative_settings"
+	EntityNativeCreativeEventtracker = "native_creative_eventtracker"
+	EntityNativeAssetType            = "native_asset_type"
+	EntityNativeCreativeAsset        = "native_creative_asset"
+	EntityCampaignTarget             = "campaign_target"
 
 	MetaOp     = "op"
 	MetaInput  = "input"

@@ -6,7 +6,6 @@ import (
 
 	"ad-network/demand/internal/app/delivery/http/answer"
 	"ad-network/demand/internal/app/delivery/http/query"
-	"github.com/go-chi/render"
 	"github.com/mosimosi228/kit/http_processor"
 )
 
@@ -15,7 +14,7 @@ func Paginate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var q query.Paginate
 		if err := http_processor.GetSafeQuery(&q)(r); err != nil {
-			_ = render.Render(w, r, answer.ErrCode(http.StatusBadRequest, "validation", err.Error()))
+			answer.Validation(w, r, err)
 			return
 		}
 		ctx := r.Context()

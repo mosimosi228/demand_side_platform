@@ -3,11 +3,29 @@ package app
 import (
 	"ad-network/demand/internal/app/bus"
 	httpdelivery "ad-network/demand/internal/app/delivery/http"
+	auctionfilter "ad-network/demand/internal/app/service/auction/filter"
+	auctionhandler "ad-network/demand/internal/app/service/auction/handler"
+	campaignhandler "ad-network/demand/internal/app/service/campaign/handler"
+	campaignauctionhandler "ad-network/demand/internal/app/service/campaignauction/handler"
+	campaignlimithandler "ad-network/demand/internal/app/service/campaignlimit/handler"
+	"ad-network/demand/internal/app/service/campaignlist"
+	campaigntargethandler "ad-network/demand/internal/app/service/campaigntarget/handler"
+	creativehandler "ad-network/demand/internal/app/service/creative/handler"
+	displaysettingshandler "ad-network/demand/internal/app/service/displaysettings/handler"
+	nativeassethandler "ad-network/demand/internal/app/service/nativeasset/handler"
+	nativeassettypehandler "ad-network/demand/internal/app/service/nativeassettype/handler"
+	nativeeventtrackerhandler "ad-network/demand/internal/app/service/nativeeventtracker/handler"
+	nativesettingshandler "ad-network/demand/internal/app/service/nativesettings/handler"
+	"ad-network/demand/internal/app/service/targetfilter/bitmap"
+	urlsettingshandler "ad-network/demand/internal/app/service/urlsettings/handler"
+	videosettingshandler "ad-network/demand/internal/app/service/videosettings/handler"
 	"ad-network/demand/internal/config"
 	infracache "ad-network/demand/internal/infra/cache"
+	"ad-network/demand/internal/infra/db"
 	"context"
 	"errors"
 	"github.com/mosimosi228/kit/eventbuslocal"
+	"github.com/mosimosi228/kit/postgres"
 	"log/slog"
 	"net/http"
 	"time"
@@ -15,27 +33,45 @@ import (
 
 // Run checks migrations, then serves HTTP until ctx is canceled.
 func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
-	//if db.HasMigrations() {
-	//	if err := postgres.RequireMigrated(db.MigrateOptions(cfg.Postgres.DSN)); err != nil {
-	//		return err
-	//	}
-	//}
+	if db.HasMigrations() {
+		if err := postgres.RequireMigrated(db.MigrateOptions(cfg.Postgres.DSN)); err != nil {
+			return err
+		}
+	}
 
-	//pool, err := postgres.Open(ctx, postgres.Options{DSN: cfg.Postgres.DSN})
+	pool, err := postgres.Open(ctx, postgres.Options{DSN: cfg.Postgres.DSN})
 
-	//if err != nil {
-	//	return err
-	//}
+	if err != nil {
+		return err
+	}
 
-	//defer pool.Close()
-	//db.Set(pool)
+	defer pool.Close()
+	db.Set(pool)
 	infracache.Init()
+
+	if err = campaignlist.Reload(ctx); err != nil {
+		return err
+	}
 
 	b := eventbuslocal.Open(eventbuslocal.Options{})
 	defer b.Close()
 
 	bus.Set(b)
-	//projecthandler.Register(b)
+	auctionhandler.Register(b)
+	campaignhandler.Register(b)
+	campaignauctionhandler.Register(b)
+	campaignlimithandler.Register(b)
+	campaigntargethandler.Register(b)
+	creativehandler.Register(b)
+	displaysettingshandler.Register(b)
+	nativeassethandler.Register(b)
+	nativeassettypehandler.Register(b)
+	nativeeventtrackerhandler.Register(b)
+	nativesettingshandler.Register(b)
+	urlsettingshandler.Register(b)
+	videosettingshandler.Register(b)
+
+	auctionfilter.SetCampaignTargetFilter(&targetfilter.CampaignTargetFilter{})
 
 	srv := &http.Server{
 		Addr:              cfg.Listen,
@@ -46,6 +82,8 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	go func() {
 		errCh <- srv.ListenAndServe()
 	}()
+
+	slog.Info("Starting server", "listen", cfg.Listen)
 
 	select {
 	case <-ctx.Done():

@@ -1,0 +1,19 @@
+openapi: 3.0.3
+info:
+  title: Demand
+  version: 0.1.0
+paths:
+  /api/v1/campaign-auctions:
+    get:
+      operationId: listCampaignAuctions
+      responses:
+        "200":
+          description: Links
+        "201":
+          description: Created
+        "400":
+          description: Validation error
+        "404":
+          description: Not found
+        "409":
+          description: Conflict

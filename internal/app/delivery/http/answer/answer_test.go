@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"ad-network/demand/internal/domain"
 	"github.com/go-chi/render"
 )
 
@@ -42,6 +43,25 @@ func TestErrCodeKeepsStringCode(t *testing.T) {
 		t.Fatal(err)
 	}
 	if body.Status != "Conflict" || body.Code != "in_use" || body.Error != "organizations" {
+		t.Fatalf("%+v", body)
+	}
+}
+
+func TestErrNamesBlockingTable(t *testing.T) {
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodDelete, "/", nil)
+	Err(rec, req, &domain.InUseError{Ref: "organizations"})
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("status %d", rec.Code)
+	}
+	var body struct {
+		Error string `json:"error"`
+		Code  string `json:"code"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Code != "in_use" || body.Error != "organizations" {
 		t.Fatalf("%+v", body)
 	}
 }
