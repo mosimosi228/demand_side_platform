@@ -4,7 +4,7 @@ import "net/http"
 
 func webOrigin(origin string) bool {
 	switch origin {
-	case "http://127.0.0.1:5173", "http://localhost:5173":
+	case "http://127.0.0.1:5173", "http://localhost:5173", "http://127.0.0.1:5174", "http://localhost:5174":
 		return true
 	default:
 		return false
@@ -32,7 +32,7 @@ func CORS(pages []string) func(http.Handler) http.Handler {
 				w.Header().Set("Access-Control-Allow-Origin", origin)
 			}
 			w.Header().Set("Vary", "Origin")
-			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
 			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Client-ID, X-Client-Secret")
 			if r.Method == http.MethodOptions {
 				w.WriteHeader(http.StatusNoContent)

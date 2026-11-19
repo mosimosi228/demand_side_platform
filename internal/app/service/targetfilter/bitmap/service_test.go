@@ -130,7 +130,7 @@ func TestFormatTargetsStayOnTheirFormat(t *testing.T) {
 		},
 		[]domain.CampaignTarget{
 			{BitID: 1, Dimension: "placement", TargetFlag: 5},
-			{BitID: 2, Dimension: "banner_size", TargetFlag: 9},
+			{BitID: 2, Dimension: "country", TargetFlag: 9},
 			{BitID: 2, Dimension: "placement", TargetFlag: 5},
 			{BitID: 3, Dimension: "context", TargetFlag: 4},
 		},
@@ -144,7 +144,7 @@ func TestFormatTargetsStayOnTheirFormat(t *testing.T) {
 	if len(got) != 0 {
 		t.Fatalf("video other placement = %v, want none", got)
 	}
-	got = filter.MatchDisplay(domain.DisplayBidRequestFacts{BannerSize: 9})
+	got = filter.MatchDisplay(domain.DisplayBidRequestFacts{BidRequestFacts: domain.BidRequestFacts{Country: 9}})
 	if !reflect.DeepEqual(got, []uint32{2}) {
 		t.Fatalf("display Match() = %v, want [2]", got)
 	}

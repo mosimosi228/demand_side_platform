@@ -6,6 +6,7 @@ import (
 	"ad-network/demand/internal/app/delivery/http/answer"
 	"ad-network/demand/internal/app/delivery/http/request"
 	"ad-network/demand/internal/app/service/displaysettings/command"
+	"ad-network/demand/internal/app/service/displaysettings/query"
 
 	"github.com/mosimosi228/kit/http_processor"
 )
@@ -38,6 +39,54 @@ func CreateDisplaySettings(w http.ResponseWriter, r *http.Request) {
 		Pixels:      req.Pixels,
 	})
 	answer.SendCreated(w, r, row, err)
+}
+
+// GetDisplaySettings returns display creative settings.
+func GetDisplaySettings(w http.ResponseWriter, r *http.Request) {
+	creativeID, ok := creativePath(w, r)
+	if !ok {
+		return
+	}
+	row, err := query.Get(r.Context(), creativeID)
+	if err != nil {
+		answer.Err(w, r, err)
+		return
+	}
+	answer.JSON(w, r, row)
+}
+
+// UpdateDisplaySettings replaces display creative settings.
+func UpdateDisplaySettings(w http.ResponseWriter, r *http.Request) {
+	creativeID, ok := creativePath(w, r)
+	if !ok {
+		return
+	}
+	var req request.CreateDisplaySettings
+	if err := http_processor.GetSafeJsonBody(&req)(r); err != nil {
+		answer.Validation(w, r, err)
+		return
+	}
+	req.CreativeID = creativeID.String()
+	if err := req.Validate(); err != nil {
+		answer.Validation(w, r, err)
+		return
+	}
+	row, err := command.Update(r.Context(), command.CreateInput{
+		CreativeID:  creativeID,
+		Width:       req.Width,
+		Height:      req.Height,
+		ImageURL:    req.ImageURL,
+		MimeType:    req.MimeType,
+		AltText:     req.AltText,
+		IframeURL:   req.IframeURL,
+		RedirectURL: req.RedirectURL,
+		Pixels:      req.Pixels,
+	})
+	if err != nil {
+		answer.Err(w, r, err)
+		return
+	}
+	answer.JSON(w, r, row)
 }
 
 // DeleteDisplaySettings removes display creative settings.

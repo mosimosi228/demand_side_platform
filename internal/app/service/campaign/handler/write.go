@@ -19,6 +19,8 @@ func Register(b *eventbuslocal.Bus) {
 		switch op, _ := msg.Meta[domain.MetaOp].(string); op {
 		case domain.OpCreate:
 			return create(ctx, b, msg)
+		case domain.OpUpdate:
+			return update(ctx, b, msg)
 		case domain.OpDelete:
 			return remove(ctx, b, msg)
 		default:
@@ -39,9 +41,47 @@ func create(ctx context.Context, b *eventbuslocal.Bus, msg eventbus.Message) (an
 		PaymentModel:         in.PaymentModel,
 		CreativeRotationType: in.CreativeRotationType,
 		Categories:           in.Categories,
+		OwnerID:              &in.OwnerID,
 	})
 	if err != nil {
 		return nil, db.MapWrite(err)
+	}
+	b.Fanout(eventbus.Message{Entity: domain.EntityCampaign, EntityID: row.ID})
+	return row, nil
+}
+
+func update(ctx context.Context, b *eventbuslocal.Bus, msg eventbus.Message) (any, error) {
+	in, ok := msg.Meta[domain.MetaInput].(command.UpdateInput)
+	if !ok {
+		return nil, errors.New("campaign: bad input")
+	}
+	var row *mapping.Campaign
+	var err error
+	if in.Any {
+		row, err = db.Q.UpdateCampaignAny(ctx, mapping.UpdateCampaignAnyParams{
+			ID:                   in.ID,
+			Title:                in.Title,
+			Format:               in.Format,
+			Status:               in.Status,
+			PaymentModel:         in.PaymentModel,
+			CreativeRotationType: in.CreativeRotationType,
+			Categories:           in.Categories,
+			OwnerID:              &in.OwnerID,
+		})
+	} else {
+		row, err = db.Q.UpdateCampaign(ctx, mapping.UpdateCampaignParams{
+			ID:                   in.ID,
+			Title:                in.Title,
+			Format:               in.Format,
+			Status:               in.Status,
+			PaymentModel:         in.PaymentModel,
+			CreativeRotationType: in.CreativeRotationType,
+			Categories:           in.Categories,
+			OwnerID:              &in.OwnerID,
+		})
+	}
+	if err != nil {
+		return nil, db.MapRead(db.MapWrite(err))
 	}
 	b.Fanout(eventbus.Message{Entity: domain.EntityCampaign, EntityID: row.ID})
 	return row, nil
@@ -52,7 +92,7 @@ func remove(ctx context.Context, b *eventbuslocal.Bus, msg eventbus.Message) (an
 	if !ok {
 		return nil, errors.New("campaign: bad input")
 	}
-	n, err := db.Q.DeleteCampaign(ctx, in.ID)
+	n, err := db.Q.DeleteCampaign(ctx, mapping.DeleteCampaignParams{ID: in.ID, OwnerID: in.OwnerID})
 	if err = db.Removed(n, err); err != nil {
 		return nil, err
 	}

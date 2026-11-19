@@ -2,6 +2,7 @@ package db
 
 import (
 	"context"
+	"fmt"
 	"io/fs"
 
 	"ad-network/demand/internal/infra/db/maps"
@@ -14,6 +15,19 @@ import (
 var Q *mapping.Queries
 
 var pool *postgres.Pool
+
+// RegisterTypes teaches pgx the category enum and its array.
+// Without the array OID, an insert of categories fails to encode.
+func RegisterTypes(ctx context.Context, conn *pgx.Conn) error {
+	for _, name := range []string{"iab_category_type", "_iab_category_type"} {
+		dataType, err := conn.LoadType(ctx, name)
+		if err != nil {
+			return fmt.Errorf("postgres type %s: %w", name, err)
+		}
+		conn.TypeMap().RegisterType(dataType)
+	}
+	return nil
+}
 
 // Set binds Q to the open pool.
 func Set(p *postgres.Pool) {

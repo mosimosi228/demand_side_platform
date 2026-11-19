@@ -1,21 +1,50 @@
 -- name: CreateCampaign :one
 INSERT INTO campaigns (
-    title, format, status, payment_model, creative_rotation_type, categories
+    title, format, status, payment_model, creative_rotation_type, categories, owner_id
 )
-VALUES ($1, $2, $3, $4, $5, $6)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
 RETURNING *;
 
 -- name: GetCampaign :one
 SELECT * FROM campaigns
 WHERE id = $1;
 
+-- name: GetCampaignByOwner :one
+SELECT * FROM campaigns
+WHERE id = $1
+  AND owner_id = $2;
+
 -- name: ListCampaigns :many
 SELECT * FROM campaigns
+WHERE (sqlc.narg(owner_id)::uuid IS NULL OR owner_id = sqlc.narg(owner_id))
+  AND (sqlc.arg(title)::text = '' OR COALESCE(title, '') ILIKE '%' || sqlc.arg(title) || '%')
+  AND (sqlc.arg(status)::text = '' OR status::text = sqlc.arg(status))
+  AND (sqlc.arg(format)::text = '' OR format::text = sqlc.arg(format))
+  AND (
+    sqlc.narg(auction_id)::uuid IS NULL
+    OR EXISTS (
+      SELECT 1 FROM campaigns_auctions
+      WHERE campaigns_auctions.campaign_id = campaigns.id
+        AND campaigns_auctions.auction_id = sqlc.narg(auction_id)
+    )
+  )
 ORDER BY created_at DESC, id DESC
-LIMIT $1 OFFSET $2;
+LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
 
 -- name: CountCampaigns :one
-SELECT count(*) FROM campaigns;
+SELECT count(*) FROM campaigns
+WHERE (sqlc.narg(owner_id)::uuid IS NULL OR owner_id = sqlc.narg(owner_id))
+  AND (sqlc.arg(title)::text = '' OR COALESCE(title, '') ILIKE '%' || sqlc.arg(title) || '%')
+  AND (sqlc.arg(status)::text = '' OR status::text = sqlc.arg(status))
+  AND (sqlc.arg(format)::text = '' OR format::text = sqlc.arg(format))
+  AND (
+    sqlc.narg(auction_id)::uuid IS NULL
+    OR EXISTS (
+      SELECT 1 FROM campaigns_auctions
+      WHERE campaigns_auctions.campaign_id = campaigns.id
+        AND campaigns_auctions.auction_id = sqlc.narg(auction_id)
+    )
+  );
 
 -- name: ListCampaignsByFormat :many
 SELECT * FROM campaigns
@@ -32,7 +61,23 @@ SET title = $2,
     categories = $7,
     updated_at = NOW()
 WHERE id = $1
+  AND owner_id = $8
+RETURNING *;
+
+-- name: UpdateCampaignAny :one
+UPDATE campaigns
+SET title = $2,
+    format = $3,
+    status = $4,
+    payment_model = $5,
+    creative_rotation_type = $6,
+    categories = $7,
+    owner_id = $8,
+    updated_at = NOW()
+WHERE id = $1
 RETURNING *;
 
 -- name: DeleteCampaign :execrows
-DELETE FROM campaigns WHERE id = $1;
+DELETE FROM campaigns
+WHERE id = $1
+  AND (sqlc.narg(owner_id)::uuid IS NULL OR owner_id = sqlc.narg(owner_id));

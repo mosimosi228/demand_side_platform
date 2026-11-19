@@ -12,11 +12,19 @@ WHERE id = $1;
 
 -- name: ListAuctions :many
 SELECT * FROM auctions
+WHERE (sqlc.arg(title)::text = '' OR COALESCE(title, '') ILIKE '%' || sqlc.arg(title) || '%')
+  AND (sqlc.arg(status)::text = '' OR status::text = sqlc.arg(status))
+  AND (sqlc.arg(format)::text = '' OR format::text = sqlc.arg(format))
+  AND (sqlc.arg(deal_type)::text = '' OR type::text = sqlc.arg(deal_type))
 ORDER BY created_at DESC, id DESC
-LIMIT $1 OFFSET $2;
+LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
 
 -- name: CountAuctions :one
-SELECT count(*) FROM auctions;
+SELECT count(*) FROM auctions
+WHERE (sqlc.arg(title)::text = '' OR COALESCE(title, '') ILIKE '%' || sqlc.arg(title) || '%')
+  AND (sqlc.arg(status)::text = '' OR status::text = sqlc.arg(status))
+  AND (sqlc.arg(format)::text = '' OR format::text = sqlc.arg(format))
+  AND (sqlc.arg(deal_type)::text = '' OR type::text = sqlc.arg(deal_type));
 
 -- name: UpdateAuction :one
 UPDATE auctions

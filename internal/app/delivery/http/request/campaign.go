@@ -8,6 +8,7 @@ type CreateCampaign struct {
 	PaymentModel         string   `json:"payment_model" validate:"required,oneof=per_show per_click"`
 	CreativeRotationType string   `json:"creative_rotation_type" validate:"required,oneof=random weight ctr_based"`
 	Categories           []string `json:"categories" validate:"dive,oneof=IAB24 IAB25-3 IAB19 IAB18 IAB17 IAB16 IAB15 IAB14 IAB13 IAB12 IAB9 IAB8 IAB7 IAB3 IAB2"`
+	OwnerID              string   `json:"owner_id" validate:"omitempty,uuid"`
 }
 
 // DeleteCampaign is the path id of a campaign.

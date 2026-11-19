@@ -21,6 +21,8 @@ func (e *ErrResponse) Render(w http.ResponseWriter, r *http.Request) error {
 	switch e.HTTPStatusCode {
 	case http.StatusUnauthorized:
 		slog.Info("Unauthorized", slog.Any("error", e.Err), slog.Any("status", e.StatusText))
+	case http.StatusBadGateway:
+		slog.Error("Bad gateway", slog.Any("error", e.Err), slog.Any("status", e.StatusText))
 	case http.StatusInternalServerError:
 		slog.Error("Internal server error", slog.Any("error", e.Err), slog.Any("status", e.StatusText))
 	case http.StatusForbidden:
@@ -68,6 +70,15 @@ func ErrRender(err error) render.Renderer {
 	}
 }
 
+func ErrBadGateway(err error) render.Renderer {
+	return &ErrResponse{
+		Err:            err,
+		HTTPStatusCode: http.StatusBadGateway,
+		StatusText:     "Bad Gateway",
+		ErrorText:      err.Error(),
+	}
+}
+
 func ErrInternalError(err error) render.Renderer {
 	return &ErrResponse{
 		Err:            err,
@@ -110,6 +121,8 @@ func statusText(status int) string {
 		return "Error rendering response"
 	case http.StatusTooManyRequests:
 		return "To many requests!"
+	case http.StatusBadGateway:
+		return "Bad Gateway"
 	case http.StatusInternalServerError:
 		return "Internal server error!"
 	default:

@@ -1,0 +1,42 @@
+import { ref } from 'vue'
+import { api } from '@/api/client'
+
+export type Me = {
+  id: string
+  email: string
+  username: string
+  role: string
+  status: string
+  permissions: string[]
+}
+
+const me = ref<Me | null>(null)
+let loading: Promise<void> | null = null
+
+export function currentMe() {
+  return me
+}
+
+export function allowed(permission: string) {
+  return me.value?.permissions.includes(permission) ?? false
+}
+
+export function ensureMe() {
+  if (me.value) return Promise.resolve()
+  if (!loading) {
+    loading = api
+      .get<Me>('/auth/me')
+      .then(({ data }) => {
+        me.value = { ...data, permissions: data.permissions ?? [] }
+      })
+      .finally(() => {
+        loading = null
+      })
+  }
+  return loading
+}
+
+export function forgetMe() {
+  me.value = null
+  loading = null
+}

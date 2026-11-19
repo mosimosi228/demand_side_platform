@@ -52,6 +52,31 @@ func ListCampaignLimits(w http.ResponseWriter, r *http.Request) {
 	answer.JSON(w, r, rows)
 }
 
+// UpdateCampaignLimit changes a limit value.
+func UpdateCampaignLimit(w http.ResponseWriter, r *http.Request) {
+	var path request.DeleteCampaignLimit
+	if err := http_processor.GetSafeQuery(&path)(r); err != nil {
+		answer.Validation(w, r, err)
+		return
+	}
+	var req request.UpdateCampaignLimit
+	if err := http_processor.GetSafeJsonBody(&req)(r); err != nil {
+		answer.Validation(w, r, err)
+		return
+	}
+	id, err := parseUUID(path.ID)
+	if err != nil {
+		answer.Err(w, r, err)
+		return
+	}
+	row, err := command.Update(r.Context(), command.UpdateInput{ID: id, LimitValue: req.LimitValue})
+	if err != nil {
+		answer.Err(w, r, err)
+		return
+	}
+	answer.JSON(w, r, row)
+}
+
 // DeleteCampaignLimit removes a limit.
 func DeleteCampaignLimit(w http.ResponseWriter, r *http.Request) {
 	var req request.DeleteCampaignLimit

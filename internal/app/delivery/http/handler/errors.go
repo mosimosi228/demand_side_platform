@@ -5,10 +5,12 @@ import (
 	"net/http"
 
 	"ad-network/demand/internal/app/delivery/http/answer"
+	"ad-network/demand/internal/app/delivery/http/request"
 	"ad-network/demand/internal/domain"
 
 	"github.com/go-chi/render"
 	"github.com/google/uuid"
+	"github.com/mosimosi228/kit/http_processor"
 )
 
 // Error answers unknown routes and methods that are not allowed.
@@ -28,6 +30,24 @@ func parseUUID(raw string) (uuid.UUID, error) {
 	return id, nil
 }
 
+func creativePath(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
+	var req request.DeleteURLSettings
+	if err := http_processor.GetSafeQuery(&req)(r); err != nil {
+		answer.Validation(w, r, err)
+		return uuid.UUID{}, false
+	}
+	id, err := parseUUID(req.CreativeID)
+	if err != nil {
+		answer.Err(w, r, err)
+		return uuid.UUID{}, false
+	}
+	return id, true
+}
+
 func errValidation(msg string) error {
 	return fmt.Errorf("%w: %s", domain.ErrValidation, msg)
+}
+
+func errForbidden(msg string) error {
+	return fmt.Errorf("%w: %s", domain.ErrForbidden, msg)
 }

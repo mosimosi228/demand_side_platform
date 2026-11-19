@@ -19,6 +19,8 @@ func Register(b *eventbuslocal.Bus) {
 		switch op, _ := msg.Meta[domain.MetaOp].(string); op {
 		case domain.OpCreate:
 			return create(ctx, b, msg)
+		case domain.OpUpdate:
+			return update(ctx, b, msg)
 		case domain.OpDelete:
 			return remove(ctx, b, msg)
 		default:
@@ -40,6 +42,24 @@ func create(ctx context.Context, b *eventbuslocal.Bus, msg eventbus.Message) (an
 	})
 	if err != nil {
 		return nil, db.MapWrite(err)
+	}
+	b.Fanout(eventbus.Message{Entity: domain.EntityNativeCreativeSettings, EntityID: in.CreativeID})
+	return row, nil
+}
+
+func update(ctx context.Context, b *eventbuslocal.Bus, msg eventbus.Message) (any, error) {
+	in, ok := msg.Meta[domain.MetaInput].(command.CreateInput)
+	if !ok {
+		return nil, errors.New("native_creative_settings: bad input")
+	}
+	row, err := db.Q.UpdateNativeCreativeSettings(ctx, mapping.UpdateNativeCreativeSettingsParams{
+		CreativeID:    in.CreativeID,
+		NativeVersion: in.NativeVersion,
+		LinkUrl:       in.LinkURL,
+		Clicktrackers: in.Clicktrackers,
+	})
+	if err != nil {
+		return nil, db.MapRead(db.MapWrite(err))
 	}
 	b.Fanout(eventbus.Message{Entity: domain.EntityNativeCreativeSettings, EntityID: in.CreativeID})
 	return row, nil

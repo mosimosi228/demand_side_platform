@@ -58,6 +58,31 @@ func ListNativeAssetTypes(w http.ResponseWriter, r *http.Request) {
 	answer.JSON(w, r, rows)
 }
 
+// UpdateNativeAssetType renames an auction-owned code.
+func UpdateNativeAssetType(w http.ResponseWriter, r *http.Request) {
+	var path request.DeleteNativeAssetType
+	if err := http_processor.GetSafeQuery(&path)(r); err != nil {
+		answer.Validation(w, r, err)
+		return
+	}
+	var req request.UpdateNativeAssetType
+	if err := http_processor.GetSafeJsonBody(&req)(r); err != nil {
+		answer.Validation(w, r, err)
+		return
+	}
+	id, err := parseUUID(path.ID)
+	if err != nil {
+		answer.Err(w, r, err)
+		return
+	}
+	row, err := command.Update(r.Context(), command.UpdateInput{ID: id, Name: req.Name})
+	if err != nil {
+		answer.Err(w, r, err)
+		return
+	}
+	answer.JSON(w, r, row)
+}
+
 // DeleteNativeAssetType removes a custom asset code.
 func DeleteNativeAssetType(w http.ResponseWriter, r *http.Request) {
 	var req request.DeleteNativeAssetType

@@ -5,10 +5,22 @@ import (
 	"regexp"
 
 	"ad-network/demand/internal/domain"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
 var referencedTable = regexp.MustCompile(`from table "([a-z0-9_]+)"`)
+
+// MapRead turns a missing row into not found.
+func MapRead(err error) error {
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.ErrNotFound
+	}
+	return err
+}
 
 // MapWrite turns unique and foreign-key failures into domain errors.
 func MapWrite(err error) error {

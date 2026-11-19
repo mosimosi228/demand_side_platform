@@ -9,6 +9,7 @@ import (
 	campaignauctionhandler "ad-network/demand/internal/app/service/campaignauction/handler"
 	campaignlimithandler "ad-network/demand/internal/app/service/campaignlimit/handler"
 	"ad-network/demand/internal/app/service/campaignlist"
+	campaignlisthandler "ad-network/demand/internal/app/service/campaignlist/handler"
 	campaigntargethandler "ad-network/demand/internal/app/service/campaigntarget/handler"
 	creativehandler "ad-network/demand/internal/app/service/creative/handler"
 	displaysettingshandler "ad-network/demand/internal/app/service/displaysettings/handler"
@@ -25,6 +26,7 @@ import (
 	"context"
 	"errors"
 	"github.com/mosimosi228/kit/eventbuslocal"
+	"github.com/mosimosi228/kit/iam"
 	"github.com/mosimosi228/kit/postgres"
 	"log/slog"
 	"net/http"
@@ -33,13 +35,24 @@ import (
 
 // Run checks migrations, then serves HTTP until ctx is canceled.
 func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
+	iamCfg, err := cfg.IamConfig()
+	if err != nil {
+		return err
+	}
+	if _, err = iam.CreateClient(iamCfg); err != nil {
+		return err
+	}
+
 	if db.HasMigrations() {
 		if err := postgres.RequireMigrated(db.MigrateOptions(cfg.Postgres.DSN)); err != nil {
 			return err
 		}
 	}
 
-	pool, err := postgres.Open(ctx, postgres.Options{DSN: cfg.Postgres.DSN})
+	pool, err := postgres.Open(ctx, postgres.Options{
+		DSN:          cfg.Postgres.DSN,
+		AfterConnect: db.RegisterTypes,
+	})
 
 	if err != nil {
 		return err
@@ -61,6 +74,7 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	campaignhandler.Register(b)
 	campaignauctionhandler.Register(b)
 	campaignlimithandler.Register(b)
+	campaignlisthandler.Register(b)
 	campaigntargethandler.Register(b)
 	creativehandler.Register(b)
 	displaysettingshandler.Register(b)

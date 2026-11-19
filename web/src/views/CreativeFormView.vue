@@ -1,0 +1,449 @@
+<template>
+  <div class="mx-auto" :class="format === 'native' ? 'max-w-5xl' : 'max-w-3xl'">
+    <PageHeader
+      kicker="Объявление"
+      :title="editing ? 'Объявление' : 'Новое объявление'"
+      subtitle="Креатив и настройки формата в одной форме."
+    >
+      <button v-if="editing && canPause(savedStatus)" type="button" class="btn btn-ghost btn-icon" :aria-label="pauseLabel(savedStatus)" :title="pauseLabel(savedStatus)" @click="pause">
+        <PauseIcon v-if="savedStatus === 'active'" class="h-4 w-4" />
+        <PlayIcon v-else class="h-4 w-4" />
+      </button>
+      <router-link :to="`/campaigns/${campaignId}`" class="btn btn-ghost">К кампании</router-link>
+    </PageHeader>
+    <p v-if="loading" class="text-sm text-white/45">Загрузка…</p>
+    <form v-else class="card grid gap-4" @submit.prevent="submit">
+      <div class="grid items-end gap-4 sm:grid-cols-2">
+        <Field label="Статус" :hint="statusLocked ? 'Статус меняет модератор. Новое объявление уходит на модерацию.' : 'Активен и выключен можно переключать.'">
+          <select v-model="form.status" class="input" :disabled="statusLocked">
+            <option v-for="item in statusOptions" :key="item" :value="item">{{ STATUS_LABEL[item] }}</option>
+          </select>
+        </Field>
+        <Field label="Вес" hint="Доля в ротации кампании. Больше — чаще.">
+          <input v-model.number="form.weight" class="input" type="number" min="1" step="1" required />
+        </Field>
+        <Field label="Старт" hint="С этого времени креатив в ротации.">
+          <DateField v-model="form.start_at" time placeholder="дд.мм.гггг чч:мм" />
+        </Field>
+        <Field label="Окончание" hint="Пусто — без даты окончания.">
+          <DateField v-model="form.end_at" time placeholder="дд.мм.гггг чч:мм" />
+        </Field>
+      </div>
+      <Field label="Целевая ссылка" hint="Куда ведёт клик.">
+        <input v-model="form.target_url" class="input" type="url" required placeholder="https://" />
+      </Field>
+      <Field label="Домены рекламодателя" hint="adomain, по одному в строке. Площадка может отсечь показ по ним.">
+        <textarea v-model="form.adomain" class="input min-h-20" placeholder="shop.ru" />
+      </Field>
+
+      <template v-if="format === 'url'">
+        <h2 class="font-display text-xl">Переход</h2>
+        <div class="grid items-end gap-4 sm:grid-cols-2">
+          <Field label="URL перехода" hint="Куда редиректить после клика.">
+            <input v-model="url.redirect_url" class="input" type="url" required placeholder="https://" />
+          </Field>
+          <Field label="Открытие" hint="Сразу 302 или промежуточная страница.">
+            <select v-model="url.tab_behavior" class="input">
+              <option v-for="item in TABS" :key="item" :value="item">{{ TAB_LABEL[item] }}</option>
+            </select>
+          </Field>
+        </div>
+      </template>
+
+      <template v-else-if="format === 'video'">
+        <h2 class="font-display text-xl">Видео</h2>
+        <MediaUpload
+          ref="videoMedia"
+          kind="video"
+          :url="video.vast_url"
+          :mime="video.mime_types"
+          :width="Number(video.width) || undefined"
+          :height="Number(video.height) || undefined"
+          :duration="video.duration === '' ? null : Number(video.duration)"
+          @meta="onVideoMeta"
+        />
+        <div class="grid items-end gap-4 sm:grid-cols-2">
+          <Field label="Skip, сек" hint="Через сколько секунд можно пропустить. 0 — сразу.">
+            <input v-model.number="video.skip_after" class="input" type="number" min="0" required />
+          </Field>
+          <Field label="Клик по ролику" hint="Необязательный URL.">
+            <input v-model="video.redirect_url" class="input" type="url" placeholder="https://" />
+          </Field>
+        </div>
+        <label class="flex items-center gap-2 text-sm">
+          <input v-model="video.is_vpaid" class="chk" type="checkbox" />
+          <span>VPAID — интерактивный ролик</span>
+        </label>
+        <Field label="Пиксели показа" hint="URL по одному в строке.">
+          <textarea v-model="video.pixels" class="input min-h-20" placeholder="https://" />
+        </Field>
+      </template>
+
+      <template v-else-if="format === 'display'">
+        <h2 class="font-display text-xl">Баннер</h2>
+        <Field label="Источник" hint="Картинка или iframe.">
+          <select v-model="display.source" class="input">
+            <option value="image">Картинка</option>
+            <option value="iframe">iframe</option>
+          </select>
+        </Field>
+        <template v-if="display.source === 'image'">
+          <MediaUpload
+            ref="bannerMedia"
+            kind="image"
+            :url="display.image_url"
+            :mime="display.mime_type"
+            :width="display.width"
+            :height="display.height"
+            @meta="onBannerMeta"
+          />
+          <div class="grid items-end gap-4 sm:grid-cols-2">
+            <Field label="Клик" hint="URL перехода с баннера.">
+              <input v-model="display.redirect_url" class="input" type="url" required placeholder="https://" />
+            </Field>
+            <Field label="Alt" hint="Текст, если картинка не загрузилась.">
+              <input v-model="display.alt_text" class="input" />
+            </Field>
+          </div>
+        </template>
+        <template v-else>
+          <div class="grid items-end gap-4 sm:grid-cols-2">
+            <Field label="Размер" hint="Стандарт IAB.">
+              <select class="input" :value="`${display.width}x${display.height}`" @change="onBannerSize(($event.target as HTMLSelectElement).value)">
+                <option v-for="item in IAB_BANNER_SIZES" :key="adSizeKey(item)" :value="adSizeKey(item)">{{ item.w }}×{{ item.h }} · {{ item.name }}</option>
+              </select>
+            </Field>
+            <Field label="iframe URL">
+              <input v-model="display.iframe_url" class="input" type="url" required placeholder="https://" />
+            </Field>
+          </div>
+        </template>
+        <Field label="Пиксели показа" hint="URL по одному в строке.">
+          <textarea v-model="display.pixels" class="input min-h-20" placeholder="https://" />
+        </Field>
+      </template>
+
+      <template v-else-if="format === 'native'">
+        <h2 class="font-display text-xl">Native</h2>
+        <Field label="Ссылка" hint="Куда ведёт клик по объявлению.">
+          <input v-model="native.link_url" class="input" type="url" required placeholder="https://" />
+        </Field>
+        <Field label="Click trackers" hint="URL по одному в строке.">
+          <textarea v-model="native.clicktrackers" class="input min-h-20" placeholder="https://" />
+        </Field>
+        <NativeAssets
+          ref="nativeAssets"
+          :campaign-id="campaignId"
+          :creative-id="editing ? creativeId : ''"
+          :link-url="native.link_url"
+          :clicktrackers="native.clicktrackers"
+        />
+      </template>
+
+      <div class="flex justify-end">
+        <button class="btn btn-primary" :disabled="busy || !format">{{ busy ? 'Сохранение…' : editing ? 'Сохранить' : 'Создать' }}</button>
+      </div>
+    </form>
+  </div>
+</template>
+
+<script setup lang="ts">
+import axios from 'axios'
+import { computed, onMounted, reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useToast } from 'vue-toast-notification'
+import { PauseIcon, PlayIcon } from '@heroicons/vue/24/outline'
+import { demand } from '@/api/demand'
+import type { Format, Status, TabBehavior } from '@/api/types'
+import { allowed } from '@/api/access'
+import { IAB_BANNER_SIZES, STATUS_LABEL, TAB_LABEL, TABS, adSizeKey, canPause, findAdSize, pauseLabel, pausedStatus, splitList, statusChoices } from '@/catalog'
+import NativeAssets from '@/components/campaign/NativeAssets.vue'
+import DateField from '@/components/DateField.vue'
+import Field from '@/components/Field.vue'
+import MediaUpload from '@/components/MediaUpload.vue'
+import PageHeader from '@/components/PageHeader.vue'
+
+const route = useRoute()
+const router = useRouter()
+const toast = useToast()
+const busy = ref(false)
+const loading = ref(true)
+const format = ref<Format | ''>('')
+const settingsReady = ref(false)
+const campaignId = computed(() => String(route.params.campaignId))
+const creativeId = computed(() => String(route.params.id || ''))
+const editing = computed(() => route.path.endsWith('/edit') && Boolean(route.params.id))
+const savedStatus = ref<Status>('moderated')
+const canModerate = computed(() => allowed('campaign.moderate_status'))
+const statusOptions = computed(() => statusChoices(editing.value ? savedStatus.value : '', canModerate.value, !editing.value))
+const statusLocked = computed(() => !editing.value || (!canModerate.value && savedStatus.value !== 'active' && savedStatus.value !== 'inactive'))
+
+const form = reactive({
+  status: 'moderated' as Status,
+  weight: 1,
+  start_at: new Date().toISOString(),
+  end_at: '',
+  target_url: '',
+  adomain: '',
+})
+const url = reactive({ redirect_url: '', tab_behavior: 'redirect_302' as TabBehavior })
+const video = reactive({
+  vast_url: '',
+  mime_types: '',
+  duration: '',
+  width: '',
+  height: '',
+  skip_after: 0,
+  redirect_url: '',
+  is_vpaid: false,
+  pixels: '',
+})
+const display = reactive({
+  width: 300,
+  height: 250,
+  source: 'image' as 'image' | 'iframe',
+  image_url: '',
+  mime_type: 'image/jpeg',
+  alt_text: '',
+  iframe_url: '',
+  redirect_url: '',
+  pixels: '',
+})
+const native = reactive({ link_url: '', clicktrackers: '' })
+const nativeAssets = ref<{ save: (creativeId: string) => Promise<void> } | null>(null)
+const bannerMedia = ref<{ file: () => Promise<File | null> } | null>(null)
+const videoMedia = ref<{ file: () => Promise<File | null> } | null>(null)
+
+function onBannerSize(key: string) {
+  const size = findAdSize(key, IAB_BANNER_SIZES)
+  display.width = size.w
+  display.height = size.h
+}
+
+function onBannerMeta(meta: { mime: string; width: number; height: number }) {
+  display.width = meta.width
+  display.height = meta.height
+  if (meta.mime) display.mime_type = meta.mime
+}
+
+function onVideoMeta(meta: { mime: string; width: number; height: number; duration: number | null }) {
+  video.width = String(meta.width)
+  video.height = String(meta.height)
+  video.duration = meta.duration == null ? '' : String(meta.duration)
+  if (meta.mime) video.mime_types = meta.mime
+}
+
+function missing(err: unknown) {
+  return axios.isAxiosError(err) && err.response?.status === 404
+}
+
+function lines(value: unknown) {
+  if (value == null || value === '') return ''
+  if (Array.isArray(value)) return value.map(String).join('\n')
+  if (typeof value === 'string') return value
+  return JSON.stringify(value, null, 2)
+}
+
+function pixels(raw: string) {
+  const text = raw.trim()
+  if (!text) return null
+  if (text.startsWith('[') || text.startsWith('{')) return JSON.parse(text)
+  return splitList(text)
+}
+
+function optionalNumber(raw: string) {
+  if (raw === '' || raw == null) return null
+  return Number(raw)
+}
+
+async function loadSettings(id: string) {
+  try {
+    if (format.value === 'url') {
+      const row = await demand.urlSettings.get(id)
+      url.redirect_url = row.redirect_url
+      url.tab_behavior = row.tab_behavior
+    } else if (format.value === 'video') {
+      const row = await demand.videoSettings.get(id)
+      video.vast_url = row.vast_url
+      video.mime_types = (row.mime_types || []).join(', ')
+      video.duration = row.duration == null ? '' : String(row.duration)
+      video.width = row.width == null ? '' : String(row.width)
+      video.height = row.height == null ? '' : String(row.height)
+      video.skip_after = row.skip_after
+      video.redirect_url = row.redirect_url || ''
+      video.is_vpaid = row.is_vpaid
+      video.pixels = lines(row.pixels)
+    } else if (format.value === 'display') {
+      const row = await demand.displaySettings.get(id)
+      display.width = row.width
+      display.height = row.height
+      display.source = row.iframe_url ? 'iframe' : 'image'
+      display.image_url = row.image_url || ''
+      display.mime_type = row.mime_type || 'image/jpeg'
+      display.alt_text = row.alt_text || ''
+      display.iframe_url = row.iframe_url || ''
+      display.redirect_url = row.redirect_url || ''
+      display.pixels = lines(row.pixels)
+    } else if (format.value === 'native') {
+      const row = await demand.nativeSettings.get(id)
+      native.link_url = row.link_url
+      native.clicktrackers = (row.clicktrackers || []).join('\n')
+    }
+    settingsReady.value = true
+  } catch (err) {
+    if (!missing(err)) throw err
+    settingsReady.value = false
+  }
+}
+
+async function saveSettings(id: string) {
+  if (format.value === 'video') {
+    const file = await videoMedia.value?.file()
+    if (file) {
+      const stored = await demand.uploads.create(file)
+      video.vast_url = stored.url
+      video.mime_types = file.type || stored.mime
+    }
+    if (!video.vast_url) {
+      toast.error('Выберите ролик', { position: 'top-right' })
+      return false
+    }
+  }
+  if (format.value === 'display' && display.source === 'image') {
+    const file = await bannerMedia.value?.file()
+    if (file) {
+      const stored = await demand.uploads.create(file)
+      display.image_url = stored.url
+      display.mime_type = file.type || stored.mime
+    }
+    if (!display.image_url) {
+      toast.error('Выберите картинку', { position: 'top-right' })
+      return false
+    }
+  }
+  if (format.value === 'url') {
+    const body = { creative_id: id, redirect_url: url.redirect_url.trim(), tab_behavior: url.tab_behavior }
+    if (settingsReady.value) await demand.urlSettings.update(id, body)
+    else await demand.urlSettings.create(body)
+  } else if (format.value === 'video') {
+    const body = {
+      creative_id: id,
+      vast_url: video.vast_url.trim(),
+      mime_types: splitList(video.mime_types),
+      duration: optionalNumber(video.duration),
+      width: optionalNumber(video.width),
+      height: optionalNumber(video.height),
+      skip_after: video.skip_after,
+      redirect_url: video.redirect_url.trim() || null,
+      is_vpaid: video.is_vpaid,
+      pixels: pixels(video.pixels),
+    }
+    if (settingsReady.value) await demand.videoSettings.update(id, body)
+    else await demand.videoSettings.create(body)
+  } else if (format.value === 'display') {
+    const image = display.source === 'image'
+    const body = {
+      creative_id: id,
+      width: display.width,
+      height: display.height,
+      image_url: image ? display.image_url.trim() : null,
+      mime_type: image ? display.mime_type : null,
+      alt_text: display.alt_text.trim() || null,
+      iframe_url: image ? null : display.iframe_url.trim(),
+      redirect_url: image ? display.redirect_url.trim() : null,
+      pixels: pixels(display.pixels),
+    }
+    if (settingsReady.value) await demand.displaySettings.update(id, body)
+    else await demand.displaySettings.create(body)
+  } else if (format.value === 'native') {
+    const body = {
+      creative_id: id,
+      native_version: '1.2',
+      link_url: native.link_url.trim(),
+      clicktrackers: splitList(native.clicktrackers),
+    }
+    if (settingsReady.value) await demand.nativeSettings.update(id, body)
+    else await demand.nativeSettings.create(body)
+  }
+  settingsReady.value = true
+  return true
+}
+
+async function pause() {
+  if (!editing.value || !canPause(savedStatus.value)) return
+  const next = pausedStatus(savedStatus.value)
+  const row = await demand.creatives.update(creativeId.value, {
+    campaign_id: campaignId.value,
+    status: next,
+    weight: form.weight,
+    start_at: form.start_at,
+    end_at: form.end_at,
+    target_url: form.target_url.trim(),
+    adomain: splitList(form.adomain),
+  })
+  savedStatus.value = row.status
+  form.status = row.status
+  toast.success(next === 'inactive' ? 'Креатив на паузе' : 'Креатив запущен', { position: 'top-right' })
+}
+
+async function submit() {
+  const start = form.start_at
+  const end = form.end_at
+  if (end && new Date(end) <= new Date(start)) {
+    toast.error('Окончание должно быть позже начала', { position: 'top-right' })
+    return
+  }
+  const body = {
+    campaign_id: campaignId.value,
+    status: form.status,
+    weight: form.weight,
+    start_at: start,
+    end_at: end,
+    target_url: form.target_url.trim(),
+    adomain: splitList(form.adomain),
+  }
+  busy.value = true
+  try {
+    const row = editing.value
+      ? await demand.creatives.update(creativeId.value, body)
+      : await demand.creatives.create(body)
+    if (!(await saveSettings(row.id))) {
+      if (!editing.value) router.replace(`/campaigns/${campaignId.value}/creatives/${row.id}/edit`)
+      return
+    }
+    if (format.value === 'native') {
+      try {
+        await nativeAssets.value?.save(row.id)
+      } catch (err) {
+        if (!editing.value) router.replace(`/campaigns/${campaignId.value}/creatives/${row.id}/edit`)
+        throw err
+      }
+    }
+    toast.success(editing.value ? 'Объявление сохранено' : 'Объявление создано', { position: 'top-right' })
+    router.push(`/campaigns/${campaignId.value}/creatives/${row.id}/edit`)
+  } catch (err) {
+    if (err instanceof SyntaxError) toast.error('Счётчики указаны неверно', { position: 'top-right' })
+  } finally {
+    busy.value = false
+  }
+}
+
+onMounted(async () => {
+  try {
+    const campaign = await demand.campaigns.get(campaignId.value)
+    format.value = campaign.format
+    if (!editing.value) return
+    const row = await demand.creatives.get(creativeId.value)
+    savedStatus.value = row.status
+    form.status = row.status
+    form.weight = row.weight
+    form.start_at = row.start_at
+    form.end_at = row.end_at || ''
+    form.target_url = row.target_url
+    form.adomain = (row.adomain || []).join('\n')
+    await loadSettings(row.id)
+  } finally {
+    loading.value = false
+  }
+})
+</script>

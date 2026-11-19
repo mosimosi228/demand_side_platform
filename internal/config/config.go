@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/mosimosi228/kit/iam"
 	"gopkg.in/yaml.v3"
 )
 
@@ -16,6 +17,16 @@ type Config struct {
 	Log      Log      `yaml:"log"`
 	Postgres Postgres `yaml:"postgres"`
 	CORS     CORS     `yaml:"cors"`
+	IAM      IAM      `yaml:"iam"`
+}
+
+// IAM is the kit/iam client. Every field is required; without them the process does not start.
+type IAM struct {
+	URL          string `yaml:"url"`
+	ProjectID    string `yaml:"project_id"`
+	OrgID        string `yaml:"org_id"`
+	ClientID     string `yaml:"client_id"`
+	ClientSecret string `yaml:"client_secret"`
 }
 
 type Log struct {
@@ -66,6 +77,32 @@ func Load(path string) (Config, error) {
 	}
 	cfg.CORS.Origins = origins
 	return cfg, nil
+}
+
+// IamConfig builds the kit IAM client config. GetUser sends the client credentials, so every field is required.
+func (c Config) IamConfig() (iam.Config, error) {
+	missing := make([]string, 0)
+	for _, field := range []struct{ name, value string }{
+		{"iam.url", c.IAM.URL},
+		{"iam.project_id", c.IAM.ProjectID},
+		{"iam.org_id", c.IAM.OrgID},
+		{"iam.client_id", c.IAM.ClientID},
+		{"iam.client_secret", c.IAM.ClientSecret},
+	} {
+		if strings.TrimSpace(field.value) == "" {
+			missing = append(missing, field.name)
+		}
+	}
+	if len(missing) > 0 {
+		return iam.Config{}, errors.New("config: iam missing " + strings.Join(missing, ", "))
+	}
+	return iam.Config{
+		BaseURL:      c.IAM.URL,
+		ProjectID:    c.IAM.ProjectID,
+		OrgID:        c.IAM.OrgID,
+		ClientID:     c.IAM.ClientID,
+		ClientSecret: c.IAM.ClientSecret,
+	}, nil
 }
 
 func pageOrigins(raw []string) ([]string, error) {

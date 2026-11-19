@@ -802,6 +802,7 @@ type Campaign struct {
 	Categories           []IabCategoryType    `json:"categories"`
 	CreatedAt            time.Time            `json:"created_at"`
 	UpdatedAt            time.Time            `json:"updated_at"`
+	OwnerID              *uuid.UUID           `json:"owner_id"`
 }
 
 type CampaignLimit struct {

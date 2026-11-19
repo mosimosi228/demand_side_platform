@@ -6,6 +6,7 @@ import (
 	"ad-network/demand/internal/app/delivery/http/answer"
 	"ad-network/demand/internal/app/delivery/http/request"
 	"ad-network/demand/internal/app/service/videosettings/command"
+	"ad-network/demand/internal/app/service/videosettings/query"
 
 	"github.com/mosimosi228/kit/http_processor"
 )
@@ -39,6 +40,55 @@ func CreateVideoSettings(w http.ResponseWriter, r *http.Request) {
 		Pixels:      req.Pixels,
 	})
 	answer.SendCreated(w, r, row, err)
+}
+
+// GetVideoSettings returns video creative settings.
+func GetVideoSettings(w http.ResponseWriter, r *http.Request) {
+	creativeID, ok := creativePath(w, r)
+	if !ok {
+		return
+	}
+	row, err := query.Get(r.Context(), creativeID)
+	if err != nil {
+		answer.Err(w, r, err)
+		return
+	}
+	answer.JSON(w, r, row)
+}
+
+// UpdateVideoSettings replaces video creative settings.
+func UpdateVideoSettings(w http.ResponseWriter, r *http.Request) {
+	creativeID, ok := creativePath(w, r)
+	if !ok {
+		return
+	}
+	var req request.CreateVideoSettings
+	if err := http_processor.GetSafeJsonBody(&req)(r); err != nil {
+		answer.Validation(w, r, err)
+		return
+	}
+	req.CreativeID = creativeID.String()
+	if err := req.Validate(); err != nil {
+		answer.Validation(w, r, err)
+		return
+	}
+	row, err := command.Update(r.Context(), command.CreateInput{
+		CreativeID:  creativeID,
+		VastURL:     req.VastURL,
+		MimeTypes:   req.MimeTypes,
+		Duration:    int4Of(req.Duration),
+		Width:       int4Of(req.Width),
+		Height:      int4Of(req.Height),
+		SkipAfter:   req.SkipAfter,
+		RedirectURL: req.RedirectURL,
+		IsVPAID:     req.IsVPAID,
+		Pixels:      req.Pixels,
+	})
+	if err != nil {
+		answer.Err(w, r, err)
+		return
+	}
+	answer.JSON(w, r, row)
 }
 
 // DeleteVideoSettings removes video creative settings.

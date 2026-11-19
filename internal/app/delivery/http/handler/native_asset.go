@@ -76,6 +76,51 @@ func ListNativeAssets(w http.ResponseWriter, r *http.Request) {
 	answer.JSON(w, r, rows)
 }
 
+// UpdateNativeAsset replaces the payload of an asset.
+func UpdateNativeAsset(w http.ResponseWriter, r *http.Request) {
+	var path request.DeleteNativeAsset
+	if err := http_processor.GetSafeQuery(&path)(r); err != nil {
+		answer.Validation(w, r, err)
+		return
+	}
+	var req request.CreateNativeAsset
+	if err := http_processor.GetSafeJsonBody(&req)(r); err != nil {
+		answer.Validation(w, r, err)
+		return
+	}
+	if err := req.Validate(); err != nil {
+		answer.Validation(w, r, err)
+		return
+	}
+	id, err := parseUUID(path.ID)
+	if err != nil {
+		answer.Err(w, r, err)
+		return
+	}
+	numberValue, err := numericOf(req.NumberValue)
+	if err != nil {
+		answer.Err(w, r, errValidation("number_value"))
+		return
+	}
+	row, err := command.Update(r.Context(), command.UpdateInput{
+		ID:          id,
+		Position:    req.Position,
+		Required:    req.Required,
+		TextValue:   req.TextValue,
+		NumberValue: numberValue,
+		ImageURL:    req.ImageURL,
+		ImageWidth:  int4Of(req.ImageWidth),
+		ImageHeight: int4Of(req.ImageHeight),
+		MimeType:    req.MimeType,
+		VastURL:     req.VastURL,
+	})
+	if err != nil {
+		answer.Err(w, r, err)
+		return
+	}
+	answer.JSON(w, r, row)
+}
+
 // DeleteNativeAsset removes an asset.
 func DeleteNativeAsset(w http.ResponseWriter, r *http.Request) {
 	var req request.DeleteNativeAsset

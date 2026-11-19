@@ -7,7 +7,64 @@ package mapping
 
 import (
 	"context"
+
+	"github.com/google/uuid"
 )
+
+const createCampaignList = `-- name: CreateCampaignList :one
+INSERT INTO campaign_lists (campaign_id, kind, type, value)
+VALUES ($1, $2, $3, $4)
+RETURNING campaign_id, kind, type, value
+`
+
+type CreateCampaignListParams struct {
+	CampaignID uuid.UUID        `json:"campaign_id"`
+	Kind       CampaignListKind `json:"kind"`
+	Type       CampaignListType `json:"type"`
+	Value      string           `json:"value"`
+}
+
+func (q *Queries) CreateCampaignList(ctx context.Context, arg CreateCampaignListParams) (*CampaignList, error) {
+	row := q.db.QueryRow(ctx, createCampaignList,
+		arg.CampaignID,
+		arg.Kind,
+		arg.Type,
+		arg.Value,
+	)
+	var i CampaignList
+	err := row.Scan(
+		&i.CampaignID,
+		&i.Kind,
+		&i.Type,
+		&i.Value,
+	)
+	return &i, err
+}
+
+const deleteCampaignList = `-- name: DeleteCampaignList :execrows
+DELETE FROM campaign_lists
+WHERE campaign_id = $1 AND kind = $2 AND type = $3 AND value = $4
+`
+
+type DeleteCampaignListParams struct {
+	CampaignID uuid.UUID        `json:"campaign_id"`
+	Kind       CampaignListKind `json:"kind"`
+	Type       CampaignListType `json:"type"`
+	Value      string           `json:"value"`
+}
+
+func (q *Queries) DeleteCampaignList(ctx context.Context, arg DeleteCampaignListParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteCampaignList,
+		arg.CampaignID,
+		arg.Kind,
+		arg.Type,
+		arg.Value,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
 
 const listCampaignLists = `-- name: ListCampaignLists :many
 SELECT campaigns.bit_id, campaign_lists.kind, campaign_lists.type, campaign_lists.value
@@ -34,6 +91,38 @@ func (q *Queries) ListCampaignLists(ctx context.Context) ([]*ListCampaignListsRo
 		var i ListCampaignListsRow
 		if err := rows.Scan(
 			&i.BitID,
+			&i.Kind,
+			&i.Type,
+			&i.Value,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, &i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCampaignListsByCampaign = `-- name: ListCampaignListsByCampaign :many
+SELECT campaign_id, kind, type, value
+FROM campaign_lists
+WHERE campaign_id = $1
+ORDER BY kind, type, value
+`
+
+func (q *Queries) ListCampaignListsByCampaign(ctx context.Context, campaignID uuid.UUID) ([]*CampaignList, error) {
+	rows, err := q.db.Query(ctx, listCampaignListsByCampaign, campaignID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []*CampaignList{}
+	for rows.Next() {
+		var i CampaignList
+		if err := rows.Scan(
+			&i.CampaignID,
 			&i.Kind,
 			&i.Type,
 			&i.Value,

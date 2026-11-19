@@ -13,6 +13,11 @@ type ListNativeAssetTypes struct {
 	AuctionID string `query:"auction_id" validate:"omitempty,uuid4"`
 }
 
+// UpdateNativeAssetType renames an auction-owned code.
+type UpdateNativeAssetType struct {
+	Name string `json:"name" validate:"required,min=1"`
+}
+
 // DeleteNativeAssetType is the path id.
 type DeleteNativeAssetType struct {
 	ID string `param:"id" validate:"required,uuid4"`

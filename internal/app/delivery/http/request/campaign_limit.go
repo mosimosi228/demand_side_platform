@@ -12,6 +12,11 @@ type ListCampaignLimits struct {
 	CampaignID string `query:"campaign_id" validate:"required,uuid4"`
 }
 
+// UpdateCampaignLimit changes the stored value.
+type UpdateCampaignLimit struct {
+	LimitValue int64 `json:"limit_value" validate:"gte=0"`
+}
+
 // DeleteCampaignLimit is the path id.
 type DeleteCampaignLimit struct {
 	ID string `param:"id" validate:"required,uuid4"`

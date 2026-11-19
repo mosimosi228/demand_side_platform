@@ -15,3 +15,7 @@ RETURNING *;
 -- name: GetSourceBySourceID :one
 SELECT * FROM sources
 WHERE source_id = $1;
+
+-- name: ListSources :many
+SELECT * FROM sources
+ORDER BY name, source_id;

@@ -11,6 +11,14 @@ import (
 	"github.com/google/uuid"
 )
 
+// List returns the source dictionary for the console.
+func List(ctx context.Context) ([]*mapping.Source, error) {
+	if db.Q == nil {
+		return nil, fmt.Errorf("%w: source", domain.ErrNotFound)
+	}
+	return db.Q.ListSources(ctx)
+}
+
 // Resolve returns the source from cache. A miss inserts it as moderated.
 func Resolve(ctx context.Context, sourceID, name string) (domain.Source, error) {
 	return infracache.Source(sourceID, func() (domain.Source, error) {

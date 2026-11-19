@@ -14,10 +14,26 @@ import (
 
 const countAuctions = `-- name: CountAuctions :one
 SELECT count(*) FROM auctions
+WHERE ($1::text = '' OR COALESCE(title, '') ILIKE '%' || $1 || '%')
+  AND ($2::text = '' OR status::text = $2)
+  AND ($3::text = '' OR format::text = $3)
+  AND ($4::text = '' OR type::text = $4)
 `
 
-func (q *Queries) CountAuctions(ctx context.Context) (uint64, error) {
-	row := q.db.QueryRow(ctx, countAuctions)
+type CountAuctionsParams struct {
+	Title    string `json:"title"`
+	Status   string `json:"status"`
+	Format   string `json:"format"`
+	DealType string `json:"deal_type"`
+}
+
+func (q *Queries) CountAuctions(ctx context.Context, arg CountAuctionsParams) (uint64, error) {
+	row := q.db.QueryRow(ctx, countAuctions,
+		arg.Title,
+		arg.Status,
+		arg.Format,
+		arg.DealType,
+	)
 	var count uint64
 	err := row.Scan(&count)
 	return count, err
@@ -117,17 +133,32 @@ func (q *Queries) GetAuction(ctx context.Context, id uuid.UUID) (*Auction, error
 
 const listAuctions = `-- name: ListAuctions :many
 SELECT id, title, format, type, status, floor_price, is_fixed_price, payment_model, rate_window, rate_limit, categories, created_at, updated_at FROM auctions
+WHERE ($1::text = '' OR COALESCE(title, '') ILIKE '%' || $1 || '%')
+  AND ($2::text = '' OR status::text = $2)
+  AND ($3::text = '' OR format::text = $3)
+  AND ($4::text = '' OR type::text = $4)
 ORDER BY created_at DESC, id DESC
-LIMIT $1 OFFSET $2
+LIMIT $6 OFFSET $5
 `
 
 type ListAuctionsParams struct {
-	Limit  int32 `json:"limit"`
-	Offset int32 `json:"offset"`
+	Title     string `json:"title"`
+	Status    string `json:"status"`
+	Format    string `json:"format"`
+	DealType  string `json:"deal_type"`
+	RowOffset int32  `json:"row_offset"`
+	RowLimit  int32  `json:"row_limit"`
 }
 
 func (q *Queries) ListAuctions(ctx context.Context, arg ListAuctionsParams) ([]*Auction, error) {
-	rows, err := q.db.Query(ctx, listAuctions, arg.Limit, arg.Offset)
+	rows, err := q.db.Query(ctx, listAuctions,
+		arg.Title,
+		arg.Status,
+		arg.Format,
+		arg.DealType,
+		arg.RowOffset,
+		arg.RowLimit,
+	)
 	if err != nil {
 		return nil, err
 	}

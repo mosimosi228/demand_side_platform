@@ -1,0 +1,142 @@
+<template>
+  <form class="space-y-4" @submit.prevent="save">
+    <p class="max-w-3xl text-sm text-white/45">
+      Пустое поле не фильтрует. Белый список пускает при совпадении любой строки, чёрный — режет.
+    </p>
+    <section v-for="item in LIST_TYPES" :key="item.key" class="card">
+      <h3 class="font-display text-lg">{{ item.label }}</h3>
+      <p class="mb-3 text-sm text-white/45">{{ item.hint }}</p>
+      <div class="grid items-end gap-4 md:grid-cols-2">
+        <Field label="Показывать только этим">
+          <Multiselect
+            v-if="item.key === 'source'"
+            class="dsp-multiselect"
+            :model-value="picked(white.source)"
+            :options="sourceOptions"
+            :multiple="true"
+            :close-on-select="false"
+            :clear-on-select="false"
+            :preserve-search="true"
+            :show-labels="false"
+            label="source_id"
+            track-by="id"
+            placeholder="source_id"
+            @update:model-value="(value: SourceOption[]) => setPicked(white, value)"
+          />
+          <textarea v-else v-model="white[item.key]" class="input min-h-36 font-mono text-xs" :placeholder="item.placeholder" />
+        </Field>
+        <Field label="Не показывать этим">
+          <Multiselect
+            v-if="item.key === 'source'"
+            class="dsp-multiselect"
+            :model-value="picked(black.source)"
+            :options="sourceOptions"
+            :multiple="true"
+            :close-on-select="false"
+            :clear-on-select="false"
+            :preserve-search="true"
+            :show-labels="false"
+            label="source_id"
+            track-by="id"
+            placeholder="source_id"
+            @update:model-value="(value: SourceOption[]) => setPicked(black, value)"
+          />
+          <textarea v-else v-model="black[item.key]" class="input min-h-36 font-mono text-xs" :placeholder="item.placeholder" />
+        </Field>
+      </div>
+    </section>
+    <div class="flex justify-end">
+      <button class="btn btn-primary" :disabled="busy">Сохранить списки</button>
+    </div>
+  </form>
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import Multiselect from 'vue-multiselect'
+import { useToast } from 'vue-toast-notification'
+import { demand } from '@/api/demand'
+import type { CampaignList, Source } from '@/api/types'
+import { LIST_TYPES } from '@/catalog'
+import Field from '@/components/Field.vue'
+
+type SourceOption = { id: string; source_id: string }
+
+const props = defineProps<{ campaignId: string; rows: CampaignList[] }>()
+const emit = defineEmits<{ changed: [] }>()
+const toast = useToast()
+const busy = ref(false)
+const white = reactive<Record<string, string>>({})
+const black = reactive<Record<string, string>>({})
+const sources = ref<Source[]>([])
+const sourceOptions = computed(() => {
+  const options = sources.value.map((item) => ({ id: item.id, source_id: item.source_id }))
+  const known = new Set(options.map((item) => item.id))
+  for (const raw of `${white.source || ''}\n${black.source || ''}`.split('\n')) {
+    const id = raw.trim()
+    if (id && !known.has(id)) options.push({ id, source_id: id })
+  }
+  return options
+})
+
+onMounted(async () => {
+  sources.value = await demand.sources.list()
+})
+
+function picked(raw: string | undefined): SourceOption[] {
+  const ids = new Set(parse(raw || ''))
+  return sourceOptions.value.filter((item) => ids.has(item.id))
+}
+
+function setPicked(bucket: Record<string, string>, value: SourceOption[]) {
+  bucket.source = value.map((item) => item.id).join('\n')
+}
+
+watch(
+  () => props.rows,
+  (rows) => {
+    for (const item of LIST_TYPES) {
+      white[item.key] = lines(rows, 'whitelist', item.key)
+      black[item.key] = lines(rows, 'blacklist', item.key)
+    }
+  },
+  { immediate: true },
+)
+
+function lines(rows: CampaignList[], kind: string, type: string) {
+  return rows
+    .filter((row) => row.kind === kind && row.type === type)
+    .map((row) => row.value)
+    .join('\n')
+}
+
+function parse(raw: string) {
+  return [...new Set(raw.split('\n').map((item) => item.trim()).filter(Boolean))]
+}
+
+async function save() {
+  busy.value = true
+  try {
+    for (const item of LIST_TYPES) {
+      await sync(item.key, 'whitelist', parse(white[item.key] || ''))
+      await sync(item.key, 'blacklist', parse(black[item.key] || ''))
+    }
+    toast.success('Списки сохранены', { position: 'top-right' })
+    emit('changed')
+  } finally {
+    busy.value = false
+  }
+}
+
+async function sync(type: string, kind: 'whitelist' | 'blacklist', next: string[]) {
+  const current = props.rows.filter((row) => row.type === type && row.kind === kind).map((row) => row.value)
+  const have = new Set(current)
+  const want = new Set(next)
+  for (const value of next) {
+    if (!have.has(value)) await demand.lists.create({ campaign_id: props.campaignId, kind, type, value })
+  }
+  for (const value of current) {
+    if (!want.has(value)) await demand.lists.remove(props.campaignId, kind, type, value)
+  }
+}
+</script>

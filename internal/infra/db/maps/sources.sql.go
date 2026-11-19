@@ -57,6 +57,38 @@ func (q *Queries) GetSourceBySourceID(ctx context.Context, sourceID string) (*So
 	return &i, err
 }
 
+const listSources = `-- name: ListSources :many
+SELECT id, source_id, name, status, created_at, updated_at FROM sources
+ORDER BY name, source_id
+`
+
+func (q *Queries) ListSources(ctx context.Context) ([]*Source, error) {
+	rows, err := q.db.Query(ctx, listSources)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []*Source{}
+	for rows.Next() {
+		var i Source
+		if err := rows.Scan(
+			&i.ID,
+			&i.SourceID,
+			&i.Name,
+			&i.Status,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, &i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const setSourceStatus = `-- name: SetSourceStatus :one
 UPDATE sources
 SET status     = $2,

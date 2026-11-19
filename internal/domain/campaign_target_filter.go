@@ -57,25 +57,17 @@ type VideoBidRequestFacts struct {
 }
 
 // NativeBidRequestFacts are the facts of a native impression.
+// Asset codes, image aspect and native version come from the creative, not from campaign targets.
 type NativeBidRequestFacts struct {
 	BidRequestFacts
-	Context        uint64
-	ContextSubtype uint64
-	PlacementType  uint64
-	Version        uint64
-	Asset          uint64
-	ImageAspect    uint64
+	Context       uint64
+	PlacementType uint64
 }
 
 // DisplayBidRequestFacts are the facts of a display impression.
+// Banner type, MIME and size come from the creative, not from campaign targets.
 type DisplayBidRequestFacts struct {
 	BidRequestFacts
-	BannerSize uint64
-	BType      uint64
-	API        uint64
-	Mimes      uint64
-	ExpDir     uint64
-	VCM        bool
 }
 
 // CampaignTargetFilter selects campaign bits by their targets.

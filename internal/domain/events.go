@@ -13,6 +13,7 @@ var (
 	ErrNoSigningKey = errors.New("signing key")
 	ErrInUse        = errors.New("in use")
 	ErrNoBid        = errors.New("no bid")
+	ErrForbidden    = errors.New("forbidden")
 )
 
 // InUseError names the table that still references the row.
@@ -60,6 +61,7 @@ const (
 	EntityNativeAssetType            = "native_asset_type"
 	EntityNativeCreativeAsset        = "native_creative_asset"
 	EntityCampaignTarget             = "campaign_target"
+	EntityCampaignList               = "campaign_list"
 
 	MetaOp     = "op"
 	MetaInput  = "input"

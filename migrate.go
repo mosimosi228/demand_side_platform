@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"os"
 
-	"ad-network/demand/infra/db"
 	"ad-network/demand/internal/config"
+	"ad-network/demand/internal/infra/db"
 	"github.com/mosimosi228/kit/postgres"
 )
 

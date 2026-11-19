@@ -33,6 +33,9 @@ func Err(w http.ResponseWriter, r *http.Request, err error) {
 		_ = render.Render(w, r, ErrCode(http.StatusUnauthorized, "invalid_grant", "invalid refresh"))
 	case errors.Is(err, domain.ErrNoSigningKey):
 		_ = render.Render(w, r, ErrCode(http.StatusBadRequest, "no_signing_key", "no active signing key"))
+	case errors.Is(err, domain.ErrForbidden):
+		msg := strings.TrimPrefix(err.Error(), domain.ErrForbidden.Error()+": ")
+		_ = render.Render(w, r, ErrCode(http.StatusForbidden, "forbidden", msg))
 	case errors.Is(err, domain.ErrValidation):
 		msg := strings.TrimPrefix(err.Error(), domain.ErrValidation.Error()+": ")
 		_ = render.Render(w, r, ErrCode(http.StatusBadRequest, "validation", msg))
