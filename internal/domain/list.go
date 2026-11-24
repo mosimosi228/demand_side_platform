@@ -2,7 +2,7 @@ package domain
 
 import "github.com/google/uuid"
 
-// ListKind is a campaign whitelist or blacklist.
+// ListKind — вайтлист или блеклист кампании.
 type ListKind uint8
 
 const (
@@ -10,7 +10,7 @@ const (
 	ListBlacklist
 )
 
-// ListType is one campaign list dimension.
+// ListType — одно измерение списка кампании.
 type ListType uint8
 
 const (
@@ -22,7 +22,7 @@ const (
 	ListBundle
 )
 
-// Source is one traffic source kept for the bid path.
+// Source — один источник трафика для bid path.
 type Source struct {
 	ID       uuid.UUID
 	SourceID string

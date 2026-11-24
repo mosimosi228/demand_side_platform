@@ -9,7 +9,7 @@ import (
 	"ad-network/demand/internal/domain"
 )
 
-// FilterCampaigns keeps active video campaigns matching the auction and bcat.
+// FilterCampaigns оставляет активные video-кампании, подходящие аукциону и bcat.
 func FilterCampaigns(ctx context.Context, videoAuction *Auction) error {
 	tr := trace.From(ctx)
 	keptBits := make([]uint32, 0, len(videoAuction.CampaignBits))

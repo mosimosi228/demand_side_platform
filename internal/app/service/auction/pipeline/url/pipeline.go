@@ -15,7 +15,7 @@ var (
 	steps []func(context.Context, *Auction) error
 )
 
-// Add appends one url pipeline step.
+// Add добавляет шаг url-пайплайна.
 func Add(step func(context.Context, *Auction) error) {
 	if step == nil {
 		return
@@ -26,7 +26,7 @@ func Add(step func(context.Context, *Auction) error) {
 	mu.Unlock()
 }
 
-// Reset drops the url pipeline steps.
+// Reset сбрасывает шаги url-пайплайна.
 func Reset() {
 	mu.Lock()
 	steps = nil
@@ -41,7 +41,7 @@ func list() []func(context.Context, *Auction) error {
 	return pipeline
 }
 
-// Run walks the url pipeline and returns its bid response.
+// Run проходит url-пайплайн и возвращает его bid-ответ.
 func Run(ctx context.Context, auction domain.Auction, bidRequest *openrtb2.BidRequest) (*openrtb2.BidResponse, error) {
 	urlAuction := &Auction{
 		BidRequest:   bidRequest,

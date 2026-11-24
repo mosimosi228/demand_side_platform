@@ -20,7 +20,7 @@ type Config struct {
 	IAM      IAM      `yaml:"iam"`
 }
 
-// IAM is the kit/iam client. Every field is required; without them the process does not start.
+// IAM — клиент kit/iam. Каждое поле обязательно; без них процесс не стартует.
 type IAM struct {
 	URL          string `yaml:"url"`
 	ProjectID    string `yaml:"project_id"`
@@ -39,12 +39,12 @@ type Postgres struct {
 	DSN string `yaml:"dsn"`
 }
 
-// CORS lists browser page addresses allowed to call the API.
+// CORS перечисляет адреса страниц браузера, которым разрешено вызывать API.
 type CORS struct {
 	Origins []string `yaml:"origins"`
 }
 
-// Load reads YAML config from path.
+// Load читает YAML-конфиг по path.
 func Load(path string) (Config, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -79,7 +79,7 @@ func Load(path string) (Config, error) {
 	return cfg, nil
 }
 
-// IamConfig builds the kit IAM client config. GetUser sends the client credentials, so every field is required.
+// IamConfig собирает конфиг клиента kit IAM. GetUser шлёт client credentials, поэтому каждое поле обязательно.
 func (c Config) IamConfig() (iam.Config, error) {
 	missing := make([]string, 0)
 	for _, field := range []struct{ name, value string }{

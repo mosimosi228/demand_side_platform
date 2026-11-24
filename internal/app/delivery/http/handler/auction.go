@@ -17,7 +17,7 @@ import (
 	"github.com/mosimosi228/kit/http_processor"
 )
 
-// CreateAuction inserts an auction.
+// CreateAuction вставляет аукцион.
 func CreateAuction(w http.ResponseWriter, r *http.Request) {
 	var req request.CreateAuction
 	if err := http_processor.GetSafeJsonBody(&req)(r); err != nil {
@@ -45,7 +45,7 @@ func CreateAuction(w http.ResponseWriter, r *http.Request) {
 	answer.SendCreated(w, r, row, err)
 }
 
-// ListAuctions returns a page of auctions.
+// ListAuctions возвращает страницу аукционов.
 func ListAuctions(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	if raw := strings.TrimSpace(q.Get("attach_campaign_id")); raw != "" {
@@ -84,7 +84,7 @@ func ListAuctions(w http.ResponseWriter, r *http.Request) {
 	answer.Page(w, r, rows, mws.Page(r.Context()), mws.Limit(r.Context()), total)
 }
 
-// GetAuction returns one auction.
+// GetAuction возвращает один аукцион.
 func GetAuction(w http.ResponseWriter, r *http.Request) {
 	var req request.DeleteAuction
 	if err := http_processor.GetSafeQuery(&req)(r); err != nil {
@@ -104,7 +104,7 @@ func GetAuction(w http.ResponseWriter, r *http.Request) {
 	answer.JSON(w, r, row)
 }
 
-// UpdateAuction replaces an auction.
+// UpdateAuction заменяет аукцион.
 func UpdateAuction(w http.ResponseWriter, r *http.Request) {
 	var path request.DeleteAuction
 	if err := http_processor.GetSafeQuery(&path)(r); err != nil {
@@ -149,7 +149,7 @@ func UpdateAuction(w http.ResponseWriter, r *http.Request) {
 	answer.JSON(w, r, row)
 }
 
-// DeleteAuction removes an auction.
+// DeleteAuction удаляет аукцион.
 func DeleteAuction(w http.ResponseWriter, r *http.Request) {
 	var req request.DeleteAuction
 	if err := http_processor.GetSafeQuery(&req)(r); err != nil {

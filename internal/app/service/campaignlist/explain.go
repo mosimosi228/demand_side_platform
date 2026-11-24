@@ -98,7 +98,7 @@ func sourceStatusLabel(status domain.Status) string {
 	}
 }
 
-// ExplainAllow explains why bitID failed whitelist checks. Called only during traced test runs.
+// ExplainAllow объясняет, почему bitID не прошёл вайтлист. Вызывается только в тестовом прогоне с трассировкой.
 func ExplainAllow(bitID uint32, traffic bidrequest.Traffic, src domain.Source) string {
 	lists, ok := listsOf(bitID)
 	if !ok {
@@ -120,7 +120,7 @@ func ExplainAllow(bitID uint32, traffic bidrequest.Traffic, src domain.Source) s
 	return "Не пройден вайтлист: " + strings.Join(reasons, "; ")
 }
 
-// ExplainDeny explains why bitID hit a blacklist entry. Called only during traced test runs.
+// ExplainDeny объясняет, почему bitID попал в блеклист. Вызывается только в тестовом прогоне с трассировкой.
 func ExplainDeny(bitID uint32, traffic bidrequest.Traffic, src domain.Source) string {
 	lists, ok := listsOf(bitID)
 	if !ok {

@@ -13,7 +13,7 @@ import (
 	"github.com/mosimosi228/kit/eventbus"
 )
 
-// CreateInput is one campaign target edge.
+// CreateInput — одно ребро таргета кампании.
 type CreateInput struct {
 	CampaignID uuid.UUID
 	Dimension  string
@@ -21,7 +21,7 @@ type CreateInput struct {
 	IsExclude  bool
 }
 
-// Create stores a target and returns the row.
+// Create сохраняет таргет и возвращает строку.
 func Create(ctx context.Context, in CreateInput) (*mapping.CampaignTarget, error) {
 	in.Dimension = strings.TrimSpace(in.Dimension)
 	if in.CampaignID == uuid.Nil || in.Dimension == "" || in.TargetFlag < 0 {

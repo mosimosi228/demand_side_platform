@@ -9,7 +9,7 @@ import (
 	"github.com/mosimosi228/kit/http_processor"
 )
 
-// Paginate reads page and limit and stores the offset for list handlers.
+// Paginate читает page и limit и кладёт offset для обработчиков списков.
 func Paginate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var q query.Paginate

@@ -13,7 +13,7 @@ import (
 	"github.com/mosimosi228/kit/http_processor"
 )
 
-// CreateNativeAssetType inserts a custom asset code.
+// CreateNativeAssetType вставляет свой код ассета.
 func CreateNativeAssetType(w http.ResponseWriter, r *http.Request) {
 	var req request.CreateNativeAssetType
 	if err := http_processor.GetSafeJsonBody(&req)(r); err != nil {
@@ -34,7 +34,7 @@ func CreateNativeAssetType(w http.ResponseWriter, r *http.Request) {
 	answer.SendCreated(w, r, row, err)
 }
 
-// ListNativeAssetTypes returns default types, plus one auction when auction_id is set.
+// ListNativeAssetTypes возвращает типы по умолчанию плюс один аукцион, если задан auction_id.
 func ListNativeAssetTypes(w http.ResponseWriter, r *http.Request) {
 	var req request.ListNativeAssetTypes
 	if err := http_processor.GetSafeQuery(&req)(r); err != nil {
@@ -58,7 +58,7 @@ func ListNativeAssetTypes(w http.ResponseWriter, r *http.Request) {
 	answer.JSON(w, r, rows)
 }
 
-// UpdateNativeAssetType renames an auction-owned code.
+// UpdateNativeAssetType переименовывает код, принадлежащий аукциону.
 func UpdateNativeAssetType(w http.ResponseWriter, r *http.Request) {
 	var path request.DeleteNativeAssetType
 	if err := http_processor.GetSafeQuery(&path)(r); err != nil {
@@ -83,7 +83,7 @@ func UpdateNativeAssetType(w http.ResponseWriter, r *http.Request) {
 	answer.JSON(w, r, row)
 }
 
-// DeleteNativeAssetType removes a custom asset code.
+// DeleteNativeAssetType удаляет свой код ассета.
 func DeleteNativeAssetType(w http.ResponseWriter, r *http.Request) {
 	var req request.DeleteNativeAssetType
 	if err := http_processor.GetSafeQuery(&req)(r); err != nil {

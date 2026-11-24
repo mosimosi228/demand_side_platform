@@ -11,14 +11,14 @@ var (
 	current domain.CampaignTargetFilter
 )
 
-// SetCampaignTargetFilter swaps the live filter. A rebuild stores a new value here.
+// SetCampaignTargetFilter подменяет живой фильтр. Пересборка кладёт сюда новое значение.
 func SetCampaignTargetFilter(next domain.CampaignTargetFilter) {
 	mu.Lock()
 	current = next
 	mu.Unlock()
 }
 
-// CampaignTargetFilter returns the filter the pipelines read.
+// CampaignTargetFilter возвращает фильтр, который читают пайплайны.
 func CampaignTargetFilter() domain.CampaignTargetFilter {
 	mu.Lock()
 	targetFilter := current

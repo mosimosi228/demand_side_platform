@@ -11,11 +11,11 @@ func TestMatchVideoExample(t *testing.T) {
 	var filter CampaignTargetFilter
 	filter.Init(
 		[]domain.CampaignBit{
-			{BitID: 0, Format: "video"}, // A: RU, ipv6 open
-			{BitID: 1, Format: "video"}, // B: RU, only IPv6
-			{BitID: 2, Format: "video"}, // C: no targets
-			{BitID: 3, Format: "video"}, // D: US, only IPv4
-			{BitID: 4, Format: "video"}, // E: exclude IPv6
+			{BitID: 0, Format: "video"}, // A: RU, ipv6 открыт
+			{BitID: 1, Format: "video"}, // B: RU, только IPv6
+			{BitID: 2, Format: "video"}, // C: без таргетов
+			{BitID: 3, Format: "video"}, // D: US, только IPv4
+			{BitID: 4, Format: "video"}, // E: исключить IPv6
 		},
 		[]domain.CampaignTarget{
 			{BitID: 0, Dimension: "country", TargetFlag: 100},

@@ -5,13 +5,13 @@ import (
 	"github.com/prebid/openrtb/v20/openrtb2"
 )
 
-// Candidate holds one campaign and its matched video creatives.
+// Candidate — одна кампания и её совпавшие video-креативы.
 type Candidate struct {
 	Campaign  domain.Campaign
 	Creatives []domain.VideoCreative
 }
 
-// Auction is one video auction running through its pipeline.
+// Auction — один video-аукцион, который идёт по своему пайплайну.
 type Auction struct {
 	BidRequest   *openrtb2.BidRequest
 	Auction      domain.Auction

@@ -11,12 +11,12 @@ import (
 
 var local *eventbuslocal.Bus
 
-// Set stores the process bus.
+// Set сохраняет шину процесса.
 func Set(b *eventbuslocal.Bus) {
 	local = b
 }
 
-// Submit runs a write and waits for the row.
+// Submit выполняет запись и ждёт строку.
 func Submit(ctx context.Context, msg eventbus.Message) (any, error) {
 	if local == nil {
 		return nil, errors.New("bus: not open")
@@ -24,7 +24,7 @@ func Submit(ctx context.Context, msg eventbus.Message) (any, error) {
 	return local.Submit(ctx, msg)
 }
 
-// Ack checks that a delete handler finished.
+// Ack проверяет, что обработчик удаления завершился.
 func Ack(res any, entity string) error {
 	if ok, _ := res.(bool); !ok {
 		return fmt.Errorf("%s: empty result", entity)

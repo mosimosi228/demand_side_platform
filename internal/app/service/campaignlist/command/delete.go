@@ -11,7 +11,7 @@ import (
 	"github.com/mosimosi228/kit/eventbus"
 )
 
-// DeleteInput identifies one list value.
+// DeleteInput указывает одно значение списка.
 type DeleteInput struct {
 	CampaignID uuid.UUID
 	Kind       string
@@ -19,7 +19,7 @@ type DeleteInput struct {
 	Value      string
 }
 
-// Delete removes one list value.
+// Delete удаляет одно значение списка.
 func Delete(ctx context.Context, in DeleteInput) error {
 	in.Value = strings.TrimSpace(in.Value)
 	if in.CampaignID == uuid.Nil || in.Value == "" || !validKind(in.Kind) || !validType(in.Type) {

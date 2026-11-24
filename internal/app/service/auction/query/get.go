@@ -8,7 +8,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// Get returns one auction.
+// Get возвращает один аукцион.
 func Get(ctx context.Context, id uuid.UUID) (*mapping.Auction, error) {
 	row, err := db.Q.GetAuction(ctx, id)
 	if err != nil {

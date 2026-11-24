@@ -8,7 +8,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// List returns default IAB types plus codes of one auction.
+// List возвращает типы IAB по умолчанию плюс коды одного аукциона.
 func List(ctx context.Context, auctionID uuid.UUID) ([]*mapping.NativeAssetType, error) {
 	if auctionID == uuid.Nil {
 		return db.Q.ListDefaultNativeAssetTypes(ctx)

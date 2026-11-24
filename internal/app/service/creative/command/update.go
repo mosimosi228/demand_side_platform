@@ -13,13 +13,13 @@ import (
 	"github.com/mosimosi228/kit/eventbus"
 )
 
-// UpdateInput replaces creative delivery fields. The campaign stays.
+// UpdateInput заменяет поля доставки креатива. Кампания не меняется.
 type UpdateInput struct {
 	ID uuid.UUID
 	CreateInput
 }
 
-// Update stores the creative and returns the row.
+// Update сохраняет креатив и возвращает строку.
 func Update(ctx context.Context, in UpdateInput) (*mapping.CampaignsCreative, error) {
 	in.TargetURL = strings.TrimSpace(in.TargetURL)
 	if in.ID == uuid.Nil || !in.Status.Valid() || in.Weight < 1 || in.TargetURL == "" {

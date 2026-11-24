@@ -13,7 +13,7 @@ import (
 	"github.com/mosimosi228/kit/eventbus"
 )
 
-// Update replaces video settings for a creative.
+// Update заменяет настройки video креатива.
 func Update(ctx context.Context, in CreateInput) (*mapping.VideoCreativeSetting, error) {
 	in.VastURL = strings.TrimSpace(in.VastURL)
 	if err := validVideo(in); err != nil {

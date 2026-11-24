@@ -17,7 +17,7 @@ import (
 	"github.com/mosimosi228/kit/eventbuslocal"
 )
 
-// Register binds campaign writes.
+// Register вешает запись кампаний.
 func Register(b *eventbuslocal.Bus) {
 	b.RegisterWork(domain.EntityCampaign, func(ctx context.Context, msg eventbus.Message) (any, error) {
 		switch op, _ := msg.Meta[domain.MetaOp].(string); op {

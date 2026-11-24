@@ -6,7 +6,7 @@ import (
 	"ad-network/demand/internal/infra/db"
 )
 
-// HasCreatives records whether the campaign has at least one creative.
+// HasCreatives записывает, есть ли у кампании хотя бы один креатив.
 func HasCreatives(ctx context.Context, state *State) error {
 	count, err := db.Q.CountCreativesByCampaign(ctx, state.CampaignID)
 	if err != nil {

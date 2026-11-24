@@ -8,7 +8,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// List returns whitelist and blacklist rows of one campaign.
+// List возвращает строки вайтлиста и блеклиста одной кампании.
 func List(ctx context.Context, campaignID uuid.UUID) ([]*mapping.CampaignList, error) {
 	return db.Q.ListCampaignListsByCampaign(ctx, campaignID)
 }

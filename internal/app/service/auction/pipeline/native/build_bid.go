@@ -8,7 +8,7 @@ import (
 	"ad-network/demand/internal/domain"
 )
 
-// BuildBid assembles the Native 1.2 BidResponse for the campaign that Draw left.
+// BuildBid собирает Native 1.2 BidResponse для кампании, которую оставил Draw.
 func BuildBid(ctx context.Context, nativeAuction *Auction) error {
 	tr := trace.From(ctx)
 	if len(nativeAuction.Candidates) == 0 {

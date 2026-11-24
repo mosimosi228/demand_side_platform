@@ -22,7 +22,7 @@ type auctionUserRow struct {
 	CreatedAt string `json:"created_at"`
 }
 
-// ListAuctionUsers returns people linked to a private auction.
+// ListAuctionUsers возвращает людей, привязанных к закрытому аукциону.
 func ListAuctionUsers(w http.ResponseWriter, r *http.Request) {
 	var path request.DeleteAuction
 	if err := http_processor.GetSafeQuery(&path)(r); err != nil {
@@ -67,7 +67,7 @@ func ListAuctionUsers(w http.ResponseWriter, r *http.Request) {
 	answer.Page(w, r, out, mws.Page(r.Context()), mws.Limit(r.Context()), total)
 }
 
-// AddAuctionUser links a person to a private auction.
+// AddAuctionUser связывает человека с закрытым аукционом.
 func AddAuctionUser(w http.ResponseWriter, r *http.Request) {
 	var path request.DeleteAuction
 	if err := http_processor.GetSafeQuery(&path)(r); err != nil {
@@ -109,7 +109,7 @@ func AddAuctionUser(w http.ResponseWriter, r *http.Request) {
 	answer.JSON(w, r, map[string]bool{"ok": true})
 }
 
-// RemoveAuctionUser unlinks a person and blocks their campaigns on this auction.
+// RemoveAuctionUser отвязывает человека и блокирует его кампании на этом аукционе.
 func RemoveAuctionUser(w http.ResponseWriter, r *http.Request) {
 	var path request.AuctionUserPath
 	if err := http_processor.GetSafeQuery(&path)(r); err != nil {

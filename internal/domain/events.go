@@ -16,12 +16,12 @@ var (
 	ErrForbidden    = errors.New("forbidden")
 )
 
-// InUseError names the table that still references the row.
+// InUseError называет таблицу, которая ещё ссылается на строку.
 type InUseError struct {
 	Ref string
 }
 
-// Error reports the blocking table.
+// Error возвращает таблицу, которая блокирует удаление.
 func (e *InUseError) Error() string {
 	if e.Ref == "" {
 		return ErrInUse.Error()
@@ -29,7 +29,7 @@ func (e *InUseError) Error() string {
 	return ErrInUse.Error() + ": " + e.Ref
 }
 
-// Unwrap marks the error as a row that is still in use.
+// Unwrap помечает ошибку как строку, которая ещё используется.
 func (e *InUseError) Unwrap() error {
 	return ErrInUse
 }

@@ -13,7 +13,7 @@ import (
 	"github.com/mosimosi228/kit/eventbus"
 )
 
-// CreateInput is an auction-specific asset code.
+// CreateInput — код ассета конкретного аукциона.
 type CreateInput struct {
 	AuctionID uuid.UUID
 	Code      int32
@@ -21,7 +21,7 @@ type CreateInput struct {
 	Name      string
 }
 
-// Create stores a code of 500 or more and returns the row.
+// Create сохраняет код 500 и выше и возвращает строку.
 func Create(ctx context.Context, in CreateInput) (*mapping.NativeAssetType, error) {
 	in.Name = strings.TrimSpace(in.Name)
 	if in.AuctionID == uuid.Nil || in.Code < 500 || !in.Kind.Valid() || in.Name == "" {

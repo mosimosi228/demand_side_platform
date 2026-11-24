@@ -8,7 +8,7 @@ import (
 	"ad-network/demand/internal/domain"
 )
 
-// BuildBid assembles BidResponse for the campaign that Draw left.
+// BuildBid собирает BidResponse для кампании, которую оставил Draw.
 func BuildBid(ctx context.Context, displayAuction *Auction) error {
 	tr := trace.From(ctx)
 	if len(displayAuction.Candidates) == 0 {

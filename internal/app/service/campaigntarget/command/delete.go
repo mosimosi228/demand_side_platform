@@ -11,14 +11,14 @@ import (
 	"github.com/mosimosi228/kit/eventbus"
 )
 
-// DeleteInput identifies one target edge.
+// DeleteInput указывает одно ребро таргета.
 type DeleteInput struct {
 	CampaignID uuid.UUID
 	Dimension  string
 	TargetFlag int64
 }
 
-// Delete removes a target edge.
+// Delete удаляет ребро таргета.
 func Delete(ctx context.Context, campaignID uuid.UUID, dimension string, targetFlag int64) error {
 	dimension = strings.TrimSpace(dimension)
 	if campaignID == uuid.Nil || dimension == "" || targetFlag < 0 {

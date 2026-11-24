@@ -11,7 +11,7 @@ import (
 	"github.com/mosimosi228/kit/http_processor"
 )
 
-// CreateNativeEventtracker inserts a tracker.
+// CreateNativeEventtracker вставляет трекер.
 func CreateNativeEventtracker(w http.ResponseWriter, r *http.Request) {
 	var req request.CreateNativeEventtracker
 	if err := http_processor.GetSafeJsonBody(&req)(r); err != nil {
@@ -32,7 +32,7 @@ func CreateNativeEventtracker(w http.ResponseWriter, r *http.Request) {
 	answer.SendCreated(w, r, row, err)
 }
 
-// ListNativeEventtrackers returns trackers of a creative.
+// ListNativeEventtrackers возвращает трекеры креатива.
 func ListNativeEventtrackers(w http.ResponseWriter, r *http.Request) {
 	var req request.ListNativeEventtrackers
 	if err := http_processor.GetSafeQuery(&req)(r); err != nil {
@@ -52,7 +52,7 @@ func ListNativeEventtrackers(w http.ResponseWriter, r *http.Request) {
 	answer.JSON(w, r, rows)
 }
 
-// DeleteNativeEventtracker removes a tracker.
+// DeleteNativeEventtracker удаляет трекер.
 func DeleteNativeEventtracker(w http.ResponseWriter, r *http.Request) {
 	var req request.DeleteNativeEventtracker
 	if err := http_processor.GetSafeQuery(&req)(r); err != nil {

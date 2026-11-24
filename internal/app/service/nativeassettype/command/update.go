@@ -13,13 +13,13 @@ import (
 	"github.com/mosimosi228/kit/eventbus"
 )
 
-// UpdateInput renames an auction-owned asset code.
+// UpdateInput переименовывает код ассета, принадлежащий аукциону.
 type UpdateInput struct {
 	ID   uuid.UUID
 	Name string
 }
 
-// Update stores a new name. Shared IAB codes are not updated.
+// Update сохраняет новое имя. Общие коды IAB не обновляются.
 func Update(ctx context.Context, in UpdateInput) (*mapping.NativeAssetType, error) {
 	in.Name = strings.TrimSpace(in.Name)
 	if in.ID == uuid.Nil || in.Name == "" {

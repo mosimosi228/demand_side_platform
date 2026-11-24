@@ -6,8 +6,8 @@ import (
 	"github.com/RoaringBitmap/roaring"
 )
 
-// DisplayTargetIndex is the target bitmap set of display campaigns.
-// Banner type, MIME and size are read from the creative, so they are not campaign bits.
+// DisplayTargetIndex — набор битмапов таргетов display-кампаний.
+// Тип баннера, MIME и размер читаются из креатива, поэтому это не биты кампании.
 type DisplayTargetIndex struct {
 	shared sharedTargetBitmaps
 }
@@ -16,7 +16,7 @@ func newDisplayTargetIndex() *DisplayTargetIndex {
 	return &DisplayTargetIndex{shared: newSharedTargetBitmaps()}
 }
 
-// Match returns display campaign bits that pass shared targets.
+// Match возвращает биты display-кампаний, прошедшие общие таргеты.
 func (ix *DisplayTargetIndex) Match(r domain.DisplayBidRequestFacts) []uint32 {
 	if ix == nil {
 		return nil

@@ -8,9 +8,9 @@ import (
 	"strings"
 )
 
-// CompressIPLines checks IP list lines and returns the shortest CIDR cover.
-// A line is one address, one CIDR, or an inclusive range a-b. IPv4 and IPv6 stay apart.
-// Overlapping and adjacent ranges collapse before they are split into prefixes.
+// CompressIPLines проверяет строки IP-списка и возвращает самое короткое покрытие CIDR.
+// Строка — один адрес, один CIDR или включительный диапазон a-b. IPv4 и IPv6 не смешиваются.
+// Пересекающиеся и соседние диапазоны сливаются, затем режутся на префиксы.
 func CompressIPLines(lines []string) ([]string, error) {
 	var v4, v6 []ipSpan
 

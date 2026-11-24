@@ -13,7 +13,7 @@ import (
 	"github.com/mosimosi228/kit/http_processor"
 )
 
-// Error answers unknown routes and methods that are not allowed.
+// Error отвечает на неизвестные маршруты и методы, которые не разрешены.
 var Error = &ErrorImplementation{}
 
 type ErrorImplementation struct{}

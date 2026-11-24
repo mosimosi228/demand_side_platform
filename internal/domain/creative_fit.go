@@ -1,7 +1,7 @@
 package domain
 
-// BannerAsk is what the impression asks of a banner.
-// Sizes are the main size plus format sizes. Blocked types are OpenRTB btype values.
+// BannerAsk — что показ просит у баннера.
+// Sizes — основной размер плюс размеры форматов. Blocked — значения OpenRTB btype.
 type BannerAsk struct {
 	Width   int32
 	Height  int32
@@ -10,8 +10,8 @@ type BannerAsk struct {
 	Blocked []int32
 }
 
-// NativeAssetAsk is one requested native asset.
-// Width and Height set the image aspect. Zero means the request did not ask for a shape.
+// NativeAssetAsk — один запрошенный нативный ассет.
+// Width и Height задают пропорцию картинки. Ноль значит, что запрос форму не просил.
 type NativeAssetAsk struct {
 	Code     int32
 	Required bool
@@ -20,7 +20,7 @@ type NativeAssetAsk struct {
 	Height   int32
 }
 
-// DisplayFits reports whether the banner creative already has the type, MIME and size the impression asks for.
+// DisplayFits сообщает, есть ли у баннерного креатива тип, MIME и размер, которые просит показ.
 func DisplayFits(creative DisplayCreative, ask BannerAsk) bool {
 	kind := int32(2)
 	if creative.IframeURL != "" && creative.ImageURL == "" {
@@ -37,7 +37,7 @@ func DisplayFits(creative DisplayCreative, ask BannerAsk) bool {
 	return sizeListed(creative.Width, creative.Height, ask)
 }
 
-// NativeFits reports whether the native creative already has the requested assets and image aspect.
+// NativeFits сообщает, есть ли у нативного креатива запрошенные ассеты и пропорция картинки.
 func NativeFits(creative NativeCreative, asks []NativeAssetAsk) bool {
 	for _, ask := range asks {
 		if !ask.Required && !(ask.Image && ask.Width > 0 && ask.Height > 0) {

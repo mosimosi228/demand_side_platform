@@ -13,7 +13,7 @@ import (
 	"github.com/prebid/openrtb/v20/openrtb2"
 )
 
-// RunAuction reads an OpenRTB bid request and writes an OpenRTB bid response.
+// RunAuction читает OpenRTB bid request и пишет OpenRTB bid response.
 func RunAuction(w http.ResponseWriter, r *http.Request) {
 	var path request.AuctionID
 

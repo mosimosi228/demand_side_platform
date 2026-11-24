@@ -1,6 +1,6 @@
 package video
 
-// init registers the video pipeline.
+// init регистрирует video-пайплайн.
 func init() {
 	Add(CheckAuctionCategories)
 	Add(CheckSource)

@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// CreateCreative is a new creative.
+// CreateCreative — новый креатив.
 type CreateCreative struct {
 	CampaignID string   `json:"campaign_id" validate:"required,uuid4"`
 	Status     string   `json:"status" validate:"required,oneof=active inactive blocked deleted moderated"`
@@ -16,7 +16,7 @@ type CreateCreative struct {
 	Adomain    []string `json:"adomain"`
 }
 
-// Validate checks that the creative ends after it starts.
+// Validate проверяет, что креатив заканчивается позже, чем начинается.
 func (r CreateCreative) Validate() error {
 	if r.EndAt == "" {
 		return nil
@@ -35,12 +35,12 @@ func (r CreateCreative) Validate() error {
 	return nil
 }
 
-// ListCreatives selects a campaign page.
+// ListCreatives выбирает страницу кампании.
 type ListCreatives struct {
 	CampaignID string `query:"campaign_id" validate:"required,uuid4"`
 }
 
-// DeleteCreative is the path id.
+// DeleteCreative — id в пути.
 type DeleteCreative struct {
 	ID string `param:"id" validate:"required,uuid4"`
 }

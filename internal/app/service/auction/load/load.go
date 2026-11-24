@@ -9,7 +9,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// Auction reads one auction and the campaign bits linked to it.
+// Auction читает один аукцион и биты связанных кампаний.
 func Auction(ctx context.Context, id uuid.UUID) (domain.Auction, error) {
 	if db.Q == nil {
 		return domain.Auction{}, fmt.Errorf("%w: auction", domain.ErrNotFound)

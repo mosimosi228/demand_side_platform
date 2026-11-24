@@ -1,6 +1,6 @@
 package request
 
-// AuctionID is the path id of the auction to run.
+// AuctionID — id аукциона в пути, который нужно прогнать.
 type AuctionID struct {
 	ID string `param:"id" validate:"required,uuid4"`
 }

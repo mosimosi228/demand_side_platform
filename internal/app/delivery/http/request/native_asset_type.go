@@ -1,6 +1,6 @@
 package request
 
-// CreateNativeAssetType is a custom code for one auction.
+// CreateNativeAssetType — свой код для одного аукциона.
 type CreateNativeAssetType struct {
 	AuctionID string `json:"auction_id" validate:"required,uuid4"`
 	Code      int32  `json:"code" validate:"required,gte=500"`
@@ -8,17 +8,17 @@ type CreateNativeAssetType struct {
 	Name      string `json:"name" validate:"required,min=1"`
 }
 
-// ListNativeAssetTypes optionally scopes custom codes.
+// ListNativeAssetTypes при необходимости ограничивает свои коды.
 type ListNativeAssetTypes struct {
 	AuctionID string `query:"auction_id" validate:"omitempty,uuid4"`
 }
 
-// UpdateNativeAssetType renames an auction-owned code.
+// UpdateNativeAssetType переименовывает код, принадлежащий аукциону.
 type UpdateNativeAssetType struct {
 	Name string `json:"name" validate:"required,min=1"`
 }
 
-// DeleteNativeAssetType is the path id.
+// DeleteNativeAssetType — id в пути.
 type DeleteNativeAssetType struct {
 	ID string `param:"id" validate:"required,uuid4"`
 }

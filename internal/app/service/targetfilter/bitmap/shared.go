@@ -6,7 +6,7 @@ import (
 	"github.com/RoaringBitmap/roaring"
 )
 
-// sharedTargetBitmaps are the targets every format evaluates.
+// sharedTargetBitmaps — таргеты, которые считает каждый формат.
 type sharedTargetBitmaps struct {
 	campaigns     *roaring.Bitmap
 	country       *dimensionBitmaps

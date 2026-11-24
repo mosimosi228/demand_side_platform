@@ -8,7 +8,7 @@ import (
 	"ad-network/demand/utils/bidrequest"
 )
 
-// Whitelist keeps campaigns that match every whitelist type.
+// Whitelist оставляет кампании, которые совпали по каждому типу вайтлиста.
 func Whitelist(ctx context.Context, nativeAuction *Auction) error {
 	traffic := bidrequest.TrafficOf(nativeAuction.BidRequest)
 	tr := trace.From(ctx)
@@ -22,7 +22,7 @@ func Whitelist(ctx context.Context, nativeAuction *Auction) error {
 	return nil
 }
 
-// Blacklist drops campaigns that hit a blacklist value.
+// Blacklist снимает кампании, которые попали в значение блеклиста.
 func Blacklist(ctx context.Context, nativeAuction *Auction) error {
 	traffic := bidrequest.TrafficOf(nativeAuction.BidRequest)
 	tr := trace.From(ctx)

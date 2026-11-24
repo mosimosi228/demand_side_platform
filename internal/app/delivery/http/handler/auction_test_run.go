@@ -12,7 +12,7 @@ import (
 	"github.com/mosimosi228/kit/http_processor"
 )
 
-// RunAuctionTest builds an internal BidRequest and traces a real auction selection.
+// RunAuctionTest собирает внутренний BidRequest и трассирует настоящий выбор аукциона.
 func RunAuctionTest(w http.ResponseWriter, r *http.Request) {
 	var path request.AuctionID
 	if err := http_processor.GetSafeQuery(&path)(r); err != nil {

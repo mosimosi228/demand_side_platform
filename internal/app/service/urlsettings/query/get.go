@@ -8,7 +8,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// Get returns URL settings for a creative.
+// Get возвращает настройки URL креатива.
 func Get(ctx context.Context, creativeID uuid.UUID) (*mapping.UrlCreativeSetting, error) {
 	row, err := db.Q.GetURLCreativeSettings(ctx, creativeID)
 	if err != nil {

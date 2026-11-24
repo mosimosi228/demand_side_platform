@@ -11,8 +11,8 @@ func webOrigin(origin string) bool {
 	}
 }
 
-// CORS allows the console origins, and page origins named in config.
-// A named page does not receive the console cookie.
+// CORS разрешает origin консоли и origin страниц из конфига.
+// Именованная страница не получает cookie консоли.
 func CORS(pages []string) func(http.Handler) http.Handler {
 	allowed := make(map[string]struct{}, len(pages))
 	for _, origin := range pages {

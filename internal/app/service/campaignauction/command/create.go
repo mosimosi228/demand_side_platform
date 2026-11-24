@@ -12,13 +12,13 @@ import (
 	"github.com/mosimosi228/kit/eventbus"
 )
 
-// CreateInput links a campaign to an auction.
+// CreateInput связывает кампанию с аукционом.
 type CreateInput struct {
 	AuctionID  uuid.UUID
 	CampaignID uuid.UUID
 }
 
-// Create stores the link and returns the row.
+// Create сохраняет связь и возвращает строку.
 func Create(ctx context.Context, in CreateInput) (*mapping.CampaignsAuction, error) {
 	if in.AuctionID == uuid.Nil || in.CampaignID == uuid.Nil {
 		return nil, fmt.Errorf("%w: auction_id and campaign_id are required", domain.ErrValidation)

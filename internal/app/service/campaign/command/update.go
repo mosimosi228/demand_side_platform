@@ -12,15 +12,15 @@ import (
 	"github.com/mosimosi228/kit/eventbus"
 )
 
-// UpdateInput replaces a campaign.
-// Any updates a campaign of any owner and stores OwnerID.
+// UpdateInput заменяет кампанию.
+// Any обновляет кампанию любого владельца и сохраняет OwnerID.
 type UpdateInput struct {
 	ID  uuid.UUID
 	Any bool
 	CreateInput
 }
 
-// Update stores the campaign fields and returns the row.
+// Update сохраняет поля кампании и возвращает строку.
 func Update(ctx context.Context, in UpdateInput) (*mapping.Campaign, error) {
 	if in.ID == uuid.Nil || in.OwnerID == uuid.Nil || !in.Format.Valid() || !in.Status.Valid() || !in.PaymentModel.Valid() || !in.CreativeRotationType.Valid() {
 		return nil, fmt.Errorf("%w: campaign enum", domain.ErrValidation)

@@ -16,7 +16,7 @@ import (
 	"github.com/mosimosi228/kit/http_processor"
 )
 
-// CreateCreative inserts a creative.
+// CreateCreative вставляет креатив.
 func CreateCreative(w http.ResponseWriter, r *http.Request) {
 	var req request.CreateCreative
 	if err := http_processor.GetSafeJsonBody(&req)(r); err != nil {
@@ -63,7 +63,7 @@ func CreateCreative(w http.ResponseWriter, r *http.Request) {
 	answer.SendCreated(w, r, row, err)
 }
 
-// ListCreatives returns a page of creatives for a campaign.
+// ListCreatives возвращает страницу креативов кампании.
 func ListCreatives(w http.ResponseWriter, r *http.Request) {
 	var req request.ListCreatives
 	if err := http_processor.GetSafeQuery(&req)(r); err != nil {
@@ -83,7 +83,7 @@ func ListCreatives(w http.ResponseWriter, r *http.Request) {
 	answer.Page(w, r, rows, mws.Page(r.Context()), mws.Limit(r.Context()), total)
 }
 
-// GetCreative returns one creative.
+// GetCreative возвращает один креатив.
 func GetCreative(w http.ResponseWriter, r *http.Request) {
 	var req request.DeleteCreative
 	if err := http_processor.GetSafeQuery(&req)(r); err != nil {
@@ -103,7 +103,7 @@ func GetCreative(w http.ResponseWriter, r *http.Request) {
 	answer.JSON(w, r, row)
 }
 
-// UpdateCreative replaces delivery fields of a creative.
+// UpdateCreative заменяет поля доставки креатива.
 func UpdateCreative(w http.ResponseWriter, r *http.Request) {
 	var path request.DeleteCreative
 	if err := http_processor.GetSafeQuery(&path)(r); err != nil {
@@ -205,7 +205,7 @@ func sameStrings(a, b []string) bool {
 	return true
 }
 
-// DeleteCreative removes a creative.
+// DeleteCreative удаляет креатив.
 func DeleteCreative(w http.ResponseWriter, r *http.Request) {
 	var req request.DeleteCreative
 	if err := http_processor.GetSafeQuery(&req)(r); err != nil {

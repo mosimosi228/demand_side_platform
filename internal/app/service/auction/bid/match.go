@@ -33,7 +33,7 @@ var categoryCodes = []struct {
 	{domain.CategoryIAB2, "IAB2"},
 }
 
-// CampaignOK checks status, format, payment and bcat on the hot path without allocating.
+// CampaignOK проверяет status, format, payment и bcat на горячем пути без аллокаций.
 func CampaignOK(c domain.Campaign, a domain.Auction, req *openrtb2.BidRequest) bool {
 	if c.Status != domain.StatusActive {
 		return false
@@ -47,7 +47,7 @@ func CampaignOK(c domain.Campaign, a domain.Auction, req *openrtb2.BidRequest) b
 	return true
 }
 
-// ExplainCampaign explains why a campaign was rejected. Called only when tracing.
+// ExplainCampaign объясняет, почему кампания отвергнута. Вызывается только при трассировке.
 func ExplainCampaign(c domain.Campaign, found bool, a domain.Auction, req *openrtb2.BidRequest) string {
 	if !found {
 		return "Кампания не найдена в in-memory каталоге кампаний"
@@ -92,7 +92,7 @@ func blockedCategory(cats domain.Categories, bcat []string) string {
 	return ""
 }
 
-// CreativeBaseOK checks shared creative fields (status, schedule, badv) without allocating.
+// CreativeBaseOK проверяет общие поля креатива (status, schedule, badv) без аллокаций.
 func CreativeBaseOK(c domain.Creative, now int64, badv []string) bool {
 	if c.Status != domain.StatusActive {
 		return false
@@ -109,7 +109,7 @@ func CreativeBaseOK(c domain.Creative, now int64, badv []string) bool {
 	return true
 }
 
-// ExplainCreativeBase explains why a creative failed shared checks. Called only when tracing.
+// ExplainCreativeBase объясняет, почему креатив не прошёл общие проверки. Вызывается только при трассировке.
 func ExplainCreativeBase(c domain.Creative, now int64, badv []string) string {
 	if c.Status != domain.StatusActive {
 		return fmt.Sprintf("статус %s", trace.StatusLabel(c.Status))
@@ -158,7 +158,7 @@ func normalizeHost(raw string) string {
 	return strings.TrimSuffix(h, ".")
 }
 
-// URLCreativeOK reports whether a URL creative is ready for bidding.
+// URLCreativeOK сообщает, готов ли URL-креатив к ставке.
 func URLCreativeOK(c domain.URLCreative, now int64, badv []string) bool {
 	if !CreativeBaseOK(c.Creative, now, badv) {
 		return false
@@ -166,7 +166,7 @@ func URLCreativeOK(c domain.URLCreative, now int64, badv []string) bool {
 	return c.RedirectURL != "" || c.TargetURL != ""
 }
 
-// ExplainURLCreative explains why a URL creative did not match.
+// ExplainURLCreative объясняет, почему URL-креатив не подошёл.
 func ExplainURLCreative(c domain.URLCreative, now int64, badv []string) string {
 	if reason := ExplainCreativeBase(c.Creative, now, badv); reason != "" {
 		return reason
@@ -177,7 +177,7 @@ func ExplainURLCreative(c domain.URLCreative, now int64, badv []string) string {
 	return ""
 }
 
-// DisplayCreativeOK reports whether a display creative matches imp[0].Banner.
+// DisplayCreativeOK сообщает, подходит ли display-креатив под imp[0].Banner.
 func DisplayCreativeOK(c domain.DisplayCreative, banner *openrtb2.Banner, now int64, badv []string) bool {
 	if !CreativeBaseOK(c.Creative, now, badv) {
 		return false
@@ -206,7 +206,7 @@ func DisplayCreativeOK(c domain.DisplayCreative, banner *openrtb2.Banner, now in
 	return true
 }
 
-// ExplainDisplayCreative explains why a display creative did not match.
+// ExplainDisplayCreative объясняет, почему display-креатив не подошёл.
 func ExplainDisplayCreative(c domain.DisplayCreative, banner *openrtb2.Banner, now int64, badv []string) string {
 	if reason := ExplainCreativeBase(c.Creative, now, badv); reason != "" {
 		return reason
@@ -267,7 +267,7 @@ func bannerSizesLabel(banner *openrtb2.Banner) string {
 	return strings.Join(sizes, ", ")
 }
 
-// VideoCreativeOK reports whether a video creative matches imp[0].Video.
+// VideoCreativeOK сообщает, подходит ли video-креатив под imp[0].Video.
 func VideoCreativeOK(c domain.VideoCreative, video *openrtb2.Video, now int64, badv []string) bool {
 	if !CreativeBaseOK(c.Creative, now, badv) {
 		return false
@@ -301,7 +301,7 @@ func VideoCreativeOK(c domain.VideoCreative, video *openrtb2.Video, now int64, b
 	return true
 }
 
-// ExplainVideoCreative explains why a video creative did not match.
+// ExplainVideoCreative объясняет, почему video-креатив не подошёл.
 func ExplainVideoCreative(c domain.VideoCreative, video *openrtb2.Video, now int64, badv []string) string {
 	if reason := ExplainCreativeBase(c.Creative, now, badv); reason != "" {
 		return reason
@@ -338,7 +338,7 @@ func ExplainVideoCreative(c domain.VideoCreative, video *openrtb2.Video, now int
 	return ""
 }
 
-// NativeCreativeOK reports whether a native creative satisfies all required assets in nativeReq.
+// NativeCreativeOK сообщает, закрывает ли native-креатив все обязательные ассеты в nativeReq.
 func NativeCreativeOK(c domain.NativeCreative, nativeReq *NativeRequest, now int64, badv []string) bool {
 	if !CreativeBaseOK(c.Creative, now, badv) {
 		return false
@@ -363,7 +363,7 @@ func NativeCreativeOK(c domain.NativeCreative, nativeReq *NativeRequest, now int
 	return true
 }
 
-// ExplainNativeCreative explains why a native creative did not match.
+// ExplainNativeCreative объясняет, почему native-креатив не подошёл.
 func ExplainNativeCreative(c domain.NativeCreative, nativeReq *NativeRequest, now int64, badv []string) string {
 	if reason := ExplainCreativeBase(c.Creative, now, badv); reason != "" {
 		return reason
@@ -490,7 +490,7 @@ func describeReqAsset(req NativeRequestAsset) string {
 	}
 }
 
-// MinFloor is the higher of the auction floor and imp.bidfloor.
+// MinFloor — большее из floor аукциона и imp.bidfloor.
 func MinFloor(a domain.Auction, imp openrtb2.Imp) float64 {
 	floor := a.Floor
 	if imp.BidFloor > floor {
@@ -499,17 +499,17 @@ func MinFloor(a domain.Auction, imp openrtb2.Imp) float64 {
 	return floor
 }
 
-// CPMOK reports whether a campaign CPM clears minFloor.
+// CPMOK сообщает, проходит ли CPM кампании порог minFloor.
 func CPMOK(cpm, minFloor float64) bool {
 	return cpm >= minFloor
 }
 
-// ExplainCPM explains a CPM drop below minFloor. Called only when tracing.
+// ExplainCPM объясняет отсев CPM ниже minFloor. Вызывается только при трассировке.
 func ExplainCPM(cpm, minFloor float64) string {
 	return fmt.Sprintf("Ставка кампании %.3f$ ниже минимальной ставки %.3f$", cpm, minFloor)
 }
 
-// CampaignLabel is the campaign title, or its id when the title is empty.
+// CampaignLabel — название кампании или её id, если название пустое.
 func CampaignLabel(c domain.Campaign) string {
 	if c.Title != "" {
 		return c.Title
@@ -517,8 +517,8 @@ func CampaignLabel(c domain.Campaign) string {
 	return c.ID.String()
 }
 
-// BidPriceOf is the OpenRTB Bid.Price for the winner.
-// A fixed-price auction pays the auction floor; otherwise the winner's CPM.
+// BidPriceOf — OpenRTB Bid.Price победителя.
+// Фиксированная цена ставит floor аукциона, иначе CPM победителя.
 func BidPriceOf(a domain.Auction, winnerCPM float64) float64 {
 	if a.FixedPrice {
 		return a.Floor
@@ -526,7 +526,7 @@ func BidPriceOf(a domain.Auction, winnerCPM float64) float64 {
 	return winnerCPM
 }
 
-// PickIndex chooses a random index in [0, n).
+// PickIndex выбирает случайный индекс в [0, n).
 func PickIndex(n int) int {
 	if n <= 1 {
 		return 0
@@ -534,7 +534,7 @@ func PickIndex(n int) int {
 	return rand.IntN(n)
 }
 
-// PickCreativeIndex selects one creative according to rotation and weights.
+// PickCreativeIndex выбирает один креатив по ротации и весам.
 func PickCreativeIndex(rotation domain.Rotation, weights []int32) int {
 	if len(weights) <= 1 {
 		return 0

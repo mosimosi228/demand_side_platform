@@ -33,7 +33,7 @@ import (
 	"time"
 )
 
-// Run checks migrations, then serves HTTP until ctx is canceled.
+// Run проверяет миграции, затем отдаёт HTTP, пока ctx не отменён.
 func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	iamCfg, err := cfg.IamConfig()
 	if err != nil {

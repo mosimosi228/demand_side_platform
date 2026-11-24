@@ -9,7 +9,7 @@ import (
 	"github.com/go-chi/render"
 )
 
-// Err maps a domain error onto the HTTP response.
+// Err кладёт ошибку домена в HTTP-ответ.
 func Err(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, domain.ErrNotFound):
@@ -44,12 +44,12 @@ func Err(w http.ResponseWriter, r *http.Request, err error) {
 	}
 }
 
-// Validation writes a 400 from a request check.
+// Validation пишет 400 после проверки запроса.
 func Validation(w http.ResponseWriter, r *http.Request, err error) {
 	_ = render.Render(w, r, ErrCode(http.StatusBadRequest, "validation", err.Error()))
 }
 
-// SendCreated writes the new row, or the error response.
+// SendCreated пишет новую строку или ответ с ошибкой.
 func SendCreated(w http.ResponseWriter, r *http.Request, row any, err error) {
 	if err != nil {
 		Err(w, r, err)
@@ -59,7 +59,7 @@ func SendCreated(w http.ResponseWriter, r *http.Request, row any, err error) {
 	render.JSON(w, r, row)
 }
 
-// Removed writes the deleted answer, or the error response.
+// Removed пишет ответ об удалении или ответ с ошибкой.
 func Removed(w http.ResponseWriter, r *http.Request, err error) {
 	if err != nil {
 		Err(w, r, err)
@@ -68,12 +68,12 @@ func Removed(w http.ResponseWriter, r *http.Request, err error) {
 	_ = render.Render(w, r, Deleted)
 }
 
-// JSON writes a successful body.
+// JSON пишет успешное тело.
 func JSON(w http.ResponseWriter, r *http.Request, v any) {
 	render.JSON(w, r, v)
 }
 
-// Page writes a paginated list.
+// Page пишет постраничный список.
 func Page[T any](w http.ResponseWriter, r *http.Request, items []T, page, limit int, total int64) {
 	render.JSON(w, r, NewLists(items, page, limit, total))
 }

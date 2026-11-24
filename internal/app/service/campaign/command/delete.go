@@ -10,13 +10,13 @@ import (
 	"github.com/mosimosi228/kit/eventbus"
 )
 
-// DeleteInput identifies a campaign.
+// DeleteInput указывает кампанию.
 type DeleteInput struct {
 	ID      uuid.UUID
 	OwnerID *uuid.UUID
 }
 
-// Delete removes a campaign. A nil owner removes any campaign.
+// Delete удаляет кампанию. Nil-владелец удаляет любую кампанию.
 func Delete(ctx context.Context, id uuid.UUID, ownerID *uuid.UUID) error {
 	if id == uuid.Nil || (ownerID != nil && *ownerID == uuid.Nil) {
 		return fmt.Errorf("%w: id is required", domain.ErrValidation)

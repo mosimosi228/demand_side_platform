@@ -11,7 +11,7 @@ import (
 	"github.com/mosimosi228/kit/http_processor"
 )
 
-// CreateNativeSettings inserts native creative settings.
+// CreateNativeSettings вставляет настройки native-креатива.
 func CreateNativeSettings(w http.ResponseWriter, r *http.Request) {
 	var req request.CreateNativeSettings
 	if err := http_processor.GetSafeJsonBody(&req)(r); err != nil {
@@ -32,7 +32,7 @@ func CreateNativeSettings(w http.ResponseWriter, r *http.Request) {
 	answer.SendCreated(w, r, row, err)
 }
 
-// GetNativeSettings returns native creative settings.
+// GetNativeSettings возвращает настройки native-креатива.
 func GetNativeSettings(w http.ResponseWriter, r *http.Request) {
 	creativeID, ok := creativePath(w, r)
 	if !ok {
@@ -46,7 +46,7 @@ func GetNativeSettings(w http.ResponseWriter, r *http.Request) {
 	answer.JSON(w, r, row)
 }
 
-// UpdateNativeSettings replaces native creative settings.
+// UpdateNativeSettings заменяет настройки native-креатива.
 func UpdateNativeSettings(w http.ResponseWriter, r *http.Request) {
 	creativeID, ok := creativePath(w, r)
 	if !ok {
@@ -70,7 +70,7 @@ func UpdateNativeSettings(w http.ResponseWriter, r *http.Request) {
 	answer.JSON(w, r, row)
 }
 
-// DeleteNativeSettings removes native creative settings.
+// DeleteNativeSettings удаляет настройки native-креатива.
 func DeleteNativeSettings(w http.ResponseWriter, r *http.Request) {
 	var req request.DeleteNativeSettings
 	if err := http_processor.GetSafeQuery(&req)(r); err != nil {

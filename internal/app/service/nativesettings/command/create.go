@@ -13,7 +13,7 @@ import (
 	"github.com/mosimosi228/kit/eventbus"
 )
 
-// CreateInput is native creative settings.
+// CreateInput — настройки native-креатива.
 type CreateInput struct {
 	CreativeID    uuid.UUID
 	NativeVersion string
@@ -21,7 +21,7 @@ type CreateInput struct {
 	Clicktrackers []string
 }
 
-// Create stores native settings and returns the row.
+// Create сохраняет настройки native и возвращает строку.
 func Create(ctx context.Context, in CreateInput) (*mapping.NativeCreativeSetting, error) {
 	in.NativeVersion = strings.TrimSpace(in.NativeVersion)
 	in.LinkURL = strings.TrimSpace(in.LinkURL)

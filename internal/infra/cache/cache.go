@@ -9,7 +9,7 @@ import (
 	"github.com/mosimosi228/kit/cache"
 )
 
-// Page holds one cached page of rows and the total count.
+// Page — одна закешированная страница строк и общее число.
 type Page[T any] struct {
 	Rows  []T
 	Total int64
@@ -21,7 +21,7 @@ var (
 	sources *cache.LRUCache[string, domain.Source]
 )
 
-// Init initializes the in-memory caches once.
+// Init один раз создаёт кеши в памяти.
 func Init() {
 	once.Do(func() {
 		auction = cache.NewLRU[uuid.UUID, domain.Auction](10_000)
@@ -30,7 +30,7 @@ func Init() {
 	})
 }
 
-// Auction returns a cached auction, loading it once on a miss.
+// Auction возвращает аукцион из кеша; при промахе загружает его один раз.
 func Auction(id uuid.UUID, load func() (domain.Auction, error)) (domain.Auction, error) {
 	if auction == nil {
 		return load()
@@ -39,7 +39,7 @@ func Auction(id uuid.UUID, load func() (domain.Auction, error)) (domain.Auction,
 	return auction.GetOrLoad(id, load)
 }
 
-// InvalidateAuction drops one auction after a write.
+// InvalidateAuction снимает один аукцион из кеша после записи.
 func InvalidateAuction(id uuid.UUID) {
 	if auction == nil || id == uuid.Nil {
 		return
@@ -48,7 +48,7 @@ func InvalidateAuction(id uuid.UUID) {
 	auction.Invalidate(id)
 }
 
-// Source returns a cached source, loading it once on a miss.
+// Source возвращает источник из кеша; при промахе загружает его один раз.
 func Source(sourceID string, load func() (domain.Source, error)) (domain.Source, error) {
 	if sources == nil {
 		return load()
@@ -57,7 +57,7 @@ func Source(sourceID string, load func() (domain.Source, error)) (domain.Source,
 	return sources.GetOrLoad(sourceID, load)
 }
 
-// PeekSource reads a cached source without triggering a load or write.
+// PeekSource читает источник из кеша без загрузки и записи.
 func PeekSource(sourceID string) (domain.Source, bool) {
 	if sources == nil || sourceID == "" {
 		return domain.Source{}, false
@@ -66,7 +66,7 @@ func PeekSource(sourceID string) (domain.Source, bool) {
 	return sources.Get(sourceID)
 }
 
-// RememberSource replaces one cache entry. Moderation uses this, not GetOrLoad.
+// RememberSource подменяет одну запись в кеше. Модерация пользуется этим, а не GetOrLoad.
 func RememberSource(source domain.Source) {
 	if sources == nil || source.SourceID == "" {
 		return
@@ -75,7 +75,7 @@ func RememberSource(source domain.Source) {
 	sources.Set(source.SourceID, source)
 }
 
-// InvalidateSource drops one source from the cache.
+// InvalidateSource снимает один источник из кеша.
 func InvalidateSource(sourceID string) {
 	if sources == nil || sourceID == "" {
 		return

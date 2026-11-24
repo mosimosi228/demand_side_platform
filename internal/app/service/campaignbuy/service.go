@@ -8,8 +8,8 @@ import (
 	"github.com/google/uuid"
 )
 
-// Run loads the campaign, then walks the buy pipeline.
-// The pipeline steps are registered by pipeline.init, not here.
+// Run загружает кампанию, затем проходит пайплайн покупки.
+// Шаги пайплайна регистрирует pipeline.init, не этот файл.
 func Run(ctx context.Context, id uuid.UUID) (pipeline.Result, error) {
 	if _, err := db.Q.GetCampaign(ctx, id); err != nil {
 		return pipeline.Result{}, db.MapRead(err)

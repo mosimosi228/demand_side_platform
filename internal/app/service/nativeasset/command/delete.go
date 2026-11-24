@@ -10,12 +10,12 @@ import (
 	"github.com/mosimosi228/kit/eventbus"
 )
 
-// DeleteInput identifies a native asset.
+// DeleteInput указывает native-ассет.
 type DeleteInput struct {
 	ID uuid.UUID
 }
 
-// Delete removes a native asset.
+// Delete удаляет native-ассет.
 func Delete(ctx context.Context, id uuid.UUID) error {
 	if id == uuid.Nil {
 		return fmt.Errorf("%w: id is required", domain.ErrValidation)

@@ -8,7 +8,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// List returns limits of one campaign.
+// List возвращает лимиты одной кампании.
 func List(ctx context.Context, campaignID uuid.UUID) ([]*mapping.CampaignLimit, error) {
 	return db.Q.ListCampaignLimits(ctx, campaignID)
 }

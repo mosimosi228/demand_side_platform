@@ -12,7 +12,7 @@ import (
 	"github.com/mosimosi228/kit/http_processor"
 )
 
-// CreateCampaignLimit inserts a limit.
+// CreateCampaignLimit вставляет лимит.
 func CreateCampaignLimit(w http.ResponseWriter, r *http.Request) {
 	var req request.CreateCampaignLimit
 	if err := http_processor.GetSafeJsonBody(&req)(r); err != nil {
@@ -32,7 +32,7 @@ func CreateCampaignLimit(w http.ResponseWriter, r *http.Request) {
 	answer.SendCreated(w, r, row, err)
 }
 
-// ListCampaignLimits returns limits of a campaign.
+// ListCampaignLimits возвращает лимиты кампании.
 func ListCampaignLimits(w http.ResponseWriter, r *http.Request) {
 	var req request.ListCampaignLimits
 	if err := http_processor.GetSafeQuery(&req)(r); err != nil {
@@ -52,7 +52,7 @@ func ListCampaignLimits(w http.ResponseWriter, r *http.Request) {
 	answer.JSON(w, r, rows)
 }
 
-// UpdateCampaignLimit changes a limit value.
+// UpdateCampaignLimit меняет значение лимита.
 func UpdateCampaignLimit(w http.ResponseWriter, r *http.Request) {
 	var path request.DeleteCampaignLimit
 	if err := http_processor.GetSafeQuery(&path)(r); err != nil {
@@ -77,7 +77,7 @@ func UpdateCampaignLimit(w http.ResponseWriter, r *http.Request) {
 	answer.JSON(w, r, row)
 }
 
-// DeleteCampaignLimit removes a limit.
+// DeleteCampaignLimit удаляет лимит.
 func DeleteCampaignLimit(w http.ResponseWriter, r *http.Request) {
 	var req request.DeleteCampaignLimit
 	if err := http_processor.GetSafeQuery(&req)(r); err != nil {

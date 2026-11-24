@@ -12,7 +12,7 @@ import (
 	"github.com/prebid/openrtb/v20/openrtb2"
 )
 
-// FilterCreatives matches display creatives against schedule, badv, banner size, MIME and btype.
+// FilterCreatives сверяет display-креативы с schedule, badv, размером баннера, MIME и btype.
 func FilterCreatives(ctx context.Context, displayAuction *Auction) error {
 	tr := trace.From(ctx)
 	now := time.Now().Unix()

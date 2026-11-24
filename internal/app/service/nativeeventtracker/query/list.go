@@ -8,7 +8,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// List returns event trackers of one creative.
+// List возвращает трекеры событий одного креатива.
 func List(ctx context.Context, creativeID uuid.UUID) ([]*mapping.NativeCreativeEventtracker, error) {
 	return db.Q.ListNativeCreativeEventtrackers(ctx, creativeID)
 }

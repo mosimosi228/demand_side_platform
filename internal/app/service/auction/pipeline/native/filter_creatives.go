@@ -11,7 +11,7 @@ import (
 	"ad-network/demand/internal/domain"
 )
 
-// FilterCreatives matches native creatives against schedule, badv and requested native assets.
+// FilterCreatives сверяет native-креативы с schedule, badv и запрошенными native-ассетами.
 func FilterCreatives(ctx context.Context, nativeAuction *Auction) error {
 	tr := trace.From(ctx)
 	now := time.Now().Unix()

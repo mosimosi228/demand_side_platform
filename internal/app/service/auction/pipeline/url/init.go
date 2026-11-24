@@ -1,6 +1,6 @@
 package url
 
-// init registers the url pipeline.
+// init регистрирует url-пайплайн.
 func init() {
 	Add(CheckAuctionCategories)
 	Add(CheckSource)

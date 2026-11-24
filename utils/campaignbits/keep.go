@@ -1,6 +1,6 @@
 package campaignbits
 
-// Keep returns the auction campaign bits that the filter also returned.
+// Keep возвращает биты кампаний аукциона, которые вернул и фильтр.
 func Keep(auctionCampaigns, matchedCampaigns []uint32) []uint32 {
 	if len(auctionCampaigns) == 0 || len(matchedCampaigns) == 0 {
 		return nil

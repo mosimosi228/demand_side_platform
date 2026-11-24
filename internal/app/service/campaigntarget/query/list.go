@@ -8,7 +8,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// List returns targets of one campaign.
+// List возвращает таргеты одной кампании.
 func List(ctx context.Context, campaignID uuid.UUID) ([]*mapping.CampaignTarget, error) {
 	return db.Q.ListCampaignTargetsByCampaign(ctx, campaignID)
 }

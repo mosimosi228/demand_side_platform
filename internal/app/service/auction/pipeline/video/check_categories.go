@@ -8,7 +8,7 @@ import (
 	"ad-network/demand/utils/categories"
 )
 
-// CheckAuctionCategories stops a mainstream auction when the site or app is adult.
+// CheckAuctionCategories останавливает обычный аукцион, если сайт или приложение взрослые.
 func CheckAuctionCategories(ctx context.Context, videoAuction *Auction) error {
 	if categories.AdultOnMainstream(videoAuction.Auction.Categories, videoAuction.BidRequest) {
 		if tr := trace.From(ctx); tr != nil {

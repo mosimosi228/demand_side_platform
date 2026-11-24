@@ -8,7 +8,7 @@ import (
 	"ad-network/demand/internal/domain"
 )
 
-// Draw picks one candidate with probability proportional to CPM.
+// Draw выбирает одного кандидата с вероятностью, пропорциональной CPM.
 func Draw(ctx context.Context, displayAuction *Auction) error {
 	tr := trace.From(ctx)
 	if len(displayAuction.Candidates) == 0 {

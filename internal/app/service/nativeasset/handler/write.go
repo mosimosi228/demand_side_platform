@@ -14,7 +14,7 @@ import (
 	"github.com/mosimosi228/kit/eventbuslocal"
 )
 
-// Register binds native asset writes.
+// Register вешает запись native-ассетов.
 func Register(b *eventbuslocal.Bus) {
 	b.RegisterWork(domain.EntityNativeCreativeAsset, func(ctx context.Context, msg eventbus.Message) (any, error) {
 		switch op, _ := msg.Meta[domain.MetaOp].(string); op {

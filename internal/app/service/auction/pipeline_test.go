@@ -183,7 +183,7 @@ func TestMissingSourcePassesCampaignWithoutSourceList(t *testing.T) {
 		CampaignBits: []uint32{1, 2},
 	})
 	campaignlist.Replace(nil)
-	// bit 1 has no source list; bit 2 requires sourceID in whitelist
+	// бит 1 без списка source; бит 2 требует sourceID в вайтлисте
 	campaignlist.Set(2, map[domain.ListType][]string{
 		domain.ListSource: {sourceID.String()},
 	}, nil)

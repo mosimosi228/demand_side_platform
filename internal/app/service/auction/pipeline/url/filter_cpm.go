@@ -9,7 +9,7 @@ import (
 	"ad-network/demand/internal/domain"
 )
 
-// FilterCPM drops campaigns whose CPM is below minFloor.
+// FilterCPM снимает кампании, у которых CPM ниже minFloor.
 func FilterCPM(ctx context.Context, urlAuction *Auction) error {
 	tr := trace.From(ctx)
 	if len(urlAuction.Candidates) == 0 {

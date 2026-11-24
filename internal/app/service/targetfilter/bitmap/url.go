@@ -6,7 +6,7 @@ import (
 	"github.com/RoaringBitmap/roaring"
 )
 
-// URLTargetIndex is the target bitmap set of url campaigns.
+// URLTargetIndex — набор битмапов таргетов url-кампаний.
 type URLTargetIndex struct {
 	shared sharedTargetBitmaps
 }
@@ -15,7 +15,7 @@ func newURLTargetIndex() *URLTargetIndex {
 	return &URLTargetIndex{shared: newSharedTargetBitmaps()}
 }
 
-// Match returns url campaign bits that pass every url target. The slice is sorted.
+// Match возвращает биты url-кампаний, прошедшие каждый url-таргет. Срез отсортирован.
 func (ix *URLTargetIndex) Match(r domain.URLBidRequestFacts) []uint32 {
 	if ix == nil {
 		return nil

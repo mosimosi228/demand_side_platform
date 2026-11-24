@@ -25,7 +25,7 @@ type tokenResponse struct {
 	ExpiresIn    int    `json:"expires_in"`
 }
 
-// Register creates a person in IAM and always assigns the role named user.
+// Register создаёт человека в IAM и всегда выдаёт роль с именем user.
 func Register(w http.ResponseWriter, r *http.Request) {
 	var req request.Register
 	if err := http_processor.GetSafeJsonBody(&req)(r); err != nil {
@@ -54,7 +54,7 @@ func Register(w http.ResponseWriter, r *http.Request) {
 	answer.JSON(w, r, tokensOf(tokens))
 }
 
-// Login exchanges email and password for an IAM token pair. The client secret stays on the server.
+// Login меняет email и пароль на пару токенов IAM. Client secret остаётся на сервере.
 func Login(w http.ResponseWriter, r *http.Request) {
 	var req request.Login
 	if err := http_processor.GetSafeJsonBody(&req)(r); err != nil {
@@ -74,7 +74,7 @@ func Login(w http.ResponseWriter, r *http.Request) {
 	answer.JSON(w, r, tokensOf(tokens))
 }
 
-// Refresh rotates the refresh token.
+// Refresh ротирует refresh-токен.
 func Refresh(w http.ResponseWriter, r *http.Request) {
 	var req request.Refresh
 	if err := http_processor.GetSafeJsonBody(&req)(r); err != nil {
@@ -94,7 +94,7 @@ func Refresh(w http.ResponseWriter, r *http.Request) {
 	answer.JSON(w, r, tokensOf(tokens))
 }
 
-// Logout revokes the IAM session. An already revoked refresh still counts as logged out.
+// Logout отзывает сессию IAM. Уже отозванный refresh всё равно считается выходом.
 func Logout(w http.ResponseWriter, r *http.Request) {
 	var req request.Refresh
 	if err := http_processor.GetSafeJsonBody(&req)(r); err != nil {
@@ -114,7 +114,7 @@ func Logout(w http.ResponseWriter, r *http.Request) {
 	answer.JSON(w, r, map[string]string{"status": "ok"})
 }
 
-// Me returns the person loaded by RequireAuth.
+// Me возвращает человека, загруженного RequireAuth.
 func Me(w http.ResponseWriter, r *http.Request) {
 	user, ok := mws.UserFromContext(r.Context())
 	if !ok {

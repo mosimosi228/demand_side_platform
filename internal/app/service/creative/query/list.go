@@ -9,7 +9,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// List returns one page of creatives for a campaign.
+// List возвращает одну страницу креативов кампании.
 func List(ctx context.Context, campaignID uuid.UUID, limit, offset int) ([]*mapping.CampaignsCreative, int64, error) {
 	total, err := db.Q.CountCreativesByCampaign(ctx, campaignID)
 	if err != nil {

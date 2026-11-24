@@ -1,6 +1,6 @@
 package request
 
-// CreateCampaignTarget is one target edge.
+// CreateCampaignTarget — одно ребро таргета.
 type CreateCampaignTarget struct {
 	CampaignID string `json:"campaign_id" validate:"required,uuid4"`
 	Dimension  string `json:"dimension" validate:"required,min=1,max=64"`
@@ -8,12 +8,12 @@ type CreateCampaignTarget struct {
 	IsExclude  bool   `json:"is_exclude"`
 }
 
-// ListCampaignTargets selects a campaign.
+// ListCampaignTargets выбирает кампанию.
 type ListCampaignTargets struct {
 	CampaignID string `query:"campaign_id" validate:"required,uuid4"`
 }
 
-// DeleteCampaignTarget identifies one edge.
+// DeleteCampaignTarget указывает одно ребро.
 type DeleteCampaignTarget struct {
 	CampaignID string `query:"campaign_id" validate:"required,uuid4"`
 	Dimension  string `query:"dimension" validate:"required,min=1,max=64"`

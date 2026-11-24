@@ -31,7 +31,7 @@ func (a *applied) add(key, label, value, origin string) {
 	a.list = append(a.list, AppliedParam{Key: key, Label: label, Value: value, Origin: origin})
 }
 
-// BuildRequest fills omitted targets from dictionaries and assembles an OpenRTB BidRequest.
+// BuildRequest заполняет пропущенные таргеты из справочников и собирает OpenRTB BidRequest.
 func BuildRequest(ctx context.Context, auctionID uuid.UUID, in Params) (builtRequest, error) {
 	if db.Q == nil {
 		return builtRequest{}, fmt.Errorf("db is not configured")
@@ -451,7 +451,7 @@ func fillImp(_ context.Context, format mapping.FormatType, in Params, imp *openr
 		raw, _ := json.Marshal(map[string]any{"native": body})
 		imp.Native = &openrtb2.Native{Ver: "1.2", Request: string(raw)}
 	case mapping.FormatTypeUrl:
-		// URL auctions do not require a banner/video/native object.
+		// URL-аукционам не нужен объект banner/video/native.
 	}
 	return nil
 }

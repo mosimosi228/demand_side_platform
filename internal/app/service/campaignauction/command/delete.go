@@ -10,13 +10,13 @@ import (
 	"github.com/mosimosi228/kit/eventbus"
 )
 
-// DeleteInput identifies a campaign-auction link.
+// DeleteInput указывает связь кампании с аукционом.
 type DeleteInput struct {
 	AuctionID  uuid.UUID
 	CampaignID uuid.UUID
 }
 
-// Delete removes the link.
+// Delete удаляет связь.
 func Delete(ctx context.Context, auctionID, campaignID uuid.UUID) error {
 	if auctionID == uuid.Nil || campaignID == uuid.Nil {
 		return fmt.Errorf("%w: auction_id and campaign_id are required", domain.ErrValidation)

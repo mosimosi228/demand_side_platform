@@ -1,6 +1,6 @@
 package request
 
-// CreateCampaign is the JSON body for a new campaign.
+// CreateCampaign — JSON-тело новой кампании.
 type CreateCampaign struct {
 	Title                string   `json:"title" validate:"max=255"`
 	Format               string   `json:"format" validate:"required,oneof=url video native display"`
@@ -12,7 +12,7 @@ type CreateCampaign struct {
 	OwnerID              string   `json:"owner_id" validate:"omitempty,uuid"`
 }
 
-// DeleteCampaign is the path id of a campaign.
+// DeleteCampaign — id кампании в пути.
 type DeleteCampaign struct {
 	ID string `param:"id" validate:"required,uuid4"`
 }

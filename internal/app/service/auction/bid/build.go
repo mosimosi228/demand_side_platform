@@ -11,7 +11,7 @@ import (
 	"github.com/prebid/openrtb/v20/openrtb2"
 )
 
-// BuildDisplayResponse builds an OpenRTB 2.6 BidResponse for a display creative.
+// BuildDisplayResponse собирает OpenRTB 2.6 BidResponse для display-креатива.
 func BuildDisplayResponse(req *openrtb2.BidRequest, campaign domain.Campaign, creative domain.DisplayCreative, price float64) *openrtb2.BidResponse {
 	adm := buildDisplayAdM(creative)
 	return wrapResponse(req, campaign, creative.Creative, openrtb2.Bid{
@@ -55,7 +55,7 @@ func buildDisplayAdM(c domain.DisplayCreative) string {
 	return b.String()
 }
 
-// BuildVideoResponse builds an OpenRTB 2.6 BidResponse with VAST 3.0 XML for a video creative.
+// BuildVideoResponse собирает OpenRTB 2.6 BidResponse с VAST 3.0 XML для video-креатива.
 func BuildVideoResponse(req *openrtb2.BidRequest, campaign domain.Campaign, creative domain.VideoCreative, price float64) *openrtb2.BidResponse {
 	adm := buildVideoVAST(creative)
 	return wrapResponse(req, campaign, creative.Creative, openrtb2.Bid{
@@ -148,7 +148,7 @@ func formatVASTDuration(seconds int32) string {
 	return fmt.Sprintf("%02d:%02d:%02d", h, m, s)
 }
 
-// BuildNativeResponse builds an OpenRTB 2.6 BidResponse with OpenRTB Native 1.2 JSON in AdM.
+// BuildNativeResponse собирает OpenRTB 2.6 BidResponse с OpenRTB Native 1.2 JSON в AdM.
 func BuildNativeResponse(req *openrtb2.BidRequest, campaign domain.Campaign, creative domain.NativeCreative, nativeReq *NativeRequest, price float64) *openrtb2.BidResponse {
 	adm := buildNativeAdM(creative, nativeReq)
 	return wrapResponse(req, campaign, creative.Creative, openrtb2.Bid{
@@ -247,7 +247,7 @@ func buildNativeAdM(c domain.NativeCreative, nativeReq *NativeRequest) string {
 				}
 			}
 		}
-		// Include any creative assets marked required (per F2) that weren't already mapped.
+		// Добавить ассеты креатива с required (по F2), которые ещё не попали в ответ.
 		for i, a := range c.Assets {
 			if usedIdx[i] || !a.Required {
 				continue
@@ -296,7 +296,7 @@ func buildNativeAdM(c domain.NativeCreative, nativeReq *NativeRequest) string {
 	return string(raw)
 }
 
-// BuildURLResponse builds an OpenRTB 2.6 BidResponse for a URL (pop/redirect) creative.
+// BuildURLResponse собирает OpenRTB 2.6 BidResponse для URL-креатива (pop/redirect).
 func BuildURLResponse(req *openrtb2.BidRequest, campaign domain.Campaign, creative domain.URLCreative, price float64) *openrtb2.BidResponse {
 	dest := creative.RedirectURL
 	if dest == "" {

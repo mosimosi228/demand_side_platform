@@ -1,6 +1,6 @@
 package display
 
-// init registers the display pipeline.
+// init регистрирует display-пайплайн.
 func init() {
 	Add(CheckAuctionCategories)
 	Add(CheckSource)

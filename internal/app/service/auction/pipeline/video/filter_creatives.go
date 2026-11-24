@@ -12,7 +12,7 @@ import (
 	"github.com/prebid/openrtb/v20/openrtb2"
 )
 
-// FilterCreatives matches video creatives against schedule, badv, MIME, duration, placement, linearity, startdelay and skip.
+// FilterCreatives сверяет video-креативы с schedule, badv, MIME, duration, placement, linearity, startdelay и skip.
 func FilterCreatives(ctx context.Context, videoAuction *Auction) error {
 	tr := trace.From(ctx)
 	now := time.Now().Unix()

@@ -10,12 +10,12 @@ import (
 	"github.com/mosimosi228/kit/eventbus"
 )
 
-// DeleteInput identifies native settings by creative.
+// DeleteInput указывает настройки native по креативу.
 type DeleteInput struct {
 	CreativeID uuid.UUID
 }
 
-// Delete removes native settings.
+// Delete удаляет настройки native.
 func Delete(ctx context.Context, creativeID uuid.UUID) error {
 	if creativeID == uuid.Nil {
 		return fmt.Errorf("%w: creative_id is required", domain.ErrValidation)

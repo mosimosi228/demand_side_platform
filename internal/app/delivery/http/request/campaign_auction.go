@@ -2,19 +2,19 @@ package request
 
 import "fmt"
 
-// CreateCampaignAuction links a campaign to an auction.
+// CreateCampaignAuction связывает кампанию с аукционом.
 type CreateCampaignAuction struct {
 	AuctionID  string `json:"auction_id" validate:"required,uuid4"`
 	CampaignID string `json:"campaign_id" validate:"required,uuid4"`
 }
 
-// ListCampaignAuctions filters links by one parent.
+// ListCampaignAuctions фильтрует связи по одному родителю.
 type ListCampaignAuctions struct {
 	AuctionID  string `query:"auction_id" validate:"omitempty,uuid4"`
 	CampaignID string `query:"campaign_id" validate:"omitempty,uuid4"`
 }
 
-// Validate requires one parent for the link list.
+// Validate требует одного родителя для списка связей.
 func (r ListCampaignAuctions) Validate() error {
 	if r.AuctionID == "" && r.CampaignID == "" {
 		return fmt.Errorf("auction_id or campaign_id is required")
@@ -22,7 +22,7 @@ func (r ListCampaignAuctions) Validate() error {
 	return nil
 }
 
-// DeleteCampaignAuction identifies a link.
+// DeleteCampaignAuction указывает связь.
 type DeleteCampaignAuction struct {
 	AuctionID  string `param:"auction_id" validate:"required,uuid4"`
 	CampaignID string `param:"campaign_id" validate:"required,uuid4"`

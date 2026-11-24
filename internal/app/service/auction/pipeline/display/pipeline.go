@@ -15,7 +15,7 @@ var (
 	steps []func(context.Context, *Auction) error
 )
 
-// Add appends one display pipeline step.
+// Add добавляет шаг display-пайплайна.
 func Add(step func(context.Context, *Auction) error) {
 	if step == nil {
 		return
@@ -26,7 +26,7 @@ func Add(step func(context.Context, *Auction) error) {
 	mu.Unlock()
 }
 
-// Reset drops the display pipeline steps.
+// Reset сбрасывает шаги display-пайплайна.
 func Reset() {
 	mu.Lock()
 	steps = nil
@@ -41,7 +41,7 @@ func list() []func(context.Context, *Auction) error {
 	return pipeline
 }
 
-// Run walks the display pipeline and returns its bid response.
+// Run проходит display-пайплайн и возвращает его bid-ответ.
 func Run(ctx context.Context, auction domain.Auction, bidRequest *openrtb2.BidRequest) (*openrtb2.BidResponse, error) {
 	displayAuction := &Auction{
 		BidRequest:   bidRequest,

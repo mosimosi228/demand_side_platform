@@ -13,7 +13,7 @@ import (
 	"github.com/mosimosi228/kit/eventbus"
 )
 
-// CreateInput is one native asset on a creative.
+// CreateInput — один native-ассет на креативе.
 type CreateInput struct {
 	CreativeID  uuid.UUID
 	AssetTypeID uuid.UUID
@@ -29,7 +29,7 @@ type CreateInput struct {
 	VastURL     *string
 }
 
-// Create stores an asset and returns the row.
+// Create сохраняет ассет и возвращает строку.
 func Create(ctx context.Context, in CreateInput) (*mapping.NativeCreativeAsset, error) {
 	if in.CreativeID == uuid.Nil || in.AssetTypeID == uuid.Nil || !in.Kind.Valid() || in.Position < 0 {
 		return nil, fmt.Errorf("%w: native asset", domain.ErrValidation)

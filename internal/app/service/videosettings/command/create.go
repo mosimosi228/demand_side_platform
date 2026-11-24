@@ -15,7 +15,7 @@ import (
 	"github.com/mosimosi228/kit/eventbus"
 )
 
-// CreateInput is video creative settings.
+// CreateInput — настройки video-креатива.
 type CreateInput struct {
 	CreativeID  uuid.UUID
 	VastURL     string
@@ -33,7 +33,7 @@ type CreateInput struct {
 	PodSeq      int32
 }
 
-// Create stores video settings and returns the row.
+// Create сохраняет настройки video и возвращает строку.
 func Create(ctx context.Context, in CreateInput) (*mapping.VideoCreativeSetting, error) {
 	in.VastURL = strings.TrimSpace(in.VastURL)
 	if err := validVideo(in); err != nil {

@@ -14,7 +14,7 @@ import (
 	"github.com/mosimosi228/kit/eventbus"
 )
 
-// CreateInput is a new creative.
+// CreateInput — новый креатив.
 type CreateInput struct {
 	CampaignID uuid.UUID
 	Status     mapping.StatusType
@@ -25,7 +25,7 @@ type CreateInput struct {
 	Adomain    []string
 }
 
-// Create stores a creative and returns the row.
+// Create сохраняет креатив и возвращает строку.
 func Create(ctx context.Context, in CreateInput) (*mapping.CampaignsCreative, error) {
 	if in.CampaignID == uuid.Nil || !in.Status.Valid() || in.Weight < 1 || strings.TrimSpace(in.TargetURL) == "" {
 		return nil, fmt.Errorf("%w: creative", domain.ErrValidation)

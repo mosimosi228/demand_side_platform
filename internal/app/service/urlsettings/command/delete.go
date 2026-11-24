@@ -10,12 +10,12 @@ import (
 	"github.com/mosimosi228/kit/eventbus"
 )
 
-// DeleteInput identifies URL settings by creative.
+// DeleteInput указывает настройки URL по креативу.
 type DeleteInput struct {
 	CreativeID uuid.UUID
 }
 
-// Delete removes URL settings.
+// Delete удаляет настройки URL.
 func Delete(ctx context.Context, creativeID uuid.UUID) error {
 	if creativeID == uuid.Nil {
 		return fmt.Errorf("%w: creative_id is required", domain.ErrValidation)

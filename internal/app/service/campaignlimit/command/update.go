@@ -12,13 +12,13 @@ import (
 	"github.com/mosimosi228/kit/eventbus"
 )
 
-// UpdateInput changes the stored limit value.
+// UpdateInput меняет сохранённое значение лимита.
 type UpdateInput struct {
 	ID         uuid.UUID
 	LimitValue int64
 }
 
-// Update stores a new limit value.
+// Update сохраняет новое значение лимита.
 func Update(ctx context.Context, in UpdateInput) (*mapping.CampaignLimit, error) {
 	if in.ID == uuid.Nil || in.LimitValue < 0 {
 		return nil, fmt.Errorf("%w: campaign limit", domain.ErrValidation)

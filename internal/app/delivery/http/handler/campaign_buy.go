@@ -11,7 +11,7 @@ import (
 	"github.com/mosimosi228/kit/http_processor"
 )
 
-// CheckCampaignBuy reports whether a campaign can buy.
+// CheckCampaignBuy сообщает, может ли кампания покупать.
 func CheckCampaignBuy(w http.ResponseWriter, r *http.Request) {
 	var req request.DeleteCampaign
 	if err := http_processor.GetSafeQuery(&req)(r); err != nil {

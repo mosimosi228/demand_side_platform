@@ -9,8 +9,8 @@ import (
 
 const adultCategory = "IAB25-3"
 
-// AdultOnMainstream reports that an adult site or app is aimed at an auction without IAB25-3.
-// IAB25-3 and any code under it, such as IAB25-3-1, are adult.
+// AdultOnMainstream сообщает, что взрослый сайт или приложение попали на аукцион без IAB25-3.
+// IAB25-3 и любой код под ним, например IAB25-3-1, — взрослые.
 func AdultOnMainstream(auctionCategories domain.Categories, bidRequest *openrtb2.BidRequest) bool {
 	if auctionHasAdult(auctionCategories) {
 		return false

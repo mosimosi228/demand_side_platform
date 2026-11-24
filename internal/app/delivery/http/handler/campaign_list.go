@@ -13,7 +13,7 @@ import (
 	"github.com/mosimosi228/kit/http_processor"
 )
 
-// CreateCampaignList inserts one whitelist or blacklist value.
+// CreateCampaignList вставляет одно значение вайтлиста или блеклиста.
 func CreateCampaignList(w http.ResponseWriter, r *http.Request) {
 	var req request.CreateCampaignList
 	if err := http_processor.GetSafeJsonBody(&req)(r); err != nil {
@@ -53,7 +53,7 @@ func CreateCampaignList(w http.ResponseWriter, r *http.Request) {
 	answer.SendCreated(w, r, row, nil)
 }
 
-// ListCampaignLists returns list rows of a campaign.
+// ListCampaignLists возвращает строки списков кампании.
 func ListCampaignLists(w http.ResponseWriter, r *http.Request) {
 	var req request.ListCampaignLists
 	if err := http_processor.GetSafeQuery(&req)(r); err != nil {
@@ -73,7 +73,7 @@ func ListCampaignLists(w http.ResponseWriter, r *http.Request) {
 	answer.JSON(w, r, rows)
 }
 
-// DeleteCampaignList removes one value.
+// DeleteCampaignList удаляет одно значение.
 func DeleteCampaignList(w http.ResponseWriter, r *http.Request) {
 	var req request.DeleteCampaignList
 	if err := http_processor.GetSafeQuery(&req)(r); err != nil {

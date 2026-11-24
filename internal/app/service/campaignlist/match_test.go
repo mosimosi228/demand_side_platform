@@ -84,12 +84,12 @@ func TestSourceListUsesDictionaryID(t *testing.T) {
 		t.Fatalf("missing source kept %#v", bits)
 	}
 
-	// Campaign without source list passes even with missing or moderated source.
+	// Кампания без списка source проходит даже при отсутствующем или moderated источнике.
 	if bits := Allow([]uint32{99}, bidrequest.Traffic{}, domain.Source{}); len(bits) != 1 {
 		t.Fatalf("campaign without source list dropped: %#v", bits)
 	}
 
-	// Blacklist drops source even if moderated.
+	// Блеклист снимает источник даже на модерации.
 	Set(5, nil, map[domain.ListType][]string{
 		domain.ListSource: {sourceID.String()},
 	})

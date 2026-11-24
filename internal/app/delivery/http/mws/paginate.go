@@ -10,7 +10,7 @@ const (
 	offsetKey ctxKey = "offset"
 )
 
-// Page returns the requested page, or 1.
+// Page возвращает запрошенную страницу или 1.
 func Page(ctx context.Context) int {
 	if v, ok := ctx.Value(pageKey).(int); ok && v > 0 {
 		return v
@@ -18,7 +18,7 @@ func Page(ctx context.Context) int {
 	return 1
 }
 
-// Limit returns the page size, or 100.
+// Limit возвращает размер страницы или 100.
 func Limit(ctx context.Context) int {
 	if v, ok := ctx.Value(limitKey).(int); ok && v > 0 {
 		return v
@@ -26,7 +26,7 @@ func Limit(ctx context.Context) int {
 	return 100
 }
 
-// Offset returns the SQL offset for the page.
+// Offset возвращает SQL offset страницы.
 func Offset(ctx context.Context) int {
 	if v, ok := ctx.Value(offsetKey).(int); ok && v >= 0 {
 		return v

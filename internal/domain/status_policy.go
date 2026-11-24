@@ -2,19 +2,19 @@ package domain
 
 import "fmt"
 
-// IsPause reports a start/pause switch between active and inactive.
+// IsPause сообщает, что статус только переключается между active и inactive.
 func IsPause(current, requested string) bool {
 	return (current == "active" && requested == "inactive") || (current == "inactive" && requested == "active")
 }
 
-// NextStatus decides the stored status.
-// A new campaign or creative is always moderated.
-// campaign.moderate_status may set active, inactive, blocked or moderated.
-// Without that permission an ordinary update becomes moderated.
-// keep stores the requested status when the other compared fields did not change
-// and the request stays put or only switches active and inactive.
-// A regular user cannot set blocked or moderated, and cannot leave those statuses.
-// deleted is never a status choice: removal is the delete button.
+// NextStatus выбирает сохраняемый статус.
+// Новая кампания или креатив всегда moderated.
+// campaign.moderate_status может поставить active, inactive, blocked или moderated.
+// Без этого права обычное обновление становится moderated.
+// keep сохраняет запрошенный статус, если остальные сравниваемые поля не менялись
+// и запрос оставляет статус или только переключает active и inactive.
+// Обычный пользователь не ставит blocked и moderated и не выходит из этих статусов.
+// deleted — не выбор статуса: удаление только кнопкой Удалить.
 func NextStatus(current, requested string, moderate, create, keep bool) (string, error) {
 	if requested == "deleted" {
 		return "", fmt.Errorf("%w: удаление только кнопкой Удалить", ErrValidation)

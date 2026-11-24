@@ -2,7 +2,7 @@ package domain
 
 import "github.com/google/uuid"
 
-// Format is the auction and campaign format.
+// Format — формат аукциона и кампании.
 type Format uint8
 
 const (
@@ -12,7 +12,7 @@ const (
 	FormatDisplay
 )
 
-// AuctionKind is pmp, open auction, or programmatic guaranteed.
+// AuctionKind — pmp, открытый аукцион или programmatic guaranteed.
 type AuctionKind uint8
 
 const (
@@ -21,7 +21,7 @@ const (
 	AuctionPG
 )
 
-// Status is the stored row state. The bid path skips anything except active.
+// Status — состояние строки. Bid path пропускает всё, кроме active.
 type Status uint8
 
 const (
@@ -32,7 +32,7 @@ const (
 	StatusModerated
 )
 
-// Payment is charged per show or per click.
+// Payment — оплата за показ или за клик.
 type Payment uint8
 
 const (
@@ -40,7 +40,7 @@ const (
 	PaymentPerClick
 )
 
-// Rotation picks a creative inside a campaign.
+// Rotation — выбор креатива внутри кампании.
 type Rotation uint8
 
 const (
@@ -49,7 +49,7 @@ const (
 	RotationCTR
 )
 
-// TabBehavior opens a URL creative.
+// TabBehavior — как открывается URL-креатив.
 type TabBehavior uint8
 
 const (
@@ -57,7 +57,7 @@ const (
 	TabIntermediatePage
 )
 
-// NativeKind is the shape of a native asset value.
+// NativeKind — вид значения нативного ассета.
 type NativeKind uint8
 
 const (
@@ -79,7 +79,7 @@ const (
 	NativeVideo
 )
 
-// Categories is a bitmask of IAB categories. One bit per catalog code.
+// Categories — битовая маска категорий IAB. Один бит на код каталога.
 type Categories uint32
 
 const (
@@ -100,7 +100,7 @@ const (
 	CategoryIAB2
 )
 
-// LimitSet marks which campaign limits are present. A zero value is a real cap.
+// LimitSet отмечает, какие лимиты кампании заданы. Ноль в поле — настоящий потолок.
 type LimitSet uint8
 
 const (
@@ -112,7 +112,7 @@ const (
 	LimitShowAll
 )
 
-// Limits holds the six campaign caps in fixed fields.
+// Limits — шесть лимитов кампании в фиксированных полях.
 type Limits struct {
 	MoneyDay int64
 	ShowDay  int64
@@ -123,8 +123,8 @@ type Limits struct {
 	Set      LimitSet
 }
 
-// Auction is one auction kept for the bid path.
-// CampaignBits point at campaigns stored once by bit id.
+// Auction — один аукцион для bid path.
+// CampaignBits указывают на кампании, которые хранятся один раз по bit id.
 type Auction struct {
 	ID           uuid.UUID
 	Format       Format
@@ -139,7 +139,7 @@ type Auction struct {
 	CampaignBits []uint32
 }
 
-// Campaign is one campaign body. BitID is the bitmap index.
+// Campaign — тело одной кампании. BitID — индекс в битмапе.
 type Campaign struct {
 	BitID      uint32
 	ID         uuid.UUID
@@ -157,9 +157,9 @@ type Campaign struct {
 	Display    []DisplayCreative
 }
 
-// Creative is the part shared by every format.
-// End is unix seconds. Zero means the creative does not expire.
-// Adomain is checked against badv after the campaign bitmap.
+// Creative — общая часть креатива любого формата.
+// End — unix-секунды. Ноль значит, что креатив не истекает.
+// Adomain сверяется с badv после битмапа кампаний.
 type Creative struct {
 	ID        uuid.UUID
 	Status    Status
@@ -170,14 +170,14 @@ type Creative struct {
 	Adomain   []string
 }
 
-// URLCreative is a URL creative.
+// URLCreative — URL-креатив.
 type URLCreative struct {
 	Creative
 	RedirectURL string
 	Tab         TabBehavior
 }
 
-// VideoCreative is one VAST creative.
+// VideoCreative — один VAST-креатив.
 type VideoCreative struct {
 	Creative
 	VastURL     string
@@ -195,7 +195,7 @@ type VideoCreative struct {
 	Pixels      []byte
 }
 
-// DisplayCreative is an image banner or an iframe banner.
+// DisplayCreative — баннер-картинка или баннер-iframe.
 type DisplayCreative struct {
 	Creative
 	Width       int32
@@ -208,7 +208,7 @@ type DisplayCreative struct {
 	Pixels      []byte
 }
 
-// NativeCreative is matched against the impression after the campaign bitmap.
+// NativeCreative сверяется с показом после битмапа кампаний.
 type NativeCreative struct {
 	Creative
 	Version       string
@@ -218,14 +218,14 @@ type NativeCreative struct {
 	Assets        []NativeAsset
 }
 
-// NativeTracker is one event tracker.
+// NativeTracker — один трекер события.
 type NativeTracker struct {
 	Event  int32
 	Method int32
 	URL    string
 }
 
-// NativeAsset is one asset value. Code is the IAB or auction asset code, not a row id.
+// NativeAsset — одно значение ассета. Code — код IAB или код аукциона, не id строки.
 type NativeAsset struct {
 	Code     int32
 	Kind     NativeKind

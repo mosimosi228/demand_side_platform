@@ -12,14 +12,14 @@ import (
 	"github.com/mosimosi228/kit/eventbus"
 )
 
-// CreateInput is a campaign limit.
+// CreateInput — лимит кампании.
 type CreateInput struct {
 	CampaignID uuid.UUID
 	LimitType  mapping.LimitType
 	LimitValue int64
 }
 
-// Create stores a limit and returns the row.
+// Create сохраняет лимит и возвращает строку.
 func Create(ctx context.Context, in CreateInput) (*mapping.CampaignLimit, error) {
 	if in.CampaignID == uuid.Nil || !in.LimitType.Valid() || in.LimitValue < 0 {
 		return nil, fmt.Errorf("%w: campaign limit", domain.ErrValidation)

@@ -12,7 +12,7 @@ import (
 	"github.com/mosimosi228/kit/http_processor"
 )
 
-// CreateURLSettings inserts URL creative settings.
+// CreateURLSettings вставляет настройки URL-креатива.
 func CreateURLSettings(w http.ResponseWriter, r *http.Request) {
 	var req request.CreateURLSettings
 	if err := http_processor.GetSafeJsonBody(&req)(r); err != nil {
@@ -32,7 +32,7 @@ func CreateURLSettings(w http.ResponseWriter, r *http.Request) {
 	answer.SendCreated(w, r, row, err)
 }
 
-// GetURLSettings returns URL creative settings.
+// GetURLSettings возвращает настройки URL-креатива.
 func GetURLSettings(w http.ResponseWriter, r *http.Request) {
 	creativeID, ok := creativePath(w, r)
 	if !ok {
@@ -46,7 +46,7 @@ func GetURLSettings(w http.ResponseWriter, r *http.Request) {
 	answer.JSON(w, r, row)
 }
 
-// UpdateURLSettings replaces URL creative settings.
+// UpdateURLSettings заменяет настройки URL-креатива.
 func UpdateURLSettings(w http.ResponseWriter, r *http.Request) {
 	creativeID, ok := creativePath(w, r)
 	if !ok {
@@ -69,7 +69,7 @@ func UpdateURLSettings(w http.ResponseWriter, r *http.Request) {
 	answer.JSON(w, r, row)
 }
 
-// DeleteURLSettings removes URL creative settings.
+// DeleteURLSettings удаляет настройки URL-креатива.
 func DeleteURLSettings(w http.ResponseWriter, r *http.Request) {
 	var req request.DeleteURLSettings
 	if err := http_processor.GetSafeQuery(&req)(r); err != nil {

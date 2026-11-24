@@ -6,7 +6,7 @@ import (
 	"ad-network/demand/internal/infra/db"
 )
 
-// HasAuction records whether the campaign is linked to at least one active auction.
+// HasAuction записывает, связана ли кампания хотя бы с одним активным аукционом.
 func HasAuction(ctx context.Context, state *State) error {
 	ok, err := db.Q.CampaignHasActiveAuction(ctx, state.CampaignID)
 	if err != nil {

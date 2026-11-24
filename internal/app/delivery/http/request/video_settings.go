@@ -2,7 +2,7 @@ package request
 
 import "encoding/json"
 
-// CreateVideoSettings is video creative settings.
+// CreateVideoSettings — настройки video-креатива.
 type CreateVideoSettings struct {
 	CreativeID  string          `json:"creative_id" validate:"required,uuid4"`
 	VastURL     string          `json:"vast_url" validate:"required,url"`
@@ -20,12 +20,12 @@ type CreateVideoSettings struct {
 	PodSeq      int32           `json:"pod_seq"`
 }
 
-// Validate checks the pixel document.
+// Validate проверяет документ пикселей.
 func (r CreateVideoSettings) Validate() error {
 	return jsonDoc(r.Pixels)
 }
 
-// DeleteVideoSettings is the creative id.
+// DeleteVideoSettings — id креатива.
 type DeleteVideoSettings struct {
 	CreativeID string `param:"creative_id" validate:"required,uuid4"`
 }

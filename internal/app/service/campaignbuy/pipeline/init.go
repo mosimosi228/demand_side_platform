@@ -1,6 +1,6 @@
 package pipeline
 
-// init registers the campaign buy pipeline.
+// init регистрирует пайплайн покупки кампании.
 func init() {
 	Add(HasCreatives)
 	Add(HasAuction)

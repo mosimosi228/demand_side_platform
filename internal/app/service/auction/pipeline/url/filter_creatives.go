@@ -11,7 +11,7 @@ import (
 	"ad-network/demand/internal/domain"
 )
 
-// FilterCreatives matches URL creatives against status, schedule, badv and redirect_url.
+// FilterCreatives сверяет URL-креативы со status, schedule, badv и redirect_url.
 func FilterCreatives(ctx context.Context, urlAuction *Auction) error {
 	tr := trace.From(ctx)
 	now := time.Now().Unix()

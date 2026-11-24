@@ -15,17 +15,17 @@ import (
 
 const iamActive = "active"
 
-// User is the person loaded from IAM for this request.
-// Role is the primary role from the access token, the same way adexchange reads it.
+// User — человек, загруженный из IAM для этого запроса.
+// Role — основная роль из access-токена, так же, как её читает adexchange.
 type User struct {
 	iam.User
 	Role string
 }
 
-// UserCtxParam is the context key for *User. Handlers read it the same way as adexchange.
+// UserCtxParam — ключ контекста для *User. Обработчики читают его так же, как adexchange.
 const UserCtxParam ctxKey = "user"
 
-// HasPermission reports whether the loaded user's role has permission in IAM.
+// HasPermission сообщает, есть ли у роли загруженного пользователя право в IAM.
 func HasPermission(ctx context.Context, permission string) (bool, error) {
 	user, ok := UserFromContext(ctx)
 	if !ok {
@@ -38,7 +38,7 @@ func HasPermission(ctx context.Context, permission string) (bool, error) {
 	return client.Allows(ctx, user.Role, permission)
 }
 
-// UserFromContext returns the user put there by RequireAuth.
+// UserFromContext возвращает пользователя, которого положил RequireAuth.
 func UserFromContext(ctx context.Context) (*User, bool) {
 	if ctx == nil {
 		return nil, false
@@ -50,8 +50,8 @@ func UserFromContext(ctx context.Context) (*User, bool) {
 	return user, true
 }
 
-// RequireAuth checks the IAM access token, loads the person, and stores *User in the context.
-// Hang it on a route the same way as adexchange: r.Use(mws.RequireAuth).
+// RequireAuth проверяет access-токен IAM, загружает человека и кладёт *User в контекст.
+// Вешать на маршрут так же, как в adexchange: r.Use(mws.RequireAuth).
 func RequireAuth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw := iam.BearerToken(r)
@@ -108,8 +108,8 @@ func activeInOrg(user iam.User, orgID string) bool {
 	return false
 }
 
-// RequireRole allows the request when the loaded user's role is one of roles.
-// Hang it after RequireAuth: r.With(mws.RequireRole("admin")).
+// RequireRole пропускает запрос, если роль загруженного пользователя входит в roles.
+// Вешать после RequireAuth: r.With(mws.RequireRole("admin")).
 func RequireRole(roles ...string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -123,8 +123,8 @@ func RequireRole(roles ...string) func(http.Handler) http.Handler {
 	}
 }
 
-// RequirePermission allows the request when the user's role has every listed permission in IAM.
-// Hang it after RequireAuth: r.With(mws.RequirePermission("campaign.write")).
+// RequirePermission пропускает запрос, если у роли пользователя есть каждое перечисленное право в IAM.
+// Вешать после RequireAuth: r.With(mws.RequirePermission("campaign.write")).
 func RequirePermission(permissions ...string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

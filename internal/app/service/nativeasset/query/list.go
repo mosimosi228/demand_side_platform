@@ -8,7 +8,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// List returns assets of one creative.
+// List возвращает ассеты одного креатива.
 func List(ctx context.Context, creativeID uuid.UUID) ([]*mapping.NativeCreativeAsset, error) {
 	return db.Q.ListNativeCreativeAssets(ctx, creativeID)
 }

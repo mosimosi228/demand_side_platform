@@ -8,7 +8,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// Get returns native settings for a creative.
+// Get возвращает настройки native креатива.
 func Get(ctx context.Context, creativeID uuid.UUID) (*mapping.NativeCreativeSetting, error) {
 	row, err := db.Q.GetNativeCreativeSettings(ctx, creativeID)
 	if err != nil {

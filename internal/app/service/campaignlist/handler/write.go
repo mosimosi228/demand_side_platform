@@ -14,7 +14,7 @@ import (
 	"github.com/mosimosi228/kit/eventbuslocal"
 )
 
-// Register binds campaign-list writes and reloads the in-memory set.
+// Register вешает запись списков кампании и пересобирает набор в памяти.
 func Register(b *eventbuslocal.Bus) {
 	b.RegisterWork(domain.EntityCampaignList, func(ctx context.Context, msg eventbus.Message) (any, error) {
 		switch op, _ := msg.Meta[domain.MetaOp].(string); op {

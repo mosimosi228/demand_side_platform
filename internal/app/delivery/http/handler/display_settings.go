@@ -11,7 +11,7 @@ import (
 	"github.com/mosimosi228/kit/http_processor"
 )
 
-// CreateDisplaySettings inserts display creative settings.
+// CreateDisplaySettings вставляет настройки display-креатива.
 func CreateDisplaySettings(w http.ResponseWriter, r *http.Request) {
 	var req request.CreateDisplaySettings
 	if err := http_processor.GetSafeJsonBody(&req)(r); err != nil {
@@ -41,7 +41,7 @@ func CreateDisplaySettings(w http.ResponseWriter, r *http.Request) {
 	answer.SendCreated(w, r, row, err)
 }
 
-// GetDisplaySettings returns display creative settings.
+// GetDisplaySettings возвращает настройки display-креатива.
 func GetDisplaySettings(w http.ResponseWriter, r *http.Request) {
 	creativeID, ok := creativePath(w, r)
 	if !ok {
@@ -55,7 +55,7 @@ func GetDisplaySettings(w http.ResponseWriter, r *http.Request) {
 	answer.JSON(w, r, row)
 }
 
-// UpdateDisplaySettings replaces display creative settings.
+// UpdateDisplaySettings заменяет настройки display-креатива.
 func UpdateDisplaySettings(w http.ResponseWriter, r *http.Request) {
 	creativeID, ok := creativePath(w, r)
 	if !ok {
@@ -89,7 +89,7 @@ func UpdateDisplaySettings(w http.ResponseWriter, r *http.Request) {
 	answer.JSON(w, r, row)
 }
 
-// DeleteDisplaySettings removes display creative settings.
+// DeleteDisplaySettings удаляет настройки display-креатива.
 func DeleteDisplaySettings(w http.ResponseWriter, r *http.Request) {
 	var req request.DeleteDisplaySettings
 	if err := http_processor.GetSafeQuery(&req)(r); err != nil {

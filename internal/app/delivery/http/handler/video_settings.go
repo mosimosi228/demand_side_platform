@@ -11,7 +11,7 @@ import (
 	"github.com/mosimosi228/kit/http_processor"
 )
 
-// CreateVideoSettings inserts video creative settings.
+// CreateVideoSettings вставляет настройки video-креатива.
 func CreateVideoSettings(w http.ResponseWriter, r *http.Request) {
 	var req request.CreateVideoSettings
 	if err := http_processor.GetSafeJsonBody(&req)(r); err != nil {
@@ -46,7 +46,7 @@ func CreateVideoSettings(w http.ResponseWriter, r *http.Request) {
 	answer.SendCreated(w, r, row, err)
 }
 
-// GetVideoSettings returns video creative settings.
+// GetVideoSettings возвращает настройки video-креатива.
 func GetVideoSettings(w http.ResponseWriter, r *http.Request) {
 	creativeID, ok := creativePath(w, r)
 	if !ok {
@@ -60,7 +60,7 @@ func GetVideoSettings(w http.ResponseWriter, r *http.Request) {
 	answer.JSON(w, r, row)
 }
 
-// UpdateVideoSettings replaces video creative settings.
+// UpdateVideoSettings заменяет настройки video-креатива.
 func UpdateVideoSettings(w http.ResponseWriter, r *http.Request) {
 	creativeID, ok := creativePath(w, r)
 	if !ok {
@@ -99,7 +99,7 @@ func UpdateVideoSettings(w http.ResponseWriter, r *http.Request) {
 	answer.JSON(w, r, row)
 }
 
-// DeleteVideoSettings removes video creative settings.
+// DeleteVideoSettings удаляет настройки video-креатива.
 func DeleteVideoSettings(w http.ResponseWriter, r *http.Request) {
 	var req request.DeleteVideoSettings
 	if err := http_processor.GetSafeQuery(&req)(r); err != nil {

@@ -13,7 +13,7 @@ import (
 	"github.com/mosimosi228/kit/eventbus"
 )
 
-// Update replaces URL settings for a creative.
+// Update заменяет настройки URL креатива.
 func Update(ctx context.Context, in CreateInput) (*mapping.UrlCreativeSetting, error) {
 	in.RedirectURL = strings.TrimSpace(in.RedirectURL)
 	if in.CreativeID == uuid.Nil || in.RedirectURL == "" || !in.TabBehavior.Valid() {

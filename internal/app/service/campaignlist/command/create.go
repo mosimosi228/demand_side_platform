@@ -13,7 +13,7 @@ import (
 	"github.com/mosimosi228/kit/eventbus"
 )
 
-// CreateInput is one whitelist or blacklist value.
+// CreateInput — одно значение вайтлиста или блеклиста.
 type CreateInput struct {
 	CampaignID uuid.UUID
 	Kind       string
@@ -21,7 +21,7 @@ type CreateInput struct {
 	Value      string
 }
 
-// Create stores a list row and returns it.
+// Create сохраняет строку списка и возвращает её.
 func Create(ctx context.Context, in CreateInput) (*mapping.CampaignList, error) {
 	in.Value = strings.TrimSpace(in.Value)
 	if in.CampaignID == uuid.Nil || in.Value == "" || !validKind(in.Kind) || !validType(in.Type) {

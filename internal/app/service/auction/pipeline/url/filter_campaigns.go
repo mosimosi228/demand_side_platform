@@ -9,7 +9,7 @@ import (
 	"ad-network/demand/internal/domain"
 )
 
-// FilterCampaigns keeps active url campaigns matching the auction and bcat.
+// FilterCampaigns оставляет активные url-кампании, подходящие аукциону и bcat.
 func FilterCampaigns(ctx context.Context, urlAuction *Auction) error {
 	tr := trace.From(ctx)
 	keptBits := make([]uint32, 0, len(urlAuction.CampaignBits))

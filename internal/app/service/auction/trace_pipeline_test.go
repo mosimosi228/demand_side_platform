@@ -105,8 +105,8 @@ func TestDisplayFullPipelineAndTrace(t *testing.T) {
 			{BitID: 20, Format: "display"},
 		},
 		[]domain.CampaignTarget{
-			{BitID: 10, Dimension: "device_type", TargetFlag: 2, IsExclude: false}, // PC
-			{BitID: 20, Dimension: "device_type", TargetFlag: 4, IsExclude: false}, // Phone
+			{BitID: 10, Dimension: "device_type", TargetFlag: 2, IsExclude: false}, // ПК
+			{BitID: 20, Dimension: "device_type", TargetFlag: 4, IsExclude: false}, // Телефон
 		},
 	)
 	filter.SetCampaignTargetFilter(tf)
@@ -172,7 +172,7 @@ func TestDisplayFullPipelineAndTrace(t *testing.T) {
 		Source: &openrtb2.Source{Ext: json.RawMessage(`{"id":"src-live","name":"Live"}`)},
 	}
 
-	// 1. Hot path WITHOUT trace
+	// 1. Горячий путь БЕЗ трассировки
 	resp, err := Run(context.Background(), auctionID, req)
 	if err != nil {
 		t.Fatalf("hot path error: %v", err)
@@ -191,7 +191,7 @@ func TestDisplayFullPipelineAndTrace(t *testing.T) {
 		t.Fatalf("expected winner CPM 1.5 as price, got %v", b.Price)
 	}
 
-	// 2. Traced path for camp1 (matches!)
+	// 2. Путь с трассировкой для camp1 (совпадает!)
 	tr1 := trace.New(10, camp1ID)
 	resp2, err := Run(trace.With(context.Background(), tr1), auctionID, req)
 	if err != nil || resp2 == nil {
@@ -216,7 +216,7 @@ func TestDisplayFullPipelineAndTrace(t *testing.T) {
 		t.Fatalf("missing filter_targets step in trace: %#v", tr1.Steps)
 	}
 
-	// 3. Traced path for camp2 (drops on device_type target!)
+	// 3. Путь с трассировкой для camp2 (отсев по таргету device_type!)
 	tr2 := trace.New(20, camp2ID)
 	_, err = Run(trace.With(context.Background(), tr2), auctionID, req)
 	if err != nil {
@@ -232,7 +232,7 @@ func TestDisplayFullPipelineAndTrace(t *testing.T) {
 		t.Fatalf("expected camp2 to drop on filter_targets with device_type reason, got %#v", tr2.Steps)
 	}
 
-	// 4. Traced path for camp1 with wrong banner size -> drops on filter_creatives with size reason!
+	// 4. Путь с трассировкой для camp1 с неверным размером баннера — отсев на filter_creatives с причиной размера!
 	bw, bh := int64(728), int64(90)
 	reqWrongSize := *req
 	reqWrongSize.Imp = []openrtb2.Imp{{ID: "1", BidFloor: 0.4, Banner: &openrtb2.Banner{W: &bw, H: &bh}}}
@@ -335,7 +335,7 @@ func TestVideoNativeURLFullPipelines(t *testing.T) {
 		},
 	})
 
-	// Test Video
+	// Тест Video
 	skip := int8(1)
 	sd := adcom1.StartDelay(0)
 	vResp, err := Run(context.Background(), vidAuc, withSite(&openrtb2.BidRequest{
@@ -347,7 +347,7 @@ func TestVideoNativeURLFullPipelines(t *testing.T) {
 		t.Fatalf("unexpected video bid response: resp=%#v err=%v", vResp, err)
 	}
 
-	// Test Native
+	// Тест Native
 	nResp, err := Run(context.Background(), natAuc, withSite(&openrtb2.BidRequest{
 		ID: "n1",
 		Imp: []openrtb2.Imp{{ID: "1", Native: &openrtb2.Native{
@@ -360,7 +360,7 @@ func TestVideoNativeURLFullPipelines(t *testing.T) {
 		t.Fatalf("unexpected native bid response: resp=%#v err=%v", nResp, err)
 	}
 
-	// Test URL (Pops)
+	// Тест URL (Pops)
 	uResp, err := Run(context.Background(), urlAuc, withSite(&openrtb2.BidRequest{
 		ID:     "u1",
 		Imp:    []openrtb2.Imp{{ID: "1"}},

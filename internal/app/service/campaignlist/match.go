@@ -8,7 +8,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// Allow keeps campaigns whose whitelist types all match. An empty type does not filter.
+// Allow оставляет кампании, у которых совпали все типы вайтлиста. Пустой тип не фильтрует.
 func Allow(bits []uint32, traffic bidrequest.Traffic, src domain.Source) []uint32 {
 	kept := make([]uint32, 0, len(bits))
 
@@ -23,7 +23,7 @@ func Allow(bits []uint32, traffic bidrequest.Traffic, src domain.Source) []uint3
 	return kept
 }
 
-// Deny drops campaigns that hit any blacklist value. A missing request value is not a hit.
+// Deny снимает кампании, которые попали в любое значение блеклиста. Нет значения в запросе — это не попадание.
 func Deny(bits []uint32, traffic bidrequest.Traffic, src domain.Source) []uint32 {
 	kept := make([]uint32, 0, len(bits))
 

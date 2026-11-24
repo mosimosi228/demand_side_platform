@@ -8,7 +8,7 @@ import (
 	"github.com/prebid/openrtb/v20/openrtb2"
 )
 
-// Traffic is the request values the campaign lists compare.
+// Traffic — значения запроса, с которыми сравниваются списки кампаний.
 type Traffic struct {
 	IP     netip.Addr
 	HasIP  bool
@@ -18,13 +18,13 @@ type Traffic struct {
 	Bundle string
 }
 
-// SourceExt is source.ext.id and source.ext.name.
+// SourceExt — source.ext.id и source.ext.name.
 type SourceExt struct {
 	ID   string
 	Name string
 }
 
-// TrafficOf reads the list fields from the first impression.
+// TrafficOf читает поля списков из первого показа.
 func TrafficOf(bidRequest *openrtb2.BidRequest) Traffic {
 	traffic := Traffic{}
 
@@ -70,7 +70,7 @@ func TrafficOf(bidRequest *openrtb2.BidRequest) Traffic {
 	return traffic
 }
 
-// SourceOf reads source.ext. A missing id means there is no source.
+// SourceOf читает source.ext. Нет id — источника нет.
 func SourceOf(bidRequest *openrtb2.BidRequest) SourceExt {
 	if bidRequest == nil || bidRequest.Source == nil || len(bidRequest.Source.Ext) == 0 {
 		return SourceExt{}
@@ -88,7 +88,7 @@ func SourceOf(bidRequest *openrtb2.BidRequest) SourceExt {
 	return SourceExt{ID: ext.ID, Name: ext.Name}
 }
 
-// DomainEqual reports a case-insensitive host match without subdomain expansion.
+// DomainEqual сообщает совпадение хоста без учёта регистра и без раскрытия поддоменов.
 func DomainEqual(requestDomain, listedDomain string) bool {
 	return strings.EqualFold(requestDomain, listedDomain)
 }

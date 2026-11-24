@@ -16,7 +16,7 @@ type iamPerson struct {
 	Username string `json:"username"`
 }
 
-// ListUsers returns active people of the IAM organization for the owner field.
+// ListUsers возвращает активных людей организации IAM для поля владельца.
 func ListUsers(w http.ResponseWriter, r *http.Request) {
 	seeAll, ok := permit(w, r, "campaign.see_all")
 	if !ok {

@@ -10,7 +10,7 @@ import (
 	"ad-network/demand/utils/bidrequest"
 )
 
-// CheckSource resolves the request source into the dictionary without stopping campaigns that have no source lists.
+// CheckSource резолвит источник запроса в справочник и не останавливает кампании без списков source.
 func CheckSource(ctx context.Context, urlAuction *Auction) error {
 	ext := bidrequest.SourceOf(urlAuction.BidRequest)
 	tr := trace.From(ctx)

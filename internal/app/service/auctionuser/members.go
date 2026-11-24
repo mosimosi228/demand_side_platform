@@ -10,7 +10,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// Grant adds a user to a private auction. Repeat is a no-op.
+// Grant добавляет пользователя на закрытый аукцион. Повтор — no-op.
 func Grant(ctx context.Context, auctionID, userID uuid.UUID) error {
 	if db.Q == nil {
 		return domain.ErrNotFound
@@ -18,7 +18,7 @@ func Grant(ctx context.Context, auctionID, userID uuid.UUID) error {
 	return db.Q.AddAuctionUser(ctx, mapping.AddAuctionUserParams{AuctionID: auctionID, UserID: userID})
 }
 
-// GrantOwners copies owner_id of campaigns already on the auction into auction_users.
+// GrantOwners копирует owner_id кампаний, уже стоящих на аукционе, в auction_users.
 func GrantOwners(ctx context.Context, auctionID uuid.UUID) error {
 	if db.Q == nil {
 		return domain.ErrNotFound
@@ -38,7 +38,7 @@ func GrantOwners(ctx context.Context, auctionID uuid.UUID) error {
 	return nil
 }
 
-// GrantOnPrivateAuctions adds userID to every private auction the campaign is linked to.
+// GrantOnPrivateAuctions добавляет userID на каждый закрытый аукцион, с которым связана кампания.
 func GrantOnPrivateAuctions(ctx context.Context, campaignID, userID uuid.UUID) error {
 	if db.Q == nil || userID == uuid.Nil {
 		return nil
@@ -55,7 +55,7 @@ func GrantOnPrivateAuctions(ctx context.Context, campaignID, userID uuid.UUID) e
 	return nil
 }
 
-// Wipe removes every user row of an auction.
+// Wipe удаляет все строки пользователей аукциона.
 func Wipe(ctx context.Context, auctionID uuid.UUID) error {
 	if db.Q == nil {
 		return domain.ErrNotFound
@@ -63,7 +63,7 @@ func Wipe(ctx context.Context, auctionID uuid.UUID) error {
 	return db.Q.DeleteAuctionUsers(ctx, auctionID)
 }
 
-// RemoveAndBlock drops the user and sets blocked on their campaigns on this auction and those campaigns' creatives.
+// RemoveAndBlock снимает пользователя и ставит blocked его кампаниям на этом аукционе и креативам этих кампаний.
 func RemoveAndBlock(ctx context.Context, auctionID, userID uuid.UUID) error {
 	if db.Q == nil {
 		return domain.ErrNotFound
@@ -88,7 +88,7 @@ func RemoveAndBlock(ctx context.Context, auctionID, userID uuid.UUID) error {
 	return campaignstore.Reload(ctx)
 }
 
-// Linked reports whether userID is on the auction.
+// Linked сообщает, есть ли userID на аукционе.
 func Linked(ctx context.Context, auctionID, userID uuid.UUID) (bool, error) {
 	if db.Q == nil {
 		return false, nil

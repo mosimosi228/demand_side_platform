@@ -6,7 +6,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// CreateNativeAsset is one asset on a creative.
+// CreateNativeAsset — один ассет на креативе.
 type CreateNativeAsset struct {
 	CreativeID  string  `json:"creative_id" validate:"required,uuid4"`
 	AssetTypeID string  `json:"asset_type_id" validate:"required,uuid4"`
@@ -22,7 +22,7 @@ type CreateNativeAsset struct {
 	VastURL     *string `json:"vast_url"`
 }
 
-// Validate checks that the payload matches the asset kind.
+// Validate проверяет, что полезная нагрузка соответствует kind ассета.
 func (r CreateNativeAsset) Validate() error {
 	text := filled(r.TextValue)
 	number := filled(r.NumberValue)
@@ -53,12 +53,12 @@ func (r CreateNativeAsset) Validate() error {
 	return nil
 }
 
-// ListNativeAssets selects a creative.
+// ListNativeAssets выбирает креатив.
 type ListNativeAssets struct {
 	CreativeID string `query:"creative_id" validate:"required,uuid4"`
 }
 
-// DeleteNativeAsset is the path id.
+// DeleteNativeAsset — id в пути.
 type DeleteNativeAsset struct {
 	ID string `param:"id" validate:"required,uuid4"`
 }

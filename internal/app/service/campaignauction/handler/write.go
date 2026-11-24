@@ -16,7 +16,7 @@ import (
 	"github.com/mosimosi228/kit/eventbuslocal"
 )
 
-// Register binds campaign-auction writes.
+// Register вешает запись связей кампании с аукционом.
 func Register(b *eventbuslocal.Bus) {
 	b.RegisterWork(domain.EntityCampaignAuction, func(ctx context.Context, msg eventbus.Message) (any, error) {
 		switch op, _ := msg.Meta[domain.MetaOp].(string); op {

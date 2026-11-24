@@ -8,7 +8,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// Get returns one creative.
+// Get возвращает один креатив.
 func Get(ctx context.Context, id uuid.UUID) (*mapping.CampaignsCreative, error) {
 	row, err := db.Q.GetCreative(ctx, id)
 	if err != nil {

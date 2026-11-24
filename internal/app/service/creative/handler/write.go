@@ -14,7 +14,7 @@ import (
 	"github.com/mosimosi228/kit/eventbuslocal"
 )
 
-// Register binds creative writes.
+// Register вешает запись креативов.
 func Register(b *eventbuslocal.Bus) {
 	b.RegisterWork(domain.EntityCreative, func(ctx context.Context, msg eventbus.Message) (any, error) {
 		switch op, _ := msg.Meta[domain.MetaOp].(string); op {

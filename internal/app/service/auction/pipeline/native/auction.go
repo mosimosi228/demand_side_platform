@@ -6,13 +6,13 @@ import (
 	"github.com/prebid/openrtb/v20/openrtb2"
 )
 
-// Candidate holds one campaign and its matched native creatives.
+// Candidate — одна кампания и её совпавшие native-креативы.
 type Candidate struct {
 	Campaign  domain.Campaign
 	Creatives []domain.NativeCreative
 }
 
-// Auction is one native auction running through its pipeline.
+// Auction — один native-аукцион, который идёт по своему пайплайну.
 type Auction struct {
 	BidRequest   *openrtb2.BidRequest
 	NativeReq    *bid.NativeRequest

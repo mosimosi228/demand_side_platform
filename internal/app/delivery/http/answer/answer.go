@@ -7,9 +7,9 @@ import (
 )
 
 type ResponseAnswer struct {
-	HTTPStatusCode int    `json:"-"`              // http response status code
-	StatusText     string `json:"status"`         // user-level status message
-	AppCode        int64  `json:"code,omitempty"` // application-specific error code
+	HTTPStatusCode int    `json:"-"`              // код статуса HTTP-ответа
+	StatusText     string `json:"status"`         // статус для пользователя
+	AppCode        int64  `json:"code,omitempty"` // код ошибки приложения
 }
 
 func (e *ResponseAnswer) Render(w http.ResponseWriter, r *http.Request) error {
@@ -22,7 +22,7 @@ var Created = &ResponseAnswer{HTTPStatusCode: http.StatusCreated, StatusText: "c
 var Deleted = &ResponseAnswer{HTTPStatusCode: http.StatusAccepted, StatusText: "deleted!"}
 var Ping = &ResponseAnswer{HTTPStatusCode: http.StatusOK, StatusText: "PONG"}
 
-// Lists is a paginated collection.
+// Lists — постраничная коллекция.
 type Lists[T any] struct {
 	Lists []T   `json:"lists"`
 	Page  int   `json:"page"`
@@ -30,7 +30,7 @@ type Lists[T any] struct {
 	Total int64 `json:"total"`
 }
 
-// NewLists builds a page, using an empty slice when items is nil.
+// NewLists собирает страницу; если items равен nil, берётся пустой срез.
 func NewLists[T any](items []T, page, limit int, total int64) Lists[T] {
 	if items == nil {
 		items = []T{}

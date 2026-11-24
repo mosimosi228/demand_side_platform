@@ -10,7 +10,7 @@ import (
 	"github.com/mosimosi228/kit/http_processor"
 )
 
-// ListSources returns the source dictionary.
+// ListSources возвращает справочник источников.
 func ListSources(w http.ResponseWriter, r *http.Request) {
 	rows, err := source.List(r.Context())
 	if err != nil {
@@ -20,7 +20,7 @@ func ListSources(w http.ResponseWriter, r *http.Request) {
 	answer.JSON(w, r, rows)
 }
 
-// CreateSource inserts a new source into the dictionary.
+// CreateSource вставляет новый источник в справочник.
 func CreateSource(w http.ResponseWriter, r *http.Request) {
 	var req request.CreateSource
 	if err := http_processor.GetSafeJsonBody(&req)(r); err != nil {
@@ -31,7 +31,7 @@ func CreateSource(w http.ResponseWriter, r *http.Request) {
 	answer.SendCreated(w, r, row, err)
 }
 
-// UpdateSource edits or moderates an existing source.
+// UpdateSource правит или модерирует существующий источник.
 func UpdateSource(w http.ResponseWriter, r *http.Request) {
 	var path request.SourceID
 	if err := http_processor.GetSafeQuery(&path)(r); err != nil {
@@ -56,7 +56,7 @@ func UpdateSource(w http.ResponseWriter, r *http.Request) {
 	answer.JSON(w, r, row)
 }
 
-// DeleteSource removes a source from the dictionary.
+// DeleteSource удаляет источник из справочника.
 func DeleteSource(w http.ResponseWriter, r *http.Request) {
 	var path request.SourceID
 	if err := http_processor.GetSafeQuery(&path)(r); err != nil {

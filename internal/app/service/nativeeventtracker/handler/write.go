@@ -14,7 +14,7 @@ import (
 	"github.com/mosimosi228/kit/eventbuslocal"
 )
 
-// Register binds native event tracker writes.
+// Register вешает запись native-трекеров событий.
 func Register(b *eventbuslocal.Bus) {
 	b.RegisterWork(domain.EntityNativeCreativeEventtracker, func(ctx context.Context, msg eventbus.Message) (any, error) {
 		switch op, _ := msg.Meta[domain.MetaOp].(string); op {

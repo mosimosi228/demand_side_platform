@@ -13,7 +13,7 @@ import (
 
 type ctxKey struct{}
 
-// CampaignRef is a campaign snapshot used in traces.
+// CampaignRef — снимок кампании для трассировки.
 type CampaignRef struct {
 	BitID      uint32    `json:"bit_id"`
 	CampaignID uuid.UUID `json:"campaign_id"`
@@ -21,13 +21,13 @@ type CampaignRef struct {
 	CPM        float64   `json:"cpm"`
 }
 
-// Chance is one campaign's draw probability after the CPM floor.
+// Chance — вероятность выпадения кампании после порога CPM.
 type Chance struct {
 	CampaignRef
 	Chance float64 `json:"chance"`
 }
 
-// DroppedCampaign is one campaign rejected on a pipeline step.
+// DroppedCampaign — кампания, отвергнутая на шаге пайплайна.
 type DroppedCampaign struct {
 	CampaignRef
 	StepCode  string `json:"step_code"`
@@ -35,7 +35,7 @@ type DroppedCampaign struct {
 	Reason    string `json:"reason"`
 }
 
-// Step records one pipeline step outcome for a traced auction test run.
+// Step — исход одного шага пайплайна в тестовом прогоне аукциона с трассировкой.
 type Step struct {
 	Code           string            `json:"code"`
 	Title          string            `json:"title"`
@@ -51,8 +51,8 @@ type Step struct {
 	Chances        []Chance          `json:"chances,omitempty"`
 }
 
-// Collector accumulates per-step trace information.
-// It is attached via context ONLY on test endpoints; on the real bid path From(ctx) returns nil.
+// Collector копит сведения трассировки по шагам.
+// В контекст кладётся ТОЛЬКО на тестовых эндпоинтах; на настоящем bid path From(ctx) возвращает nil.
 type Collector struct {
 	TargetBitID      uint32
 	TargetCampaignID uuid.UUID
@@ -68,7 +68,7 @@ type Collector struct {
 	pendingChances   []Chance
 }
 
-// New creates a trace collector. targetBitID may be 0 for a multi-campaign auction test.
+// New создаёт коллектор трассировки. targetBitID может быть 0 для теста аукциона с несколькими кампаниями.
 func New(targetBitID uint32, targetCampaignID uuid.UUID) *Collector {
 	return &Collector{
 		TargetBitID:      targetBitID,
@@ -76,7 +76,7 @@ func New(targetBitID uint32, targetCampaignID uuid.UUID) *Collector {
 	}
 }
 
-// With attaches a collector to ctx.
+// With кладёт коллектор в ctx.
 func With(ctx context.Context, c *Collector) context.Context {
 	if c == nil {
 		return ctx
@@ -84,7 +84,7 @@ func With(ctx context.Context, c *Collector) context.Context {
 	return context.WithValue(ctx, ctxKey{}, c)
 }
 
-// From returns the trace collector from ctx, or nil on the real hot path.
+// From возвращает коллектор трассировки из ctx или nil на настоящем горячем пути.
 func From(ctx context.Context) *Collector {
 	if ctx == nil {
 		return nil
@@ -93,7 +93,7 @@ func From(ctx context.Context) *Collector {
 	return c
 }
 
-// Record appends one completed step to the trace.
+// Record добавляет один завершённый шаг в трассировку.
 func (c *Collector) Record(step Step) {
 	if c == nil {
 		return
@@ -113,7 +113,7 @@ func (c *Collector) Record(step Step) {
 	c.Steps = append(c.Steps, step)
 }
 
-// SetReason stores the diagnostic reason produced inside the current step.
+// SetReason сохраняет диагностическую причину текущего шага.
 func (c *Collector) SetReason(reason string) {
 	if c == nil || reason == "" {
 		return
@@ -121,7 +121,7 @@ func (c *Collector) SetReason(reason string) {
 	c.pendingReason = reason
 }
 
-// ClearReason clears any reason left from a previous step.
+// ClearReason сбрасывает причину, оставшуюся с прошлого шага.
 func (c *Collector) ClearReason() {
 	if c == nil {
 		return
@@ -129,7 +129,7 @@ func (c *Collector) ClearReason() {
 	c.pendingReason = ""
 }
 
-// TakeReason returns and clears the pending reason for the current step.
+// TakeReason возвращает и сбрасывает отложенную причину текущего шага.
 func (c *Collector) TakeReason() string {
 	if c == nil {
 		return ""
@@ -139,7 +139,7 @@ func (c *Collector) TakeReason() string {
 	return reason
 }
 
-// Drop records that bitID left the auction on the current step.
+// Drop записывает, что bitID выбыл из аукциона на текущем шаге.
 func (c *Collector) Drop(bitID uint32, reason string) {
 	if c == nil {
 		return
@@ -153,7 +153,7 @@ func (c *Collector) Drop(bitID uint32, reason string) {
 	})
 }
 
-// DropAll records every bit as dropped on the current step.
+// DropAll записывает каждый бит как выбывший на текущем шаге.
 func (c *Collector) DropAll(bits []uint32, reason string) {
 	if c == nil {
 		return
@@ -163,7 +163,7 @@ func (c *Collector) DropAll(bits []uint32, reason string) {
 	}
 }
 
-// DropMissing records bits present in before but missing from after.
+// DropMissing записывает биты, которые были в before и пропали в after.
 func (c *Collector) DropMissing(before, after []uint32, reasonOf func(uint32) string) {
 	if c == nil {
 		return
@@ -184,7 +184,7 @@ func (c *Collector) DropMissing(before, after []uint32, reasonOf func(uint32) st
 	}
 }
 
-// SetPassed stores campaigns that cleared filters (typically after the CPM floor).
+// SetPassed сохраняет кампании, прошедшие фильтры (обычно после порога CPM).
 func (c *Collector) SetPassed(bits []uint32) {
 	if c == nil {
 		return
@@ -196,7 +196,7 @@ func (c *Collector) SetPassed(bits []uint32) {
 	c.Passed = passed
 }
 
-// SetChances stores the weighted draw probabilities. Called only on the traced path.
+// SetChances сохраняет взвешенные вероятности выпадения. Вызывается только на пути с трассировкой.
 func (c *Collector) SetChances(chances []Chance) {
 	if c == nil {
 		return
@@ -205,7 +205,7 @@ func (c *Collector) SetChances(chances []Chance) {
 	c.pendingChances = chances
 }
 
-// SetWinner records the winning campaign and creative IDs.
+// SetWinner записывает id победившей кампании и креатива.
 func (c *Collector) SetWinner(campaignID, creativeID uuid.UUID) {
 	if c == nil {
 		return
@@ -216,7 +216,7 @@ func (c *Collector) SetWinner(campaignID, creativeID uuid.UUID) {
 	c.WinnerCreativeID = &crid
 }
 
-// RefOf builds a campaign snapshot from the in-memory store.
+// RefOf собирает снимок кампании из хранилища в памяти.
 func RefOf(bitID uint32) CampaignRef {
 	camp, ok := campaignstore.Get(bitID)
 	if !ok {
@@ -230,7 +230,7 @@ func RefOf(bitID uint32) CampaignRef {
 	}
 }
 
-// Index returns a set of bit IDs.
+// Index возвращает множество bit id.
 func Index(bits []uint32) map[uint32]struct{} {
 	out := make(map[uint32]struct{}, len(bits))
 	for _, bitID := range bits {
@@ -239,7 +239,7 @@ func Index(bits []uint32) map[uint32]struct{} {
 	return out
 }
 
-// Contains reports whether bitID is present in bits.
+// Contains сообщает, есть ли bitID в bits.
 func Contains(bits []uint32, bitID uint32) bool {
 	if bitID == 0 {
 		return false
@@ -252,7 +252,7 @@ func Contains(bits []uint32, bitID uint32) bool {
 	return false
 }
 
-// StatusLabel returns a Russian label for a domain.Status.
+// StatusLabel возвращает русскую подпись для domain.Status.
 func StatusLabel(status domain.Status) string {
 	switch status {
 	case domain.StatusActive:
@@ -270,8 +270,8 @@ func StatusLabel(status domain.Status) string {
 	}
 }
 
-// StepMeta extracts a stable code and Russian title from a pipeline step function.
-// Called ONLY on the traced path, never on the hot path.
+// StepMeta достаёт стабильный код и русский заголовок из функции шага пайплайна.
+// Вызывается ТОЛЬКО на пути с трассировкой, не на горячем пути.
 func StepMeta(fn any) (code, title string) {
 	if fn == nil {
 		return "step", "Шаг"

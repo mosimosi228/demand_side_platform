@@ -12,7 +12,7 @@ import (
 	"github.com/mosimosi228/kit/eventbus"
 )
 
-// CreateInput is a new auction.
+// CreateInput — новый аукцион.
 type CreateInput struct {
 	Title        pgtype.Text
 	Format       mapping.FormatType
@@ -27,7 +27,7 @@ type CreateInput struct {
 	IsPrivate    bool
 }
 
-// Create stores an auction and returns the row.
+// Create сохраняет аукцион и возвращает строку.
 func Create(ctx context.Context, in CreateInput) (*mapping.Auction, error) {
 	if !in.Format.Valid() || !in.Type.Valid() || !in.Status.Valid() || !in.PaymentModel.Valid() {
 		return nil, fmt.Errorf("%w: auction enum", domain.ErrValidation)

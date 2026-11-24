@@ -7,7 +7,7 @@ import (
 	"ad-network/demand/internal/domain"
 )
 
-// ExplainURL explains why bitID did not pass URL targets. Called only during traced test runs.
+// ExplainURL объясняет, почему bitID не прошёл URL-таргеты. Вызывается только в тестовом прогоне с трассировкой.
 func (filter *CampaignTargetFilter) ExplainURL(bitID uint32, facts domain.URLBidRequestFacts) string {
 	if filter == nil || filter.URL == nil {
 		return "Индекс таргетов URL не инициализирован"
@@ -15,7 +15,7 @@ func (filter *CampaignTargetFilter) ExplainURL(bitID uint32, facts domain.URLBid
 	return explainShared(&filter.URL.shared, bitID, facts.BidRequestFacts, nil)
 }
 
-// ExplainVideo explains why bitID did not pass video targets. Called only during traced test runs.
+// ExplainVideo объясняет, почему bitID не прошёл video-таргеты. Вызывается только в тестовом прогоне с трассировкой.
 func (filter *CampaignTargetFilter) ExplainVideo(bitID uint32, facts domain.VideoBidRequestFacts) string {
 	if filter == nil || filter.Video == nil {
 		return "Индекс таргетов Video не инициализирован"
@@ -23,7 +23,7 @@ func (filter *CampaignTargetFilter) ExplainVideo(bitID uint32, facts domain.Vide
 	return explainShared(&filter.Video.shared, bitID, facts.BidRequestFacts, nil)
 }
 
-// ExplainDisplay explains why bitID did not pass display targets. Called only during traced test runs.
+// ExplainDisplay объясняет, почему bitID не прошёл display-таргеты. Вызывается только в тестовом прогоне с трассировкой.
 func (filter *CampaignTargetFilter) ExplainDisplay(bitID uint32, facts domain.DisplayBidRequestFacts) string {
 	if filter == nil || filter.Display == nil {
 		return "Индекс таргетов Display не инициализирован"
@@ -31,7 +31,7 @@ func (filter *CampaignTargetFilter) ExplainDisplay(bitID uint32, facts domain.Di
 	return explainShared(&filter.Display.shared, bitID, facts.BidRequestFacts, nil)
 }
 
-// ExplainNative explains why bitID did not pass native targets. Called only during traced test runs.
+// ExplainNative объясняет, почему bitID не прошёл native-таргеты. Вызывается только в тестовом прогоне с трассировкой.
 func (filter *CampaignTargetFilter) ExplainNative(bitID uint32, facts domain.NativeBidRequestFacts) string {
 	if filter == nil || filter.Native == nil {
 		return "Индекс таргетов Native не инициализирован"

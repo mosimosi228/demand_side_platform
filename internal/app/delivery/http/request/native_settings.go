@@ -1,6 +1,6 @@
 package request
 
-// CreateNativeSettings is native creative settings.
+// CreateNativeSettings — настройки native-креатива.
 type CreateNativeSettings struct {
 	CreativeID    string   `json:"creative_id" validate:"required,uuid4"`
 	NativeVersion string   `json:"native_version" validate:"required"`
@@ -8,7 +8,7 @@ type CreateNativeSettings struct {
 	Clicktrackers []string `json:"clicktrackers"`
 }
 
-// DeleteNativeSettings is the creative id.
+// DeleteNativeSettings — id креатива.
 type DeleteNativeSettings struct {
 	CreativeID string `param:"creative_id" validate:"required,uuid4"`
 }

@@ -9,7 +9,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// Filter narrows a campaign page. A nil OwnerID does not filter by owner.
+// Filter сужает страницу кампаний. Nil OwnerID не фильтрует по владельцу.
 type Filter struct {
 	Title     string
 	Status    string
@@ -18,7 +18,7 @@ type Filter struct {
 	AuctionID *uuid.UUID
 }
 
-// List returns one page of campaigns and the total count.
+// List возвращает одну страницу кампаний и общее число.
 func List(ctx context.Context, limit, offset int, filter Filter) ([]*mapping.Campaign, int64, error) {
 	total, err := db.Q.CountCampaigns(ctx, mapping.CountCampaignsParams{
 		OwnerID:   filter.OwnerID,

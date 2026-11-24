@@ -9,7 +9,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// List returns one page of auction users.
+// List возвращает одну страницу пользователей аукциона.
 func List(ctx context.Context, auctionID uuid.UUID, limit, offset int) ([]*mapping.AuctionUser, int64, error) {
 	total, err := db.Q.CountAuctionUsers(ctx, auctionID)
 	if err != nil {

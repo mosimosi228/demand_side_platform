@@ -8,7 +8,7 @@ import (
 	"ad-network/demand/internal/infra/db"
 )
 
-// Reload loads all campaigns and their targets from PostgreSQL and swaps the live target filter.
+// Reload читает все кампании и их таргеты из PostgreSQL и подменяет живой фильтр таргетов.
 func Reload(ctx context.Context) error {
 	if db.Q == nil {
 		auctionfilter.SetCampaignTargetFilter(&CampaignTargetFilter{})

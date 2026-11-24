@@ -42,7 +42,7 @@ var uploadTypes = map[string]string{
 	"video/webm": ".webm",
 }
 
-// IAB banner ratios. Pixel size may differ; the ratio must match within 2%.
+// Пропорции баннеров IAB. Пиксельный размер может отличаться; пропорция должна совпасть в пределах 2%.
 var bannerRatios = [][2]int{
 	{300, 250},
 	{336, 280},
@@ -64,8 +64,8 @@ var bannerRatios = [][2]int{
 
 var probeVideoDuration = ffprobeDuration
 
-// UploadMedia stores a banner image or a video file and returns its public URL.
-// The stored name is the SHA-256 of the bytes, so the same picture is not saved twice.
+// UploadMedia сохраняет картинку баннера или видеофайл и возвращает публичный URL.
+// Имя файла — SHA-256 байтов, поэтому одна и та же картинка не сохраняется дважды.
 func UploadMedia(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxUploadBytes+64<<10)
 	if err := r.ParseMultipartForm(maxUploadBytes); err != nil {

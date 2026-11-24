@@ -13,7 +13,7 @@ import (
 	"github.com/mosimosi228/kit/eventbus"
 )
 
-// UpdateInput replaces the payload of an asset. Kind and type stay.
+// UpdateInput заменяет полезную нагрузку ассета. Kind и type не меняются.
 type UpdateInput struct {
 	ID          uuid.UUID
 	Position    int32
@@ -27,7 +27,7 @@ type UpdateInput struct {
 	VastURL     *string
 }
 
-// Update stores the asset payload and returns the row.
+// Update сохраняет полезную нагрузку ассета и возвращает строку.
 func Update(ctx context.Context, in UpdateInput) (*mapping.NativeCreativeAsset, error) {
 	if in.ID == uuid.Nil || in.Position < 0 {
 		return nil, fmt.Errorf("%w: native asset", domain.ErrValidation)

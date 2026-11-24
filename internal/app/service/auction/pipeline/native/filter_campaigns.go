@@ -9,7 +9,7 @@ import (
 	"ad-network/demand/internal/domain"
 )
 
-// FilterCampaigns keeps active native campaigns matching the auction and bcat.
+// FilterCampaigns оставляет активные native-кампании, подходящие аукциону и bcat.
 func FilterCampaigns(ctx context.Context, nativeAuction *Auction) error {
 	tr := trace.From(ctx)
 	keptBits := make([]uint32, 0, len(nativeAuction.CampaignBits))

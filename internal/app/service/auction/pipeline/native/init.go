@@ -1,6 +1,6 @@
 package native
 
-// init registers the native pipeline.
+// init регистрирует native-пайплайн.
 func init() {
 	Add(CheckAuctionCategories)
 	Add(CheckSource)

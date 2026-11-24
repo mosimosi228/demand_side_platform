@@ -2,7 +2,7 @@ package targetfilter
 
 import "github.com/RoaringBitmap/roaring"
 
-// dimensionBitmaps holds include, exclude and open campaign bits of one target dimension.
+// dimensionBitmaps держит include, exclude и open биты кампаний одного измерения таргета.
 type dimensionBitmaps struct {
 	include map[uint64]*roaring.Bitmap
 	exclude map[uint64]*roaring.Bitmap

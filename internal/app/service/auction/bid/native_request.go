@@ -6,7 +6,7 @@ import (
 	"github.com/prebid/openrtb/v20/openrtb2"
 )
 
-// NativeRequest is a lightweight OpenRTB Native 1.1/1.2 request subset needed for targeting, matching and response assembly.
+// NativeRequest — урезанный OpenRTB Native 1.1/1.2 запрос для таргетинга, сверки и сборки ответа.
 type NativeRequest struct {
 	Ver       string               `json:"ver,omitempty"`
 	Context   int64                `json:"context,omitempty"`
@@ -14,7 +14,7 @@ type NativeRequest struct {
 	Assets    []NativeRequestAsset `json:"assets,omitempty"`
 }
 
-// NativeRequestAsset is one requested asset inside NativeRequest.
+// NativeRequestAsset — один запрошенный ассет внутри NativeRequest.
 type NativeRequestAsset struct {
 	ID       int64               `json:"id"`
 	Required int8                `json:"required,omitempty"`
@@ -24,12 +24,12 @@ type NativeRequestAsset struct {
 	Data     *NativeRequestData  `json:"data,omitempty"`
 }
 
-// NativeRequestTitle is a requested title asset.
+// NativeRequestTitle — запрошенный title-ассет.
 type NativeRequestTitle struct {
 	Len int `json:"len,omitempty"`
 }
 
-// NativeRequestImg is a requested image or icon asset.
+// NativeRequestImg — запрошенный ассет картинки или иконки.
 type NativeRequestImg struct {
 	Type  int32    `json:"type,omitempty"`
 	W     int32    `json:"w,omitempty"`
@@ -39,20 +39,20 @@ type NativeRequestImg struct {
 	MIMEs []string `json:"mimes,omitempty"`
 }
 
-// NativeRequestVideo is a requested native video asset.
+// NativeRequestVideo — запрошенный native video-ассет.
 type NativeRequestVideo struct {
 	MIMEs       []string `json:"mimes,omitempty"`
 	MinDuration int32    `json:"minduration,omitempty"`
 	MaxDuration int32    `json:"maxduration,omitempty"`
 }
 
-// NativeRequestData is a requested data asset.
+// NativeRequestData — запрошенный data-ассет.
 type NativeRequestData struct {
 	Type int32 `json:"type"`
 	Len  int   `json:"len,omitempty"`
 }
 
-// ParseNativeRequest parses imp[0].Native.Request (supports both wrapped {"native":{...}} and flat {...}).
+// ParseNativeRequest разбирает imp[0].Native.Request (и обёртку {"native":{...}}, и плоский {...}).
 func ParseNativeRequest(req *openrtb2.BidRequest) *NativeRequest {
 	if req == nil || len(req.Imp) == 0 || req.Imp[0].Native == nil || req.Imp[0].Native.Request == "" {
 		return nil

@@ -13,7 +13,7 @@ import (
 	"github.com/mosimosi228/kit/eventbus"
 )
 
-// CreateInput is one event tracker.
+// CreateInput — один трекер события.
 type CreateInput struct {
 	CreativeID uuid.UUID
 	Event      int32
@@ -21,7 +21,7 @@ type CreateInput struct {
 	URL        string
 }
 
-// Create stores an event tracker and returns the row.
+// Create сохраняет трекер события и возвращает строку.
 func Create(ctx context.Context, in CreateInput) (*mapping.NativeCreativeEventtracker, error) {
 	in.URL = strings.TrimSpace(in.URL)
 	if in.CreativeID == uuid.Nil || in.Event < 1 || in.Method < 1 || in.URL == "" {

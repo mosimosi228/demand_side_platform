@@ -8,7 +8,7 @@ import (
 	"ad-network/demand/internal/infra/db/maps"
 )
 
-// Reload reads every campaign list and swaps the in-memory set.
+// Reload читает все списки кампаний и подменяет набор в памяти.
 func Reload(ctx context.Context) error {
 	if db.Q == nil {
 		Replace(nil)

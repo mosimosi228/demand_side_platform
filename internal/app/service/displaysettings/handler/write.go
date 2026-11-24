@@ -14,7 +14,7 @@ import (
 	"github.com/mosimosi228/kit/eventbuslocal"
 )
 
-// Register binds display settings writes.
+// Register вешает запись настроек display.
 func Register(b *eventbuslocal.Bus) {
 	b.RegisterWork(domain.EntityDisplayCreativeSettings, func(ctx context.Context, msg eventbus.Message) (any, error) {
 		switch op, _ := msg.Meta[domain.MetaOp].(string); op {

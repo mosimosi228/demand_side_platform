@@ -8,7 +8,7 @@ import (
 	"ad-network/demand/internal/domain"
 )
 
-// BuildBid assembles the VAST BidResponse for the campaign that Draw left.
+// BuildBid собирает VAST BidResponse для кампании, которую оставил Draw.
 func BuildBid(ctx context.Context, videoAuction *Auction) error {
 	tr := trace.From(ctx)
 	if len(videoAuction.Candidates) == 0 {

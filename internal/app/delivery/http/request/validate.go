@@ -6,12 +6,12 @@ import (
 	"strings"
 )
 
-// filled reports a non-blank optional string.
+// filled сообщает, что необязательная строка не пустая.
 func filled(s *string) bool {
 	return s != nil && strings.TrimSpace(*s) != ""
 }
 
-// jsonDoc accepts an empty body or a JSON value.
+// jsonDoc принимает пустое тело или JSON-значение.
 func jsonDoc(raw json.RawMessage) error {
 	if len(raw) == 0 || string(raw) == "null" {
 		return nil

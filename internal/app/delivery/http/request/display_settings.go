@@ -5,7 +5,7 @@ import (
 	"fmt"
 )
 
-// CreateDisplaySettings is display creative settings.
+// CreateDisplaySettings — настройки display-креатива.
 type CreateDisplaySettings struct {
 	CreativeID  string          `json:"creative_id" validate:"required,uuid4"`
 	Width       int32           `json:"width" validate:"required,gte=1"`
@@ -18,7 +18,7 @@ type CreateDisplaySettings struct {
 	Pixels      json.RawMessage `json:"pixels"`
 }
 
-// Validate requires one banner source and a JSON pixel document.
+// Validate требует один источник баннера и JSON-документ пикселей.
 func (r CreateDisplaySettings) Validate() error {
 	image := filled(r.ImageURL)
 	iframe := filled(r.IframeURL)
@@ -31,7 +31,7 @@ func (r CreateDisplaySettings) Validate() error {
 	return jsonDoc(r.Pixels)
 }
 
-// DeleteDisplaySettings is the creative id.
+// DeleteDisplaySettings — id креатива.
 type DeleteDisplaySettings struct {
 	CreativeID string `param:"creative_id" validate:"required,uuid4"`
 }

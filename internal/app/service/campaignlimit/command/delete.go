@@ -10,12 +10,12 @@ import (
 	"github.com/mosimosi228/kit/eventbus"
 )
 
-// DeleteInput identifies a campaign limit.
+// DeleteInput указывает лимит кампании.
 type DeleteInput struct {
 	ID uuid.UUID
 }
 
-// Delete removes a campaign limit.
+// Delete удаляет лимит кампании.
 func Delete(ctx context.Context, id uuid.UUID) error {
 	if id == uuid.Nil {
 		return fmt.Errorf("%w: id is required", domain.ErrValidation)

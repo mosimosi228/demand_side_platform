@@ -16,7 +16,7 @@ var (
 	current = map[uint32]campaignLists{}
 )
 
-// Replace swaps the whole in-memory list set.
+// Replace подменяет весь набор списков в памяти.
 func Replace(next map[uint32]campaignLists) {
 	if next == nil {
 		next = map[uint32]campaignLists{}
@@ -27,7 +27,7 @@ func Replace(next map[uint32]campaignLists) {
 	mu.Unlock()
 }
 
-// Set stores one campaign's lists and keeps the rest of the in-memory set.
+// Set кладёт списки одной кампании и сохраняет остальной набор в памяти.
 func Set(bitID uint32, white, black map[domain.ListType][]string) {
 	mu.Lock()
 	next := make(map[uint32]campaignLists, len(current)+1)

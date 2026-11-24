@@ -6,9 +6,9 @@ import (
 	"github.com/RoaringBitmap/roaring"
 )
 
-// NativeTargetIndex is the target bitmap set of native campaigns.
-// Assets, image aspect and native version are read from the creative.
-// Context subtype is not a target.
+// NativeTargetIndex — набор битмапов таргетов native-кампаний.
+// Ассеты, пропорция картинки и версия native читаются из креатива.
+// Context subtype таргетом не является.
 type NativeTargetIndex struct {
 	shared        sharedTargetBitmaps
 	context       *dimensionBitmaps
@@ -23,7 +23,7 @@ func newNativeTargetIndex() *NativeTargetIndex {
 	}
 }
 
-// Match returns native campaign bits that pass shared targets, context and placement type.
+// Match возвращает биты native-кампаний, прошедшие общие таргеты, context и placement type.
 func (ix *NativeTargetIndex) Match(r domain.NativeBidRequestFacts) []uint32 {
 	if ix == nil {
 		return nil

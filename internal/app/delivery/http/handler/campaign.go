@@ -16,7 +16,7 @@ import (
 	"github.com/mosimosi228/kit/http_processor"
 )
 
-// CreateCampaign inserts a campaign.
+// CreateCampaign вставляет кампанию.
 func CreateCampaign(w http.ResponseWriter, r *http.Request) {
 	var req request.CreateCampaign
 	if err := http_processor.GetSafeJsonBody(&req)(r); err != nil {
@@ -58,7 +58,7 @@ func CreateCampaign(w http.ResponseWriter, r *http.Request) {
 	answer.SendCreated(w, r, row, err)
 }
 
-// ListCampaigns returns a page of campaigns.
+// ListCampaigns возвращает страницу кампаний.
 func ListCampaigns(w http.ResponseWriter, r *http.Request) {
 	seeAll, ok := permit(w, r, "campaign.see_all")
 	if !ok {
@@ -105,7 +105,7 @@ func ListCampaigns(w http.ResponseWriter, r *http.Request) {
 	answer.Page(w, r, rows, mws.Page(r.Context()), mws.Limit(r.Context()), total)
 }
 
-// GetCampaign returns one campaign.
+// GetCampaign возвращает одну кампанию.
 func GetCampaign(w http.ResponseWriter, r *http.Request) {
 	var req request.DeleteCampaign
 	if err := http_processor.GetSafeQuery(&req)(r); err != nil {
@@ -138,7 +138,7 @@ func GetCampaign(w http.ResponseWriter, r *http.Request) {
 	answer.JSON(w, r, row)
 }
 
-// UpdateCampaign replaces a campaign.
+// UpdateCampaign заменяет кампанию.
 func UpdateCampaign(w http.ResponseWriter, r *http.Request) {
 	var path request.DeleteCampaign
 	if err := http_processor.GetSafeQuery(&path)(r); err != nil {
@@ -223,7 +223,7 @@ func UpdateCampaign(w http.ResponseWriter, r *http.Request) {
 	answer.JSON(w, r, row)
 }
 
-// DeleteCampaign removes a campaign.
+// DeleteCampaign удаляет кампанию.
 func DeleteCampaign(w http.ResponseWriter, r *http.Request) {
 	var req request.DeleteCampaign
 	if err := http_processor.GetSafeQuery(&req)(r); err != nil {

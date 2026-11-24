@@ -13,7 +13,7 @@ import (
 	"github.com/mosimosi228/kit/http_processor"
 )
 
-// CreateNativeAsset inserts an asset.
+// CreateNativeAsset вставляет ассет.
 func CreateNativeAsset(w http.ResponseWriter, r *http.Request) {
 	var req request.CreateNativeAsset
 	if err := http_processor.GetSafeJsonBody(&req)(r); err != nil {
@@ -56,7 +56,7 @@ func CreateNativeAsset(w http.ResponseWriter, r *http.Request) {
 	answer.SendCreated(w, r, row, err)
 }
 
-// ListNativeAssets returns assets of a creative.
+// ListNativeAssets возвращает ассеты креатива.
 func ListNativeAssets(w http.ResponseWriter, r *http.Request) {
 	var req request.ListNativeAssets
 	if err := http_processor.GetSafeQuery(&req)(r); err != nil {
@@ -76,7 +76,7 @@ func ListNativeAssets(w http.ResponseWriter, r *http.Request) {
 	answer.JSON(w, r, rows)
 }
 
-// UpdateNativeAsset replaces the payload of an asset.
+// UpdateNativeAsset заменяет полезную нагрузку ассета.
 func UpdateNativeAsset(w http.ResponseWriter, r *http.Request) {
 	var path request.DeleteNativeAsset
 	if err := http_processor.GetSafeQuery(&path)(r); err != nil {
@@ -121,7 +121,7 @@ func UpdateNativeAsset(w http.ResponseWriter, r *http.Request) {
 	answer.JSON(w, r, row)
 }
 
-// DeleteNativeAsset removes an asset.
+// DeleteNativeAsset удаляет ассет.
 func DeleteNativeAsset(w http.ResponseWriter, r *http.Request) {
 	var req request.DeleteNativeAsset
 	if err := http_processor.GetSafeQuery(&req)(r); err != nil {

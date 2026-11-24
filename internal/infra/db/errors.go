@@ -11,7 +11,7 @@ import (
 
 var referencedTable = regexp.MustCompile(`from table "([a-z0-9_]+)"`)
 
-// MapRead turns a missing row into not found.
+// MapRead превращает отсутствующую строку в not found.
 func MapRead(err error) error {
 	if err == nil {
 		return nil
@@ -22,7 +22,7 @@ func MapRead(err error) error {
 	return err
 }
 
-// MapWrite turns unique and foreign-key failures into domain errors.
+// MapWrite превращает ошибки уникальности и внешнего ключа в ошибки домена.
 func MapWrite(err error) error {
 	switch {
 	case err == nil:
@@ -36,7 +36,7 @@ func MapWrite(err error) error {
 	}
 }
 
-// Removed maps a delete: no row is not found, a foreign key means the row is in use.
+// Removed разбирает удаление: нет строки — not found, внешний ключ — строка ещё используется.
 func Removed(n int64, err error) error {
 	if err != nil {
 		mapped := MapWrite(err)
@@ -51,7 +51,7 @@ func Removed(n int64, err error) error {
 	return nil
 }
 
-// tableFrom reads the referencing table from a foreign-key error.
+// tableFrom читает таблицу-ссылку из ошибки внешнего ключа.
 func tableFrom(err error) string {
 	var pe *pgconn.PgError
 	if !errors.As(err, &pe) {

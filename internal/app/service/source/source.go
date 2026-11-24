@@ -15,7 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// List returns the source dictionary for the console.
+// List возвращает справочник источников для консоли.
 func List(ctx context.Context) ([]*mapping.Source, error) {
 	if db.Q == nil {
 		return nil, fmt.Errorf("%w: source", domain.ErrNotFound)
@@ -23,7 +23,7 @@ func List(ctx context.Context) ([]*mapping.Source, error) {
 	return db.Q.ListSources(ctx)
 }
 
-// Lookup finds an existing source without creating a row or mutating the cache.
+// Lookup находит существующий источник без создания строки и без записи в кеш.
 func Lookup(ctx context.Context, sourceID string) (domain.Source, bool, error) {
 	if sourceID == "" {
 		return domain.Source{}, false, nil
@@ -44,7 +44,7 @@ func Lookup(ctx context.Context, sourceID string) (domain.Source, bool, error) {
 	return sourceOf(row), true, nil
 }
 
-// Create inserts a new source from the console and caches it.
+// Create вставляет новый источник из консоли и кладёт его в кеш.
 func Create(ctx context.Context, sourceID, name string, status mapping.StatusType) (*mapping.Source, error) {
 	if db.Q == nil {
 		return nil, fmt.Errorf("%w: source", domain.ErrNotFound)
@@ -69,7 +69,7 @@ func Create(ctx context.Context, sourceID, name string, status mapping.StatusTyp
 	return row, nil
 }
 
-// Update edits an existing source and refreshes its cache entry.
+// Update правит существующий источник и обновляет его запись в кеше.
 func Update(ctx context.Context, id uuid.UUID, sourceID, name string, status mapping.StatusType) (*mapping.Source, error) {
 	if db.Q == nil {
 		return nil, fmt.Errorf("%w: source", domain.ErrNotFound)
@@ -99,7 +99,7 @@ func Update(ctx context.Context, id uuid.UUID, sourceID, name string, status map
 	return row, nil
 }
 
-// Delete removes a source, drops its cache entry, and cleans references in campaign lists.
+// Delete удаляет источник, снимает его из кеша и чистит ссылки в списках кампаний.
 func Delete(ctx context.Context, id uuid.UUID) error {
 	if db.Q == nil {
 		return fmt.Errorf("%w: source", domain.ErrNotFound)
@@ -120,7 +120,7 @@ func Delete(ctx context.Context, id uuid.UUID) error {
 	return campaignlist.Reload(ctx)
 }
 
-// Resolve returns the source from cache. A miss inserts it as moderated.
+// Resolve возвращает источник из кеша. Промах вставляет его как moderated.
 func Resolve(ctx context.Context, sourceID, name string) (domain.Source, error) {
 	return infracache.Source(sourceID, func() (domain.Source, error) {
 		if db.Q == nil {
@@ -140,7 +140,7 @@ func Resolve(ctx context.Context, sourceID, name string) (domain.Source, error) 
 	})
 }
 
-// SetStatus stores a moderation status and replaces the cache entry.
+// SetStatus сохраняет статус модерации и подменяет запись в кеше.
 func SetStatus(ctx context.Context, id uuid.UUID, status domain.Status) (domain.Source, error) {
 	if db.Q == nil {
 		return domain.Source{}, fmt.Errorf("%w: source", domain.ErrNotFound)
@@ -161,7 +161,7 @@ func SetStatus(ctx context.Context, id uuid.UUID, status domain.Status) (domain.
 	return item, nil
 }
 
-// Remember puts a source in the cache without writing the database.
+// Remember кладёт источник в кеш без записи в базу.
 func Remember(item domain.Source) {
 	infracache.RememberSource(item)
 }

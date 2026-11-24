@@ -12,13 +12,13 @@ import (
 	"github.com/mosimosi228/kit/eventbus"
 )
 
-// UpdateInput replaces an auction.
+// UpdateInput заменяет аукцион.
 type UpdateInput struct {
 	ID uuid.UUID
 	CreateInput
 }
 
-// Update stores the auction fields and returns the row.
+// Update сохраняет поля аукциона и возвращает строку.
 func Update(ctx context.Context, in UpdateInput) (*mapping.Auction, error) {
 	if in.ID == uuid.Nil || !in.Format.Valid() || !in.Type.Valid() || !in.Status.Valid() || !in.PaymentModel.Valid() {
 		return nil, fmt.Errorf("%w: auction enum", domain.ErrValidation)

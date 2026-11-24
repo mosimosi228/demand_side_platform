@@ -7,8 +7,8 @@ import (
 	"ad-network/demand/internal/app/service/auction/trace"
 )
 
-// CPMShares is each campaign's probability from its CPM. Zero or negative CPM is zero weight.
-// If nobody has a positive CPM, chances are equal.
+// CPMShares — вероятность каждой кампании по её CPM. Нулевой или отрицательный CPM — нулевой вес.
+// Если ни у кого нет положительного CPM, шансы равные.
 func CPMShares(cpms []float64) []float64 {
 	shares := make([]float64, len(cpms))
 	if len(cpms) == 0 {
@@ -35,7 +35,7 @@ func CPMShares(cpms []float64) []float64 {
 	return shares
 }
 
-// PickWeightedCPM picks an index with probability proportional to CPM.
+// PickWeightedCPM выбирает индекс с вероятностью, пропорциональной CPM.
 func PickWeightedCPM(cpms []float64) int {
 	if len(cpms) <= 1 {
 		return 0
@@ -65,7 +65,7 @@ func PickWeightedCPM(cpms []float64) int {
 	return last
 }
 
-// RecordDraw writes chances and drop reasons for a traced weighted pick. No-op on the hot path.
+// RecordDraw пишет шансы и причины отсева для взвешенного выбора с трассировкой. На горячем пути — no-op.
 func RecordDraw(tr *trace.Collector, bits []uint32, shares []float64, winner int) {
 	if tr == nil || len(bits) == 0 {
 		return
@@ -111,7 +111,7 @@ func percent(share float64) string {
 	return fmt.Sprintf("%.1f%%", share*100)
 }
 
-// DropBelowFloor records a CPM floor miss. Reports whether the campaign was dropped.
+// DropBelowFloor записывает промах порога CPM. Сообщает, снята ли кампания.
 func DropBelowFloor(tr *trace.Collector, bitID uint32, cpm, minFloor float64) bool {
 	if CPMOK(cpm, minFloor) {
 		return false

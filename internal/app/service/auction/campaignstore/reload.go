@@ -11,8 +11,8 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// Reload reads all campaigns, creatives, settings, assets, trackers and limits from DB
-// into domain DTOs indexed once by bit_id for zero-DB bid path lookups.
+// Reload читает все кампании, креативы, настройки, ассеты, трекеры и лимиты из БД
+// в доменные DTO, один раз проиндексированные по bit_id, чтобы bid path не ходил в БД.
 func Reload(ctx context.Context) error {
 	if db.Q == nil {
 		Replace(nil)

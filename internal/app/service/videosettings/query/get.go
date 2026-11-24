@@ -8,7 +8,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// Get returns video settings for a creative.
+// Get возвращает настройки video креатива.
 func Get(ctx context.Context, creativeID uuid.UUID) (*mapping.VideoCreativeSetting, error) {
 	row, err := db.Q.GetVideoCreativeSettings(ctx, creativeID)
 	if err != nil {

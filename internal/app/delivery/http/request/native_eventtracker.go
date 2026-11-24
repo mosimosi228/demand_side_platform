@@ -1,6 +1,6 @@
 package request
 
-// CreateNativeEventtracker is one tracker.
+// CreateNativeEventtracker — один трекер.
 type CreateNativeEventtracker struct {
 	CreativeID string `json:"creative_id" validate:"required,uuid4"`
 	Event      int32  `json:"event" validate:"required,gte=1"`
@@ -8,12 +8,12 @@ type CreateNativeEventtracker struct {
 	URL        string `json:"url" validate:"required,url"`
 }
 
-// ListNativeEventtrackers selects a creative.
+// ListNativeEventtrackers выбирает креатив.
 type ListNativeEventtrackers struct {
 	CreativeID string `query:"creative_id" validate:"required,uuid4"`
 }
 
-// DeleteNativeEventtracker is the path id.
+// DeleteNativeEventtracker — id в пути.
 type DeleteNativeEventtracker struct {
 	ID string `param:"id" validate:"required,uuid4"`
 }

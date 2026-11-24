@@ -10,12 +10,12 @@ import (
 	"github.com/google/uuid"
 )
 
-// Allowed reports whether a console caller may see an auction.
+// Allowed сообщает, может ли вызывающий из консоли видеть аукцион.
 func Allowed(isPrivate, canUpdate, linked bool) bool {
 	return !isPrivate || canUpdate || linked
 }
 
-// Visible reports whether the caller in ctx may see the auction row.
+// Visible сообщает, может ли вызывающий в ctx видеть строку аукциона.
 func Visible(ctx context.Context, row *mapping.Auction) (bool, error) {
 	if row == nil {
 		return false, nil
@@ -44,7 +44,7 @@ func Visible(ctx context.Context, row *mapping.Auction) (bool, error) {
 	return linked, nil
 }
 
-// Ensure returns the auction when the caller may see it. Otherwise not found.
+// Ensure возвращает аукцион, если вызывающий может его видеть. Иначе not found.
 func Ensure(ctx context.Context, id uuid.UUID) (*mapping.Auction, error) {
 	if db.Q == nil {
 		return nil, domain.ErrNotFound

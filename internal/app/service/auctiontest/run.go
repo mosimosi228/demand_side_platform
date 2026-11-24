@@ -10,7 +10,7 @@ import (
 	"github.com/prebid/openrtb/v20/openrtb2"
 )
 
-// Run builds an internal BidRequest and executes auction.Run with a read-only multi-campaign trace.
+// Run собирает внутренний BidRequest и вызывает auction.Run с read-only трассировкой нескольких кампаний.
 func Run(ctx context.Context, auctionID uuid.UUID, params Params) (Result, error) {
 	built, err := BuildRequest(ctx, auctionID, params)
 	if err != nil {

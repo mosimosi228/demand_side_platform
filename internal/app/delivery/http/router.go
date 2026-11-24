@@ -11,7 +11,7 @@ import (
 	"net/http"
 )
 
-// NewRouter builds the HTTP routes.
+// NewRouter собирает HTTP-маршруты.
 func NewRouter(log *slog.Logger, pages []string) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.Recoverer)

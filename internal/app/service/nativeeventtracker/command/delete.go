@@ -10,12 +10,12 @@ import (
 	"github.com/mosimosi228/kit/eventbus"
 )
 
-// DeleteInput identifies an event tracker.
+// DeleteInput указывает трекер события.
 type DeleteInput struct {
 	ID uuid.UUID
 }
 
-// Delete removes an event tracker.
+// Delete удаляет трекер события.
 func Delete(ctx context.Context, id uuid.UUID) error {
 	if id == uuid.Nil {
 		return fmt.Errorf("%w: id is required", domain.ErrValidation)

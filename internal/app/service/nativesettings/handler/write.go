@@ -14,7 +14,7 @@ import (
 	"github.com/mosimosi228/kit/eventbuslocal"
 )
 
-// Register binds native settings writes.
+// Register вешает запись настроек native.
 func Register(b *eventbuslocal.Bus) {
 	b.RegisterWork(domain.EntityNativeCreativeSettings, func(ctx context.Context, msg eventbus.Message) (any, error) {
 		switch op, _ := msg.Meta[domain.MetaOp].(string); op {

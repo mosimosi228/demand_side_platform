@@ -7,20 +7,20 @@ import (
 	"github.com/google/uuid"
 )
 
-// Check is one buy-readiness step.
+// Check — один шаг готовности к покупке.
 type Check struct {
 	Code   string `json:"code"`
 	OK     bool   `json:"ok"`
 	Detail string `json:"detail"`
 }
 
-// Result says whether the campaign can buy and lists every step.
+// Result говорит, может ли кампания покупать, и перечисляет каждый шаг.
 type Result struct {
 	CanBuy bool    `json:"can_buy"`
 	Checks []Check `json:"checks"`
 }
 
-// State is one campaign walking the buy pipeline.
+// State — одна кампания, идущая по пайплайну покупки.
 type State struct {
 	CampaignID uuid.UUID
 	Checks     []Check
@@ -31,7 +31,7 @@ var (
 	steps []func(context.Context, *State) error
 )
 
-// Add appends one buy-check step. The next check is registered here, not in the service.
+// Add добавляет шаг проверки покупки. Следующая проверка регистрируется здесь, не в сервисе.
 func Add(step func(context.Context, *State) error) {
 	if step == nil {
 		return
@@ -41,7 +41,7 @@ func Add(step func(context.Context, *State) error) {
 	mu.Unlock()
 }
 
-// Reset drops the buy pipeline steps.
+// Reset сбрасывает шаги пайплайна покупки.
 func Reset() {
 	mu.Lock()
 	steps = nil
@@ -55,7 +55,7 @@ func list() []func(context.Context, *State) error {
 	return pipeline
 }
 
-// Run walks every registered step. A failed check stays in the list; a database error stops the walk.
+// Run проходит каждый зарегистрированный шаг. Неуспешная проверка остаётся в списке; ошибка базы останавливает проход.
 func Run(ctx context.Context, campaignID uuid.UUID) (Result, error) {
 	state := &State{CampaignID: campaignID}
 	for _, step := range list() {

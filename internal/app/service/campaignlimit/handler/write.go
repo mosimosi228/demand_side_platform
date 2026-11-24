@@ -14,7 +14,7 @@ import (
 	"github.com/mosimosi228/kit/eventbuslocal"
 )
 
-// Register binds campaign-limit writes.
+// Register вешает запись лимитов кампании.
 func Register(b *eventbuslocal.Bus) {
 	b.RegisterWork(domain.EntityCampaignLimit, func(ctx context.Context, msg eventbus.Message) (any, error) {
 		switch op, _ := msg.Meta[domain.MetaOp].(string); op {

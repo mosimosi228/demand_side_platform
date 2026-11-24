@@ -13,7 +13,7 @@ import (
 	"github.com/mosimosi228/kit/eventbus"
 )
 
-// Update replaces native settings for a creative.
+// Update заменяет настройки native креатива.
 func Update(ctx context.Context, in CreateInput) (*mapping.NativeCreativeSetting, error) {
 	in.NativeVersion = strings.TrimSpace(in.NativeVersion)
 	in.LinkURL = strings.TrimSpace(in.LinkURL)

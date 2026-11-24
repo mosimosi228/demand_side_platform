@@ -10,12 +10,12 @@ import (
 	"github.com/mosimosi228/kit/eventbus"
 )
 
-// DeleteInput identifies a custom asset type.
+// DeleteInput указывает свой тип ассета.
 type DeleteInput struct {
 	ID uuid.UUID
 }
 
-// Delete removes a custom asset type. Default IAB rows stay.
+// Delete удаляет свой тип ассета. Строки IAB по умолчанию остаются.
 func Delete(ctx context.Context, id uuid.UUID) error {
 	if id == uuid.Nil {
 		return fmt.Errorf("%w: id is required", domain.ErrValidation)

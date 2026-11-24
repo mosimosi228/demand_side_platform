@@ -13,7 +13,7 @@ import (
 	"github.com/mosimosi228/kit/eventbus"
 )
 
-// CreateInput is display creative settings.
+// CreateInput — настройки display-креатива.
 type CreateInput struct {
 	CreativeID  uuid.UUID
 	Width       int32
@@ -26,7 +26,7 @@ type CreateInput struct {
 	Pixels      json.RawMessage
 }
 
-// Create stores display settings and returns the row.
+// Create сохраняет настройки display и возвращает строку.
 func Create(ctx context.Context, in CreateInput) (*mapping.DisplayCreativeSetting, error) {
 	if in.CreativeID == uuid.Nil || in.Width < 1 || in.Height < 1 {
 		return nil, fmt.Errorf("%w: display settings", domain.ErrValidation)

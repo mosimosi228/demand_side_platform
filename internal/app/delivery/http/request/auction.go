@@ -1,6 +1,6 @@
 package request
 
-// CreateAuction is the JSON body for a new auction.
+// CreateAuction — JSON-тело нового аукциона.
 type CreateAuction struct {
 	Title        string   `json:"title" validate:"max=255"`
 	Format       string   `json:"format" validate:"required,oneof=url video native display"`
@@ -15,18 +15,18 @@ type CreateAuction struct {
 	IsPrivate    bool     `json:"is_private"`
 }
 
-// AddAuctionUser binds a person to a private auction.
+// AddAuctionUser привязывает человека к закрытому аукциону.
 type AddAuctionUser struct {
 	UserID string `json:"user_id" validate:"required,uuid4"`
 }
 
-// AuctionUserPath is the auction and person on the users collection.
+// AuctionUserPath — аукцион и человек в коллекции users.
 type AuctionUserPath struct {
 	ID     string `param:"id" validate:"required,uuid4"`
 	UserID string `param:"user_id" validate:"required,uuid4"`
 }
 
-// DeleteAuction is the path id of an auction.
+// DeleteAuction — id аукциона в пути.
 type DeleteAuction struct {
 	ID string `param:"id" validate:"required,uuid4"`
 }

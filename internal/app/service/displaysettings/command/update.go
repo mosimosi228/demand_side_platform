@@ -13,7 +13,7 @@ import (
 	"github.com/mosimosi228/kit/eventbus"
 )
 
-// Update replaces display settings for a creative.
+// Update заменяет настройки display креатива.
 func Update(ctx context.Context, in CreateInput) (*mapping.DisplayCreativeSetting, error) {
 	if in.CreativeID == uuid.Nil || in.Width < 1 || in.Height < 1 {
 		return nil, fmt.Errorf("%w: display settings", domain.ErrValidation)

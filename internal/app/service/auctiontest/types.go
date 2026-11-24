@@ -13,7 +13,7 @@ const (
 	originFloor     = "floor аукциона"
 )
 
-// Params are structured auction-test inputs. Omitted fields are filled from dictionaries.
+// Params — структурированные входы теста аукциона. Пропущенные поля заполняются из справочников.
 type Params struct {
 	SourceID         *string  `json:"source_id"`
 	Categories       []string `json:"categories"`
@@ -52,7 +52,7 @@ type Params struct {
 	NativePlcmtType  *int32   `json:"native_plcmttype"`
 }
 
-// AppliedParam is a human-readable value actually used in the built request.
+// AppliedParam — человекочитаемое значение, которое реально попало в собранный запрос.
 type AppliedParam struct {
 	Key    string `json:"key"`
 	Label  string `json:"label"`
@@ -60,7 +60,7 @@ type AppliedParam struct {
 	Origin string `json:"origin"`
 }
 
-// AuctionInfo is the auction snapshot in a test result.
+// AuctionInfo — снимок аукциона в результате теста.
 type AuctionInfo struct {
 	ID           uuid.UUID `json:"id"`
 	Title        string    `json:"title"`
@@ -70,7 +70,7 @@ type AuctionInfo struct {
 	IsFixedPrice bool      `json:"is_fixed_price"`
 }
 
-// Winner is the campaign that won the traced auction.
+// Winner — кампания, победившая в аукционе с трассировкой.
 type Winner struct {
 	ID          uuid.UUID             `json:"id"`
 	Title       string                `json:"title"`
@@ -80,7 +80,7 @@ type Winner struct {
 	BidResponse *openrtb2.BidResponse `json:"bid_response"`
 }
 
-// Result is the traced multi-campaign auction test outcome.
+// Result — итог теста аукциона с несколькими кампаниями и трассировкой.
 type Result struct {
 	Auction          AuctionInfo             `json:"auction"`
 	AppliedParams    []AppliedParam          `json:"applied_params"`

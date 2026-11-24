@@ -6,7 +6,7 @@ import (
 	"ad-network/demand/internal/infra/db"
 )
 
-// ClearsMinBid records whether campaign CPM clears the floor on at least one active linked auction.
+// ClearsMinBid записывает, проходит ли CPM кампании floor хотя бы на одном активном связанном аукционе.
 func ClearsMinBid(ctx context.Context, state *State) error {
 	ok, err := db.Q.CampaignClearsActiveAuctionFloor(ctx, state.CampaignID)
 	if err != nil {

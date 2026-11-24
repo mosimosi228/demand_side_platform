@@ -9,7 +9,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// Filter narrows an auction page. Empty fields do not filter.
+// Filter сужает страницу аукционов. Пустые поля не фильтруют.
 type Filter struct {
 	Title    string
 	Status   string
@@ -19,7 +19,7 @@ type Filter struct {
 	ViewerID uuid.UUID
 }
 
-// List returns one page of auctions visible to the caller and the total count.
+// List возвращает одну страницу аукционов, видимых вызывающему, и общее число.
 func List(ctx context.Context, limit, offset int, filter Filter) ([]*mapping.Auction, int64, error) {
 	total, err := db.Q.CountAuctions(ctx, mapping.CountAuctionsParams{
 		Title:    filter.Title,
@@ -51,7 +51,7 @@ func List(ctx context.Context, limit, offset int, filter Filter) ([]*mapping.Auc
 	return rows, int64(total), nil
 }
 
-// ListAttachable returns auctions already linked to the campaign plus those the campaign owner may attach.
+// ListAttachable возвращает аукционы, уже связанные с кампанией, плюс те, которые владелец кампании может привязать.
 func ListAttachable(ctx context.Context, limit, offset int, campaign *mapping.Campaign) ([]*mapping.Auction, int64, error) {
 	params := mapping.ListAttachableAuctionsParams{
 		CampaignID:   campaign.ID,

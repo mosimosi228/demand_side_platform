@@ -8,12 +8,12 @@ import (
 	"github.com/google/uuid"
 )
 
-// ListByAuction returns links of one auction.
+// ListByAuction возвращает связи одного аукциона.
 func ListByAuction(ctx context.Context, auctionID uuid.UUID) ([]*mapping.CampaignsAuction, error) {
 	return db.Q.ListCampaignAuctionsByAuction(ctx, auctionID)
 }
 
-// ListByCampaign returns links of one campaign.
+// ListByCampaign возвращает связи одной кампании.
 func ListByCampaign(ctx context.Context, campaignID uuid.UUID) ([]*mapping.CampaignsAuction, error) {
 	return db.Q.ListCampaignAuctionsByCampaign(ctx, campaignID)
 }

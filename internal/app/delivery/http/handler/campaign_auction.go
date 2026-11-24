@@ -11,7 +11,7 @@ import (
 	"github.com/mosimosi228/kit/http_processor"
 )
 
-// CreateCampaignAuction links a campaign to an auction.
+// CreateCampaignAuction связывает кампанию с аукционом.
 func CreateCampaignAuction(w http.ResponseWriter, r *http.Request) {
 	var req request.CreateCampaignAuction
 	if err := http_processor.GetSafeJsonBody(&req)(r); err != nil {
@@ -32,7 +32,7 @@ func CreateCampaignAuction(w http.ResponseWriter, r *http.Request) {
 	answer.SendCreated(w, r, row, err)
 }
 
-// ListCampaignAuctions returns links for an auction or a campaign.
+// ListCampaignAuctions возвращает связи аукциона или кампании.
 func ListCampaignAuctions(w http.ResponseWriter, r *http.Request) {
 	var req request.ListCampaignAuctions
 	if err := http_processor.GetSafeQuery(&req)(r); err != nil {
@@ -70,7 +70,7 @@ func ListCampaignAuctions(w http.ResponseWriter, r *http.Request) {
 	answer.JSON(w, r, rows)
 }
 
-// DeleteCampaignAuction removes a link.
+// DeleteCampaignAuction удаляет связь.
 func DeleteCampaignAuction(w http.ResponseWriter, r *http.Request) {
 	var req request.DeleteCampaignAuction
 	if err := http_processor.GetSafeQuery(&req)(r); err != nil {

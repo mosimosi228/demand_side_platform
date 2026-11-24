@@ -2,8 +2,8 @@ package targetfilter
 
 import "ad-network/demand/internal/domain"
 
-// CampaignTargetFilter is the roaring bitmap implementation of domain.CampaignTargetFilter.
-// Each format keeps the shared targets plus the targets that exist only for that format.
+// CampaignTargetFilter — реализация domain.CampaignTargetFilter на roaring bitmap.
+// У каждого формата есть общие таргеты и таргеты только этого формата.
 type CampaignTargetFilter struct {
 	URL     *URLTargetIndex
 	Video   *VideoTargetIndex
@@ -11,7 +11,7 @@ type CampaignTargetFilter struct {
 	Display *DisplayTargetIndex
 }
 
-// Init fills URL, Video, Native and Display from the full campaign and target lists.
+// Init заполняет URL, Video, Native и Display из полных списков кампаний и таргетов.
 func (filter *CampaignTargetFilter) Init(campaigns []domain.CampaignBit, targets []domain.CampaignTarget) {
 	filter.URL = newURLTargetIndex()
 	filter.Video = newVideoTargetIndex()
@@ -54,22 +54,22 @@ func (filter *CampaignTargetFilter) Init(campaigns []domain.CampaignBit, targets
 	filter.Display.finish()
 }
 
-// MatchURL returns campaign bits of the url index.
+// MatchURL возвращает биты кампаний url-индекса.
 func (filter *CampaignTargetFilter) MatchURL(facts domain.URLBidRequestFacts) []uint32 {
 	return filter.URL.Match(facts)
 }
 
-// MatchVideo returns campaign bits of the video index.
+// MatchVideo возвращает биты кампаний video-индекса.
 func (filter *CampaignTargetFilter) MatchVideo(facts domain.VideoBidRequestFacts) []uint32 {
 	return filter.Video.Match(facts)
 }
 
-// MatchNative returns campaign bits of the native index.
+// MatchNative возвращает биты кампаний native-индекса.
 func (filter *CampaignTargetFilter) MatchNative(facts domain.NativeBidRequestFacts) []uint32 {
 	return filter.Native.Match(facts)
 }
 
-// MatchDisplay returns campaign bits of the display index.
+// MatchDisplay возвращает биты кампаний display-индекса.
 func (filter *CampaignTargetFilter) MatchDisplay(facts domain.DisplayBidRequestFacts) []uint32 {
 	return filter.Display.Match(facts)
 }

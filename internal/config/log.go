@@ -7,7 +7,7 @@ import (
 	"github.com/mosimosi228/kit/logger"
 )
 
-// Logger starts console and file logging from cfg.
+// Logger запускает логи в консоль и в файл из cfg.
 func Logger(cfg Config) *slog.Logger {
 	_ = os.MkdirAll(cfg.Log.Dir, 0o755)
 	log := logger.StartLogs(&logger.Options{

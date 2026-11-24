@@ -13,14 +13,14 @@ import (
 	"github.com/mosimosi228/kit/eventbus"
 )
 
-// CreateInput is URL creative settings.
+// CreateInput — настройки URL-креатива.
 type CreateInput struct {
 	CreativeID  uuid.UUID
 	RedirectURL string
 	TabBehavior mapping.TabBehaviorType
 }
 
-// Create stores URL settings and returns the row.
+// Create сохраняет настройки URL и возвращает строку.
 func Create(ctx context.Context, in CreateInput) (*mapping.UrlCreativeSetting, error) {
 	in.RedirectURL = strings.TrimSpace(in.RedirectURL)
 	if in.CreativeID == uuid.Nil || in.RedirectURL == "" || !in.TabBehavior.Valid() {

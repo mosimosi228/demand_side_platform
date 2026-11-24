@@ -9,12 +9,12 @@ import (
 )
 
 type ErrResponse struct {
-	Err            error `json:"-"` // low-level runtime error
-	HTTPStatusCode int   `json:"-"` // http response status code
+	Err            error `json:"-"` // низкоуровневая ошибка выполнения
+	HTTPStatusCode int   `json:"-"` // код статуса HTTP-ответа
 
-	StatusText string `json:"status"`          // user-level status message
-	AppCode    string `json:"code,omitempty"`  // application-specific error code
-	ErrorText  string `json:"error,omitempty"` // application-level error message, for debugging
+	StatusText string `json:"status"`          // статус для пользователя
+	AppCode    string `json:"code,omitempty"`  // код ошибки приложения
+	ErrorText  string `json:"error,omitempty"` // сообщение об ошибке уровня приложения, для отладки
 }
 
 func (e *ErrResponse) Render(w http.ResponseWriter, r *http.Request) error {
@@ -88,13 +88,13 @@ func ErrInternalError(err error) render.Renderer {
 	}
 }
 
-// ErrCode is an IAM error with a string application code.
-// The code stays a string: in_use, invalid_client, invalid_grant, and the rest of the API.
+// ErrCode — ошибка IAM со строковым кодом приложения.
+// Код остаётся строкой: in_use, invalid_client, invalid_grant и остальные коды API.
 func ErrCode(status int, code, msg string) render.Renderer {
 	return ErrCoded(errors.New(msg), status, code, msg)
 }
 
-// ErrCoded logs err and writes code plus msg to the client.
+// ErrCoded пишет err в лог и отдаёт клиенту code и msg.
 func ErrCoded(err error, status int, code, msg string) render.Renderer {
 	return &ErrResponse{
 		Err:            err,
