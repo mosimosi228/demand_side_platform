@@ -91,6 +91,29 @@ func TestBothBooleanFlags(t *testing.T) {
 	}
 }
 
+func TestMatchInApp(t *testing.T) {
+	var filter CampaignTargetFilter
+	filter.Init(
+		[]domain.CampaignBit{
+			{BitID: 1, Format: "display"},
+			{BitID: 2, Format: "display"},
+			{BitID: 3, Format: "display"},
+		},
+		[]domain.CampaignTarget{
+			{BitID: 1, Dimension: "is_in_app", TargetFlag: 1},
+			{BitID: 2, Dimension: "is_in_app", TargetFlag: 0},
+		},
+	)
+	inApp := filter.Display.Match(domain.DisplayBidRequestFacts{BidRequestFacts: domain.BidRequestFacts{IsInApp: true}})
+	if !reflect.DeepEqual(inApp, []uint32{1, 3}) {
+		t.Fatalf("in-app Match() = %v, want [1 3]", inApp)
+	}
+	inWeb := filter.Display.Match(domain.DisplayBidRequestFacts{BidRequestFacts: domain.BidRequestFacts{IsInApp: false}})
+	if !reflect.DeepEqual(inWeb, []uint32{2, 3}) {
+		t.Fatalf("in-web Match() = %v, want [2 3]", inWeb)
+	}
+}
+
 func TestNoTargetsMatchesFormat(t *testing.T) {
 	var filter CampaignTargetFilter
 	filter.Init([]domain.CampaignBit{{BitID: 1, Format: "native"}, {BitID: 2, Format: "url"}}, nil)
@@ -136,13 +159,9 @@ func TestFormatTargetsStayOnTheirFormat(t *testing.T) {
 		},
 	)
 
-	got := filter.MatchVideo(domain.VideoBidRequestFacts{Placement: 5})
+	got := filter.MatchVideo(domain.VideoBidRequestFacts{})
 	if !reflect.DeepEqual(got, []uint32{1}) {
 		t.Fatalf("video Match() = %v, want [1]", got)
-	}
-	got = filter.MatchVideo(domain.VideoBidRequestFacts{Placement: 9})
-	if len(got) != 0 {
-		t.Fatalf("video other placement = %v, want none", got)
 	}
 	got = filter.MatchDisplay(domain.DisplayBidRequestFacts{BidRequestFacts: domain.BidRequestFacts{Country: 9}})
 	if !reflect.DeepEqual(got, []uint32{2}) {

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"ad-network/demand/internal/app/service/auction/campaignstore"
 	"ad-network/demand/internal/app/service/nativeeventtracker/command"
 	"ad-network/demand/internal/domain"
 	"ad-network/demand/internal/infra/db"
@@ -41,6 +42,9 @@ func create(ctx context.Context, b *eventbuslocal.Bus, msg eventbus.Message) (an
 	if err != nil {
 		return nil, db.MapWrite(err)
 	}
+	if err := campaignstore.Reload(ctx); err != nil {
+		return nil, err
+	}
 	b.Fanout(eventbus.Message{Entity: domain.EntityNativeCreativeEventtracker, EntityID: row.ID})
 	return row, nil
 }
@@ -52,6 +56,9 @@ func remove(ctx context.Context, b *eventbuslocal.Bus, msg eventbus.Message) (an
 	}
 	n, err := db.Q.DeleteNativeCreativeEventtracker(ctx, in.ID)
 	if err = db.Removed(n, err); err != nil {
+		return nil, err
+	}
+	if err := campaignstore.Reload(ctx); err != nil {
 		return nil, err
 	}
 	b.Fanout(eventbus.Message{Entity: domain.EntityNativeCreativeEventtracker, EntityID: in.ID})

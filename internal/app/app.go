@@ -3,7 +3,7 @@ package app
 import (
 	"ad-network/demand/internal/app/bus"
 	httpdelivery "ad-network/demand/internal/app/delivery/http"
-	auctionfilter "ad-network/demand/internal/app/service/auction/filter"
+	"ad-network/demand/internal/app/service/auction/campaignstore"
 	auctionhandler "ad-network/demand/internal/app/service/auction/handler"
 	campaignhandler "ad-network/demand/internal/app/service/campaign/handler"
 	campaignauctionhandler "ad-network/demand/internal/app/service/campaignauction/handler"
@@ -65,6 +65,12 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	if err = campaignlist.Reload(ctx); err != nil {
 		return err
 	}
+	if err = campaignstore.Reload(ctx); err != nil {
+		return err
+	}
+	if err = targetfilter.Reload(ctx); err != nil {
+		return err
+	}
 
 	b := eventbuslocal.Open(eventbuslocal.Options{})
 	defer b.Close()
@@ -84,8 +90,6 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	nativesettingshandler.Register(b)
 	urlsettingshandler.Register(b)
 	videosettingshandler.Register(b)
-
-	auctionfilter.SetCampaignTargetFilter(&targetfilter.CampaignTargetFilter{})
 
 	srv := &http.Server{
 		Addr:              cfg.Listen,

@@ -49,11 +49,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Bars3Icon, MegaphoneIcon, RectangleStackIcon, XMarkIcon } from '@heroicons/vue/24/outline'
+import { Bars3Icon, BeakerIcon, GlobeAltIcon, MegaphoneIcon, RectangleStackIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import BrandLockup from '@/components/BrandLockup.vue'
-import { currentMe, forgetMe } from '@/api/access'
+import { allowed, allowedAny, currentMe, forgetMe } from '@/api/access'
 import { api } from '@/api/client'
 import { clearSession, session } from '@/api/session'
 
@@ -72,10 +72,19 @@ async function logout() {
   await router.push('/login')
 }
 
-const items = [
-  { to: '/', label: 'Аукционы', icon: RectangleStackIcon },
-  { to: '/campaigns', label: 'Кампании', icon: MegaphoneIcon },
-]
+const items = computed(() => {
+  const list = [
+    { to: '/', label: 'Аукционы', icon: RectangleStackIcon },
+    { to: '/campaigns', label: 'Кампании', icon: MegaphoneIcon },
+  ]
+  if (allowedAny('source.create', 'source.update', 'source.delete')) {
+    list.push({ to: '/sources', label: 'Источники', icon: GlobeAltIcon })
+  }
+  if (allowed('auction.test')) {
+    list.push({ to: '/auction-test', label: 'Тест аукциона', icon: BeakerIcon })
+  }
+  return list
+})
 
 watch(
   () => route.path,

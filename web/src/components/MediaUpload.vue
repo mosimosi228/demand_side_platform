@@ -7,6 +7,14 @@
       <img :src="localPreview" alt="" draggable="false" class="block max-w-none" :style="thumbImage" />
     </div>
     <img v-else-if="kind === 'image' && url && !open" :src="url" alt="" class="max-h-40 rounded-xl" />
+    <video
+      v-else-if="kind === 'video' && (localPreview || url) && !open"
+      :src="localPreview || url"
+      class="max-h-64 w-full rounded-xl bg-black"
+      controls
+      playsinline
+      preload="metadata"
+    />
     <p v-if="fileName || url" class="text-xs text-white/45">{{ mime || 'файл' }} · {{ current.w }}×{{ current.h }}<template v-if="duration"> · {{ duration }} с</template></p>
 
         <div v-if="open" class="dt-modal" @click.self="open = false">
@@ -19,7 +27,7 @@
           @click="input?.click()"
         >
           <span class="block text-sm">{{ fileName || (kind === 'image' ? 'Выбрать картинку' : 'Выбрать ролик') }}</span>
-          <span class="mt-1 block text-xs text-white/40">{{ kind === 'image' ? 'JPEG, PNG, GIF, WebP' : 'MP4 или WebM' }}</span>
+          <span class="mt-1 block text-xs text-white/40">{{ kind === 'image' ? 'JPEG, PNG, GIF, WebP · до 4 МБ · пропорция IAB' : 'MP4 или WebM · до 4 МБ · не длиннее 30 с' }}</span>
         </button>
 
         <div v-if="kind === 'image' && localPreview" class="relative inline-block max-w-full select-none">
@@ -39,6 +47,7 @@
             <option v-for="item in sizes" :key="adSizeKey(item)" :value="adSizeKey(item)">{{ item.w }}×{{ item.h }} · {{ item.name }}</option>
           </select>
         </Field>
+        <p v-if="error" class="text-sm text-red-300">{{ error }}</p>
         <div class="flex justify-end gap-2">
           <button type="button" class="btn btn-ghost" @click="open = false">Закрыть</button>
           <button type="button" class="btn btn-primary" @click="finish">Готово</button>
@@ -69,7 +78,10 @@ const emit = defineEmits<{
 const open = ref(false)
 const input = ref<HTMLInputElement | null>(null)
 const imageEl = ref<HTMLImageElement | null>(null)
+const maxUploadBytes = 4 * 1024 * 1024
+const maxVideoSeconds = 30
 const fileName = ref('')
+const error = ref('')
 const localFile = ref<File | null>(null)
 const localPreview = ref('')
 const source = ref<HTMLImageElement | null>(null)
@@ -143,6 +155,11 @@ function onSize(key: string) {
 }
 
 function finish() {
+  if (error.value) return
+  if (props.kind === 'video' && localFile.value && (duration.value == null || duration.value <= 0 || duration.value > maxVideoSeconds)) {
+    error.value = 'Ролик должен быть не длиннее 30 секунд'
+    return
+  }
   const value = { mime: mime.value, width: current.value.w, height: current.value.h, duration: duration.value }
   emit('meta', value)
   open.value = false
@@ -152,6 +169,12 @@ function finish() {
 async function onFile(event: Event) {
   const file = (event.target as HTMLInputElement).files?.[0]
   if (!file) return
+  error.value = ''
+  if (file.size > maxUploadBytes) {
+    error.value = 'Файл больше 4 МБ'
+    localFile.value = null
+    return
+  }
   if (localPreview.value) URL.revokeObjectURL(localPreview.value)
   localFile.value = file
   fileName.value = file.name
@@ -177,6 +200,11 @@ function onVideo(event: Event) {
   current.value = nearestAdSize(video.videoWidth, video.videoHeight, sizes.value)
   duration.value = Math.round(video.duration) || null
   mime.value = localFile.value.type || mime.value
+  if (duration.value == null || duration.value <= 0 || duration.value > maxVideoSeconds) {
+    error.value = 'Ролик должен быть не длиннее 30 секунд'
+    localFile.value = null
+    return
+  }
   publish()
 }
 

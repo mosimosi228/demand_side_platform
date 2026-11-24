@@ -1,11 +1,15 @@
 import { api } from './client'
 import type {
   Auction,
+  AuctionUser,
+  BuyCheck,
   Campaign,
   CampaignAuction,
   CampaignLimit,
   CampaignList,
   CampaignTarget,
+  AuctionTestResult,
+  TargetLists,
   Creative,
   DisplaySettings,
   NativeAsset,
@@ -53,11 +57,18 @@ export const demand = {
     },
   },
   auctions: {
-    list: (page = 1, limit = 50) => api.get<Page<Auction>>('/auctions', { params: { page, limit } }).then((r) => r.data),
+    list: (page = 1, limit = 50, params: Record<string, string | undefined> = {}) =>
+      api.get<Page<Auction>>('/auctions', { params: { page, limit, ...params } }).then((r) => r.data),
     get: (id: string) => api.get<Auction>(`/auctions/${id}`).then((r) => r.data),
     create: (body: Record<string, unknown>) => api.post<Auction>('/auctions', body).then((r) => r.data),
     update: (id: string, body: Record<string, unknown>) => api.put<Auction>(`/auctions/${id}`, body).then((r) => r.data),
     remove: (id: string) => api.delete(`/auctions/${id}`),
+    test: (id: string, body: Record<string, unknown>) =>
+      api.post<AuctionTestResult>(`/auctions/${id}/test`, body).then((r) => r.data),
+    users: (id: string, page = 1, limit = 50) =>
+      api.get<Page<AuctionUser>>(`/auctions/${id}/users`, { params: { page, limit } }).then((r) => r.data),
+    addUser: (id: string, userId: string) => api.post(`/auctions/${id}/users`, { user_id: userId }),
+    removeUser: (id: string, userId: string) => api.delete(`/auctions/${id}/users/${userId}`),
   },
   users: {
     list: () => api.get<{ lists: Person[] }>('/users').then((r) => r.data.lists ?? []),
@@ -69,6 +80,7 @@ export const demand = {
     create: (body: Record<string, unknown>) => api.post<Campaign>('/campaigns', body).then((r) => r.data),
     update: (id: string, body: Record<string, unknown>) => api.put<Campaign>(`/campaigns/${id}`, body).then((r) => r.data),
     remove: (id: string) => api.delete(`/campaigns/${id}`),
+    buy: (id: string) => api.get<BuyCheck>(`/campaigns/${id}/buy`).then((r) => r.data),
   },
   links: {
     byAuction: (auctionId: string) =>
@@ -90,6 +102,14 @@ export const demand = {
   },
   sources: {
     list: () => api.get<Source[] | null>('/sources').then((r) => r.data ?? []),
+    create: (body: { source_id: string; name: string; status: string }) =>
+      api.post<Source>('/sources', body).then((r) => r.data),
+    update: (id: string, body: { source_id: string; name: string; status: string }) =>
+      api.put<Source>(`/sources/${id}`, body).then((r) => r.data),
+    remove: (id: string) => api.delete(`/sources/${id}`),
+  },
+  targetLists: {
+    list: () => api.get<TargetLists>('/target-lists').then((r) => r.data),
   },
   lists: {
     list: (campaignId: string) =>
@@ -178,8 +198,11 @@ export const demand = {
 }
 
 export async function findAuction(id: string): Promise<Auction | null> {
-  const items = await allPages((page) => demand.auctions.list(page, 200))
-  return items.find((item) => item.id === id) ?? null
+  try {
+    return await demand.auctions.get(id)
+  } catch {
+    return null
+  }
 }
 
 export async function findCampaign(id: string): Promise<Campaign | null> {

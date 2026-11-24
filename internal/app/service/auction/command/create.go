@@ -24,6 +24,7 @@ type CreateInput struct {
 	RateWindow   int32
 	RateLimit    int32
 	Categories   []mapping.IabCategoryType
+	IsPrivate    bool
 }
 
 // Create stores an auction and returns the row.

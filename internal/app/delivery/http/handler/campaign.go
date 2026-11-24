@@ -36,7 +36,7 @@ func CreateCampaign(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	status, err := domain.NextStatus("", req.Status, false, true)
+	status, err := domain.NextStatus("", req.Status, false, true, false)
 	if err != nil {
 		answer.Err(w, r, err)
 		return
@@ -51,6 +51,7 @@ func CreateCampaign(w http.ResponseWriter, r *http.Request) {
 		Status:               mapping.StatusType(status),
 		PaymentModel:         mapping.PaymentModelType(req.PaymentModel),
 		CreativeRotationType: mapping.CreativeRotationType(req.CreativeRotationType),
+		CPM:                  req.CPM,
 		Categories:           cats,
 		OwnerID:              owner,
 	})
@@ -181,11 +182,6 @@ func UpdateCampaign(w http.ResponseWriter, r *http.Request) {
 		answer.Err(w, r, err)
 		return
 	}
-	status, err := domain.NextStatus(string(current.Status), req.Status, moderate, false)
-	if err != nil {
-		answer.Err(w, r, err)
-		return
-	}
 	owner := caller
 	if current.OwnerID != nil {
 		owner = *current.OwnerID
@@ -201,6 +197,11 @@ func UpdateCampaign(w http.ResponseWriter, r *http.Request) {
 		answer.Err(w, r, errValidation("owner_id"))
 		return
 	}
+	status, err := domain.NextStatus(string(current.Status), req.Status, moderate, false, campaignSame(current, req, cats, owner))
+	if err != nil {
+		answer.Err(w, r, err)
+		return
+	}
 	row, err := command.Update(r.Context(), command.UpdateInput{
 		ID:  id,
 		Any: updateAll,
@@ -210,6 +211,7 @@ func UpdateCampaign(w http.ResponseWriter, r *http.Request) {
 			Status:               mapping.StatusType(status),
 			PaymentModel:         mapping.PaymentModelType(req.PaymentModel),
 			CreativeRotationType: mapping.CreativeRotationType(req.CreativeRotationType),
+			CPM:                  req.CPM,
 			Categories:           cats,
 			OwnerID:              owner,
 		},
@@ -246,6 +248,27 @@ func DeleteCampaign(w http.ResponseWriter, r *http.Request) {
 		owner = &caller
 	}
 	answer.Removed(w, r, command.Delete(r.Context(), id, owner))
+}
+
+func campaignSame(current *mapping.Campaign, req request.CreateCampaign, cats []mapping.IabCategoryType, owner uuid.UUID) bool {
+	if textOf(req.Title) != current.Title {
+		return false
+	}
+	if mapping.FormatType(req.Format) != current.Format || mapping.PaymentModelType(req.PaymentModel) != current.PaymentModel || mapping.CreativeRotationType(req.CreativeRotationType) != current.CreativeRotationType {
+		return false
+	}
+	if len(cats) != len(current.Categories) {
+		return false
+	}
+	for i := range cats {
+		if cats[i] != current.Categories[i] {
+			return false
+		}
+	}
+	if current.OwnerID == nil || *current.OwnerID != owner {
+		return false
+	}
+	return true
 }
 
 func ownerID(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {

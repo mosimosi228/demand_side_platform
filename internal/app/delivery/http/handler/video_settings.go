@@ -38,6 +38,10 @@ func CreateVideoSettings(w http.ResponseWriter, r *http.Request) {
 		RedirectURL: req.RedirectURL,
 		IsVPAID:     req.IsVPAID,
 		Pixels:      req.Pixels,
+		Placement:   req.Placement,
+		Linearity:   req.Linearity,
+		StartDelay:  req.StartDelay,
+		PodSeq:      req.PodSeq,
 	})
 	answer.SendCreated(w, r, row, err)
 }
@@ -83,6 +87,10 @@ func UpdateVideoSettings(w http.ResponseWriter, r *http.Request) {
 		RedirectURL: req.RedirectURL,
 		IsVPAID:     req.IsVPAID,
 		Pixels:      req.Pixels,
+		Placement:   req.Placement,
+		Linearity:   req.Linearity,
+		StartDelay:  req.StartDelay,
+		PodSeq:      req.PodSeq,
 	})
 	if err != nil {
 		answer.Err(w, r, err)

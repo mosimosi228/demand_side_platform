@@ -10,6 +10,9 @@ RETURNING *;
 SELECT * FROM display_creative_settings
 WHERE creative_id = $1;
 
+-- name: ListAllDisplayCreativeSettings :many
+SELECT * FROM display_creative_settings;
+
 -- name: UpdateDisplayCreativeSettings :one
 UPDATE display_creative_settings
 SET width = $2,

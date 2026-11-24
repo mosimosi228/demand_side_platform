@@ -12,6 +12,7 @@ import (
 	"ad-network/demand/internal/domain"
 	mapping "ad-network/demand/internal/infra/db/maps"
 
+	"github.com/google/uuid"
 	"github.com/mosimosi228/kit/http_processor"
 )
 
@@ -45,7 +46,7 @@ func CreateCreative(w http.ResponseWriter, r *http.Request) {
 		}
 		endAt = &parsed
 	}
-	status, err := domain.NextStatus("", req.Status, false, true)
+	status, err := domain.NextStatus("", req.Status, false, true, false)
 	if err != nil {
 		answer.Err(w, r, err)
 		return
@@ -151,7 +152,7 @@ func UpdateCreative(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	status, err := domain.NextStatus(string(current.Status), req.Status, moderate, false)
+	status, err := domain.NextStatus(string(current.Status), req.Status, moderate, false, creativeKeep(current, campaignID, req, startAt, endAt))
 	if err != nil {
 		answer.Err(w, r, err)
 		return
@@ -173,6 +174,35 @@ func UpdateCreative(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	answer.JSON(w, r, row)
+}
+
+func creativeKeep(current *mapping.CampaignsCreative, campaignID uuid.UUID, req request.CreateCreative, start time.Time, end *time.Time) bool {
+	if current.CampaignID != campaignID || !current.StartAt.Equal(start) || !sameInstant(current.EndAt, end) || !sameStrings(current.Adomain, req.Adomain) {
+		return false
+	}
+	return true
+}
+
+func sameInstant(a, b *time.Time) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return a.Equal(*b)
+}
+
+func sameStrings(a, b []string) bool {
+	if len(a) == 0 && len(b) == 0 {
+		return true
+	}
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
 }
 
 // DeleteCreative removes a creative.

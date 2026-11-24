@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"ad-network/demand/internal/app/service/auction/command"
+	"ad-network/demand/internal/app/service/auctionuser"
 	"ad-network/demand/internal/domain"
 	"ad-network/demand/internal/infra/cache"
 	"ad-network/demand/internal/infra/db"
@@ -59,6 +60,7 @@ func create(ctx context.Context, b *eventbuslocal.Bus, msg eventbus.Message) (an
 		RateWindow:   in.RateWindow,
 		RateLimit:    in.RateLimit,
 		Categories:   in.Categories,
+		IsPrivate:    in.IsPrivate,
 	})
 
 	if err != nil {
@@ -79,6 +81,11 @@ func update(ctx context.Context, b *eventbuslocal.Bus, msg eventbus.Message) (an
 		return nil, errors.New("auction: bad input")
 	}
 
+	old, err := db.Q.GetAuction(ctx, in.ID)
+	if err != nil {
+		return nil, db.MapRead(err)
+	}
+
 	row, err := db.Q.UpdateAuction(ctx, mapping.UpdateAuctionParams{
 		ID:           in.ID,
 		Title:        in.Title,
@@ -91,11 +98,23 @@ func update(ctx context.Context, b *eventbuslocal.Bus, msg eventbus.Message) (an
 		RateWindow:   in.RateWindow,
 		RateLimit:    in.RateLimit,
 		Categories:   in.Categories,
+		IsPrivate:    in.IsPrivate,
 	})
 
 	if err != nil {
 
 		return nil, db.MapRead(db.MapWrite(err))
+	}
+
+	if !old.IsPrivate && row.IsPrivate {
+		if err := auctionuser.GrantOwners(ctx, row.ID); err != nil {
+			return nil, err
+		}
+	}
+	if old.IsPrivate && !row.IsPrivate {
+		if err := auctionuser.Wipe(ctx, row.ID); err != nil {
+			return nil, err
+		}
 	}
 
 	b.Fanout(eventbus.Message{Entity: domain.EntityAuction, EntityID: row.ID})

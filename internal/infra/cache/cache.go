@@ -57,6 +57,15 @@ func Source(sourceID string, load func() (domain.Source, error)) (domain.Source,
 	return sources.GetOrLoad(sourceID, load)
 }
 
+// PeekSource reads a cached source without triggering a load or write.
+func PeekSource(sourceID string) (domain.Source, bool) {
+	if sources == nil || sourceID == "" {
+		return domain.Source{}, false
+	}
+
+	return sources.Get(sourceID)
+}
+
 // RememberSource replaces one cache entry. Moderation uses this, not GetOrLoad.
 func RememberSource(source domain.Source) {
 	if sources == nil || source.SourceID == "" {
@@ -64,4 +73,13 @@ func RememberSource(source domain.Source) {
 	}
 
 	sources.Set(source.SourceID, source)
+}
+
+// InvalidateSource drops one source from the cache.
+func InvalidateSource(sourceID string) {
+	if sources == nil || sourceID == "" {
+		return
+	}
+
+	sources.Invalidate(sourceID)
 }

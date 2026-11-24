@@ -66,6 +66,21 @@ func (q *Queries) DeleteCampaignList(ctx context.Context, arg DeleteCampaignList
 	return result.RowsAffected(), nil
 }
 
+const deleteCampaignListsByTypeValue = `-- name: DeleteCampaignListsByTypeValue :exec
+DELETE FROM campaign_lists
+WHERE type = $1 AND value = $2
+`
+
+type DeleteCampaignListsByTypeValueParams struct {
+	Type  CampaignListType `json:"type"`
+	Value string           `json:"value"`
+}
+
+func (q *Queries) DeleteCampaignListsByTypeValue(ctx context.Context, arg DeleteCampaignListsByTypeValueParams) error {
+	_, err := q.db.Exec(ctx, deleteCampaignListsByTypeValue, arg.Type, arg.Value)
+	return err
+}
+
 const listCampaignLists = `-- name: ListCampaignLists :many
 SELECT campaigns.bit_id, campaign_lists.kind, campaign_lists.type, campaign_lists.value
 FROM campaign_lists

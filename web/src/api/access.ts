@@ -21,6 +21,10 @@ export function allowed(permission: string) {
   return me.value?.permissions.includes(permission) ?? false
 }
 
+export function allowedAny(...permissions: string[]) {
+  return permissions.some((permission) => allowed(permission))
+}
+
 export function ensureMe() {
   if (me.value) return Promise.resolve()
   if (!loading) {

@@ -103,6 +103,42 @@ func (q *Queries) GetCreative(ctx context.Context, id uuid.UUID) (*CampaignsCrea
 	return &i, err
 }
 
+const listAllCreatives = `-- name: ListAllCreatives :many
+SELECT id, campaign_id, status, weight, start_at, end_at, target_url, adomain, created_at, updated_at FROM campaigns_creatives
+ORDER BY campaign_id, id
+`
+
+func (q *Queries) ListAllCreatives(ctx context.Context) ([]*CampaignsCreative, error) {
+	rows, err := q.db.Query(ctx, listAllCreatives)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []*CampaignsCreative{}
+	for rows.Next() {
+		var i CampaignsCreative
+		if err := rows.Scan(
+			&i.ID,
+			&i.CampaignID,
+			&i.Status,
+			&i.Weight,
+			&i.StartAt,
+			&i.EndAt,
+			&i.TargetUrl,
+			&i.Adomain,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, &i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCreativesByCampaign = `-- name: ListCreativesByCampaign :many
 SELECT id, campaign_id, status, weight, start_at, end_at, target_url, adomain, created_at, updated_at FROM campaigns_creatives
 WHERE campaign_id = $1

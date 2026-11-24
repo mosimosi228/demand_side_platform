@@ -3,7 +3,7 @@
     <p class="max-w-3xl text-sm text-white/45">
       Пустое поле не фильтрует. Белый список пускает при совпадении любой строки, чёрный — режет.
     </p>
-    <section v-for="item in LIST_TYPES" :key="item.key" class="card">
+    <section v-for="item in visibleTypes" :key="item.key" class="card">
       <h3 class="font-display text-lg">{{ item.label }}</h3>
       <p class="mb-3 text-sm text-white/45">{{ item.hint }}</p>
       <div class="grid items-end gap-4 md:grid-cols-2">
@@ -56,13 +56,16 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import Multiselect from 'vue-multiselect'
 import { useToast } from 'vue-toast-notification'
 import { demand } from '@/api/demand'
-import type { CampaignList, Source } from '@/api/types'
-import { LIST_TYPES } from '@/catalog'
+import type { CampaignList, CampaignTarget, Source } from '@/api/types'
+import { LIST_TYPES, campaignBuysInApp } from '@/catalog'
+import { compressIPLines } from '@/ip'
 import Field from '@/components/Field.vue'
 
 type SourceOption = { id: string; source_id: string }
 
-const props = defineProps<{ campaignId: string; rows: CampaignList[] }>()
+const props = defineProps<{ campaignId: string; rows: CampaignList[]; targets: CampaignTarget[] }>()
+const buysInApp = computed(() => campaignBuysInApp(props.targets))
+const visibleTypes = computed(() => LIST_TYPES.filter((item) => item.key !== 'bundle' || buysInApp.value))
 const emit = defineEmits<{ changed: [] }>()
 const toast = useToast()
 const busy = ref(false)
@@ -117,9 +120,24 @@ function parse(raw: string) {
 async function save() {
   busy.value = true
   try {
+    let whiteIP: string[]
+    let blackIP: string[]
+    try {
+      whiteIP = compressIPLines(white.ip || '')
+      blackIP = compressIPLines(black.ip || '')
+    } catch (err) {
+      const line = err instanceof Error ? err.message : ''
+      toast.error(`IP: «${line}» не адрес и не диапазон`, { position: 'top-right' })
+      return
+    }
+    white.ip = whiteIP.join('\n')
+    black.ip = blackIP.join('\n')
     for (const item of LIST_TYPES) {
-      await sync(item.key, 'whitelist', parse(white[item.key] || ''))
-      await sync(item.key, 'blacklist', parse(black[item.key] || ''))
+      const hiddenBundle = item.key === 'bundle' && !buysInApp.value
+      const nextWhite = hiddenBundle ? [] : item.key === 'ip' ? whiteIP : parse(white[item.key] || '')
+      const nextBlack = hiddenBundle ? [] : item.key === 'ip' ? blackIP : parse(black[item.key] || '')
+      await sync(item.key, 'whitelist', nextWhite)
+      await sync(item.key, 'blacklist', nextBlack)
     }
     toast.success('Списки сохранены', { position: 'top-right' })
     emit('changed')

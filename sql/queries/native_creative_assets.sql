@@ -15,6 +15,14 @@ SELECT * FROM native_creative_assets
 WHERE creative_id = $1
 ORDER BY position, id;
 
+-- name: ListAllNativeCreativeAssets :many
+SELECT a.id, a.creative_id, a.asset_type_id, a.kind, a.position, a.required,
+       a.text_value, a.number_value, a.image_url, a.image_width, a.image_height,
+       a.mime_type, a.vast_url, t.code AS asset_code
+FROM native_creative_assets a
+JOIN native_asset_types t ON t.id = a.asset_type_id
+ORDER BY a.creative_id, a.position, a.id;
+
 -- name: UpdateNativeCreativeAsset :one
 UPDATE native_creative_assets
 SET position = $2,

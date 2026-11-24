@@ -107,6 +107,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useToast } from 'vue-toast-notification'
 import { demand } from '@/api/demand'
 import type { AssetKind, NativeAsset, NativeAssetType } from '@/api/types'
 import { IMAGE_KINDS, NUMBER_KINDS, TEXT_KINDS, splitList } from '@/catalog'
@@ -114,6 +115,9 @@ import Field from '@/components/Field.vue'
 import MediaUpload from '@/components/MediaUpload.vue'
 
 const props = defineProps<{ campaignId: string; creativeId: string; linkUrl?: string; clicktrackers?: string }>()
+const toast = useToast()
+const maxUploadBytes = 4 * 1024 * 1024
+const maxVideoSeconds = 30
 
 type Row = {
   key: string
@@ -319,15 +323,45 @@ function loadImage(src: string) {
 }
 
 async function onFile(row: Row, event: Event) {
-  const file = (event.target as HTMLInputElement).files?.[0]
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
   if (!file) return
+  if (file.size > maxUploadBytes) {
+    toast.error('Файл больше 4 МБ', { position: 'top-right' })
+    input.value = ''
+    return
+  }
   const preview = URL.createObjectURL(file)
+  if (row.kind === 'video') {
+    const video = document.createElement('video')
+    video.preload = 'metadata'
+    video.onloadedmetadata = () => {
+      const seconds = Math.round(video.duration) || 0
+      if (seconds <= 0 || seconds > maxVideoSeconds) {
+        toast.error('Ролик должен быть не длиннее 30 секунд', { position: 'top-right' })
+        URL.revokeObjectURL(preview)
+        input.value = ''
+        return
+      }
+      if (row.preview) URL.revokeObjectURL(row.preview)
+      row.file = file
+      row.mime_type = file.type
+      row.preview = preview
+      row.fileName = file.name
+    }
+    video.onerror = () => {
+      toast.error('Не удалось прочитать ролик', { position: 'top-right' })
+      URL.revokeObjectURL(preview)
+      input.value = ''
+    }
+    video.src = preview
+    return
+  }
   if (row.preview) URL.revokeObjectURL(row.preview)
   row.file = file
   row.fileName = file.name
   row.mime_type = file.type
   row.preview = preview
-  if (row.kind === 'video') return
   const img = await loadImage(preview)
   row.image_width = img.naturalWidth
   row.image_height = img.naturalHeight

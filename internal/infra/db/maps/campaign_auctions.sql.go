@@ -11,6 +11,42 @@ import (
 	"github.com/google/uuid"
 )
 
+const campaignClearsActiveAuctionFloor = `-- name: CampaignClearsActiveAuctionFloor :one
+SELECT EXISTS (
+    SELECT 1
+    FROM campaigns_auctions AS ca
+    JOIN auctions AS a ON a.id = ca.auction_id
+    JOIN campaigns AS c ON c.id = ca.campaign_id
+    WHERE ca.campaign_id = $1
+      AND a.status = 'active'
+      AND c.cpm >= a.floor_price
+)
+`
+
+func (q *Queries) CampaignClearsActiveAuctionFloor(ctx context.Context, campaignID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, campaignClearsActiveAuctionFloor, campaignID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const campaignHasActiveAuction = `-- name: CampaignHasActiveAuction :one
+SELECT EXISTS (
+    SELECT 1
+    FROM campaigns_auctions AS ca
+    JOIN auctions AS a ON a.id = ca.auction_id
+    WHERE ca.campaign_id = $1
+      AND a.status = 'active'
+)
+`
+
+func (q *Queries) CampaignHasActiveAuction(ctx context.Context, campaignID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, campaignHasActiveAuction, campaignID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const createCampaignAuction = `-- name: CreateCampaignAuction :one
 INSERT INTO campaigns_auctions (auction_id, campaign_id)
 VALUES ($1, $2)
@@ -45,6 +81,36 @@ func (q *Queries) DeleteCampaignAuction(ctx context.Context, arg DeleteCampaignA
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const deleteMismatchedCampaignAuctions = `-- name: DeleteMismatchedCampaignAuctions :many
+DELETE FROM campaigns_auctions AS ca
+USING auctions AS a, campaigns AS c
+WHERE ca.campaign_id = $1
+  AND c.id = ca.campaign_id
+  AND a.id = ca.auction_id
+  AND (a.format <> c.format OR a.payment_model <> c.payment_model)
+RETURNING ca.auction_id
+`
+
+func (q *Queries) DeleteMismatchedCampaignAuctions(ctx context.Context, campaignID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, deleteMismatchedCampaignAuctions, campaignID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var auction_id uuid.UUID
+		if err := rows.Scan(&auction_id); err != nil {
+			return nil, err
+		}
+		items = append(items, auction_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const getCampaignAuction = `-- name: GetCampaignAuction :one

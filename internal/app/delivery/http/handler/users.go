@@ -26,7 +26,11 @@ func ListUsers(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !seeAll && !updateAll {
+	auctionUpdate, ok := permit(w, r, "auction.update")
+	if !ok {
+		return
+	}
+	if !seeAll && !updateAll && !auctionUpdate {
 		answer.Err(w, r, errForbidden("users"))
 		return
 	}

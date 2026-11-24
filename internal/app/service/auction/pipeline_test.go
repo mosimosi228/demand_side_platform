@@ -3,10 +3,12 @@ package auction
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 
 	"ad-network/demand/internal/app/service/auction/filter"
 	"ad-network/demand/internal/app/service/auction/pipeline/url"
+	"ad-network/demand/internal/app/service/auction/trace"
 	"ad-network/demand/internal/app/service/campaignlist"
 	"ad-network/demand/internal/app/service/source"
 	"ad-network/demand/internal/domain"
@@ -36,6 +38,13 @@ func putAuction(auction domain.Auction) {
 	})
 }
 
+func withSite(req *openrtb2.BidRequest) *openrtb2.BidRequest {
+	if req != nil && req.Site == nil && req.App == nil {
+		req.Site = &openrtb2.Site{ID: "test-site"}
+	}
+	return req
+}
+
 func TestURLPipelineUsesOnlyURLFacts(t *testing.T) {
 	id := uuid.New()
 	putAuction(domain.Auction{
@@ -52,10 +61,10 @@ func TestURLPipelineUsesOnlyURLFacts(t *testing.T) {
 		seen = append([]uint32(nil), urlAuction.CampaignBits...)
 		return nil
 	})
-	resp, err := Run(context.Background(), id, &openrtb2.BidRequest{
+	resp, err := Run(context.Background(), id, withSite(&openrtb2.BidRequest{
 		ID:  "req",
 		Imp: []openrtb2.Imp{{ID: "1"}},
-	})
+	}))
 
 	if err != nil {
 		t.Fatal(err)
@@ -81,7 +90,7 @@ func TestInactiveAuctionDoesNotRun(t *testing.T) {
 		called = true
 		return nil
 	})
-	resp, err := Run(context.Background(), id, &openrtb2.BidRequest{Imp: []openrtb2.Imp{{ID: "1"}}})
+	resp, err := Run(context.Background(), id, withSite(&openrtb2.BidRequest{Imp: []openrtb2.Imp{{ID: "1"}}}))
 
 	if err != nil || resp != nil || called {
 		t.Fatalf("resp %v err %v called %v", resp, err, called)
@@ -104,9 +113,9 @@ func TestVideoRequestDoesNotEnterURLPipeline(t *testing.T) {
 		return nil
 	})
 	skip := int8(1)
-	resp, err := Run(context.Background(), id, &openrtb2.BidRequest{
+	resp, err := Run(context.Background(), id, withSite(&openrtb2.BidRequest{
 		Imp: []openrtb2.Imp{{ID: "1", Video: &openrtb2.Video{Skip: &skip}}},
-	})
+	}))
 
 	if err != nil || resp != nil || called {
 		t.Fatalf("resp %v err %v called %v", resp, err, called)
@@ -164,7 +173,71 @@ func TestAdultAppEntersAdultAuction(t *testing.T) {
 	}
 }
 
-func TestMissingSourceSelectsNoCampaigns(t *testing.T) {
+func TestMissingSourcePassesCampaignWithoutSourceList(t *testing.T) {
+	id := uuid.New()
+	sourceID := uuid.New()
+	putAuction(domain.Auction{
+		ID:           id,
+		Format:       domain.FormatURL,
+		Status:       domain.StatusActive,
+		CampaignBits: []uint32{1, 2},
+	})
+	campaignlist.Replace(nil)
+	// bit 1 has no source list; bit 2 requires sourceID in whitelist
+	campaignlist.Set(2, map[domain.ListType][]string{
+		domain.ListSource: {sourceID.String()},
+	}, nil)
+	url.Reset()
+	url.Add(url.CheckSource)
+	url.Add(url.Whitelist)
+	var seen []uint32
+	url.Add(func(_ context.Context, urlAuction *url.Auction) error {
+		seen = append([]uint32(nil), urlAuction.CampaignBits...)
+		return nil
+	})
+	resp, err := Run(context.Background(), id, withSite(&openrtb2.BidRequest{
+		Imp: []openrtb2.Imp{{ID: "1"}},
+	}))
+
+	if err != nil || resp != nil || len(seen) != 1 || seen[0] != 1 {
+		t.Fatalf("resp %v err %v seen %#v", resp, err, seen)
+	}
+}
+
+func TestModeratedSourcePassesNoListCampaignButDropsWhitelist(t *testing.T) {
+	id := uuid.New()
+	sourceID := uuid.New()
+	putAuction(domain.Auction{
+		ID:           id,
+		Format:       domain.FormatURL,
+		Status:       domain.StatusActive,
+		CampaignBits: []uint32{1, 2},
+	})
+	cache.Init()
+	source.Remember(domain.Source{ID: sourceID, SourceID: "src-mod", Name: "Mod", Status: domain.StatusModerated})
+	campaignlist.Replace(nil)
+	campaignlist.Set(2, map[domain.ListType][]string{
+		domain.ListSource: {sourceID.String()},
+	}, nil)
+	url.Reset()
+	url.Add(url.CheckSource)
+	url.Add(url.Whitelist)
+	var seen []uint32
+	url.Add(func(_ context.Context, urlAuction *url.Auction) error {
+		seen = append([]uint32(nil), urlAuction.CampaignBits...)
+		return nil
+	})
+	resp, err := Run(context.Background(), id, withSite(&openrtb2.BidRequest{
+		Imp:    []openrtb2.Imp{{ID: "1"}},
+		Source: &openrtb2.Source{Ext: json.RawMessage(`{"id":"src-mod","name":"Mod"}`)},
+	}))
+
+	if err != nil || resp != nil || len(seen) != 1 || seen[0] != 1 {
+		t.Fatalf("resp %v err %v seen %#v", resp, err, seen)
+	}
+}
+
+func TestTracedCheckSourceDoesNotCreateSource(t *testing.T) {
 	id := uuid.New()
 	putAuction(domain.Auction{
 		ID:           id,
@@ -172,19 +245,26 @@ func TestMissingSourceSelectsNoCampaigns(t *testing.T) {
 		Status:       domain.StatusActive,
 		CampaignBits: []uint32{1},
 	})
+	cache.Init()
+	campaignlist.Replace(nil)
 	url.Reset()
 	url.Add(url.CheckSource)
-	called := false
-	url.Add(func(context.Context, *url.Auction) error {
-		called = true
+	var seen []uint32
+	url.Add(func(_ context.Context, urlAuction *url.Auction) error {
+		seen = append([]uint32(nil), urlAuction.CampaignBits...)
 		return nil
 	})
-	resp, err := Run(context.Background(), id, &openrtb2.BidRequest{
-		Imp: []openrtb2.Imp{{ID: "1"}},
-	})
 
-	if err != nil || resp != nil || called {
-		t.Fatalf("resp %v err %v called %v", resp, err, called)
+	tr := trace.New(1, uuid.New())
+	resp, err := Run(trace.With(context.Background(), tr), id, withSite(&openrtb2.BidRequest{
+		Imp:    []openrtb2.Imp{{ID: "1"}},
+		Source: &openrtb2.Source{Ext: json.RawMessage(`{"id":"never-create-me","name":"Test"}`)},
+	}))
+	if err != nil || resp != nil || len(seen) != 1 || seen[0] != 1 {
+		t.Fatalf("resp %v err %v seen %#v", resp, err, seen)
+	}
+	if _, ok := cache.PeekSource("never-create-me"); ok {
+		t.Fatal("traced run must not insert or cache unknown source")
 	}
 }
 
@@ -224,5 +304,22 @@ func TestActiveSourceWhitelistKeepsCampaign(t *testing.T) {
 
 	if resp != nil || len(seen) != 1 || seen[0] != 8 {
 		t.Fatalf("resp %v bits %#v", resp, seen)
+	}
+}
+
+func TestInventoryXORReturnsValidation(t *testing.T) {
+	id := uuid.New()
+	putAuction(domain.Auction{ID: id, Format: domain.FormatURL, Status: domain.StatusActive})
+	_, err := Run(context.Background(), id, &openrtb2.BidRequest{Imp: []openrtb2.Imp{{ID: "1"}}})
+	if err == nil || !errors.Is(err, domain.ErrValidation) {
+		t.Fatalf("neither: %v", err)
+	}
+	_, err = Run(context.Background(), id, &openrtb2.BidRequest{
+		Imp:  []openrtb2.Imp{{ID: "1"}},
+		Site: &openrtb2.Site{},
+		App:  &openrtb2.App{},
+	})
+	if err == nil || !errors.Is(err, domain.ErrValidation) {
+		t.Fatalf("both: %v", err)
 	}
 }

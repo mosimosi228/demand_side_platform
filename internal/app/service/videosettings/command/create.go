@@ -27,13 +27,17 @@ type CreateInput struct {
 	RedirectURL *string
 	IsVPAID     bool
 	Pixels      json.RawMessage
+	Placement   int32
+	Linearity   int32
+	StartDelay  int32
+	PodSeq      int32
 }
 
 // Create stores video settings and returns the row.
 func Create(ctx context.Context, in CreateInput) (*mapping.VideoCreativeSetting, error) {
 	in.VastURL = strings.TrimSpace(in.VastURL)
-	if in.CreativeID == uuid.Nil || in.VastURL == "" || in.SkipAfter < 0 {
-		return nil, fmt.Errorf("%w: video settings", domain.ErrValidation)
+	if err := validVideo(in); err != nil {
+		return nil, err
 	}
 	if len(in.Pixels) > 0 && !json.Valid(in.Pixels) {
 		return nil, fmt.Errorf("%w: pixels", domain.ErrValidation)
@@ -53,4 +57,11 @@ func Create(ctx context.Context, in CreateInput) (*mapping.VideoCreativeSetting,
 		return nil, errors.New("video_creative_settings: empty result")
 	}
 	return row, nil
+}
+
+func validVideo(in CreateInput) error {
+	if in.CreativeID == uuid.Nil || in.VastURL == "" || in.SkipAfter < 0 || in.Placement < 1 || in.Placement > 5 || (in.Linearity != 1 && in.Linearity != 2) {
+		return fmt.Errorf("%w: video settings", domain.ErrValidation)
+	}
+	return nil
 }

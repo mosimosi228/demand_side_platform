@@ -42,8 +42,16 @@ export interface Auction {
   rate_window: number
   rate_limit: number
   categories: string[] | null
+  is_private: boolean
   created_at: string
   updated_at: string
+}
+
+export interface AuctionUser {
+  user_id: string
+  email: string
+  username: string
+  created_at: string
 }
 
 export interface Person {
@@ -60,6 +68,7 @@ export interface Campaign {
   status: Status
   payment_model: PaymentModel
   creative_rotation_type: Rotation
+  cpm: number
   categories: string[] | null
   owner_id: string | null
   created_at: string
@@ -95,6 +104,33 @@ export interface CampaignTarget {
   created_at: string
 }
 
+export interface TargetListItem {
+  id: number
+  name: string
+}
+
+export interface TargetLists {
+  country: TargetListItem[]
+  isp: TargetListItem[]
+  carrier: TargetListItem[]
+  os: TargetListItem[]
+  client: TargetListItem[]
+  device_model: TargetListItem[]
+  device_lang: TargetListItem[]
+  client_version: TargetListItem[]
+}
+
+export interface BuyCheckItem {
+  code: string
+  ok: boolean
+  detail: string
+}
+
+export interface BuyCheck {
+  can_buy: boolean
+  checks: BuyCheckItem[]
+}
+
 export interface Creative {
   id: string
   campaign_id: string
@@ -122,6 +158,10 @@ export interface VideoSettings {
   width: number | null
   height: number | null
   skip_after: number
+  placement: number
+  linearity: number
+  start_delay: number
+  pod_seq: number
   redirect_url: string | null
   is_vpaid: boolean
   pixels: unknown
@@ -178,6 +218,8 @@ export interface Source {
   source_id: string
   name: string
   status: Status
+  created_at?: string
+  updated_at?: string
 }
 
 export interface NativeEventtracker {
@@ -187,4 +229,95 @@ export interface NativeEventtracker {
   method: number
   url: string
   created_at: string
+}
+
+export interface AuctionTestCampaignRef {
+  bit_id: number
+  campaign_id: string
+  title: string
+  cpm: number
+}
+
+export interface AuctionTestChance extends AuctionTestCampaignRef {
+  chance: number
+}
+
+export interface AuctionTestDroppedCampaign extends AuctionTestCampaignRef {
+  step_code: string
+  step_title: string
+  reason: string
+}
+
+export interface AuctionTestStep {
+  code: string
+  title: string
+  before_count: number
+  after_count: number
+  dropped_count: number
+  target_in: boolean
+  target_out: boolean
+  target_dropped: boolean
+  stopped_auction: boolean
+  reason?: string
+  dropped?: AuctionTestDroppedCampaign[]
+  chances?: AuctionTestChance[]
+}
+
+export interface AuctionTestAppliedParam {
+  key: string
+  label: string
+  value: string
+  origin: string
+}
+
+export interface AuctionTestWinner {
+  id: string
+  title: string
+  cpm: number
+  creative_id: string
+  price: number
+  bid_response: OpenRTBBidResponse | null
+}
+
+export interface AuctionTestResult {
+  auction: {
+    id: string
+    title: string
+    format: Format
+    status: Status
+    floor_price: number
+    is_fixed_price: boolean
+  }
+  applied_params: AuctionTestAppliedParam[]
+  winner: AuctionTestWinner | null
+  passed_campaigns: AuctionTestCampaignRef[]
+  chances: AuctionTestChance[]
+  dropped_campaigns: AuctionTestDroppedCampaign[]
+  steps: AuctionTestStep[]
+  duration_ms: number
+}
+
+export interface OpenRTBBid {
+  id: string
+  impid: string
+  price: number
+  adm?: string
+  adomain?: string[]
+  cid?: string
+  crid?: string
+  w?: number
+  h?: number
+  mtype?: number
+  ext?: Record<string, unknown>
+}
+
+export interface OpenRTBSeatBid {
+  seat?: string
+  bid: OpenRTBBid[]
+}
+
+export interface OpenRTBBidResponse {
+  id: string
+  cur?: string
+  seatbid?: OpenRTBSeatBid[]
 }

@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"ad-network/demand/internal/app/service/campaigntarget/command"
+	"ad-network/demand/internal/app/service/targetfilter/bitmap"
 	"ad-network/demand/internal/domain"
 	"ad-network/demand/internal/infra/db"
 	"ad-network/demand/internal/infra/db/maps"
@@ -41,6 +42,9 @@ func create(ctx context.Context, b *eventbuslocal.Bus, msg eventbus.Message) (an
 	if err != nil {
 		return nil, db.MapWrite(err)
 	}
+	if err := targetfilter.Reload(ctx); err != nil {
+		return nil, err
+	}
 	b.Fanout(eventbus.Message{Entity: domain.EntityCampaignTarget, EntityID: in.CampaignID})
 	return row, nil
 }
@@ -56,6 +60,9 @@ func remove(ctx context.Context, b *eventbuslocal.Bus, msg eventbus.Message) (an
 		TargetFlag: in.TargetFlag,
 	})
 	if err = db.Removed(n, err); err != nil {
+		return nil, err
+	}
+	if err := targetfilter.Reload(ctx); err != nil {
 		return nil, err
 	}
 	b.Fanout(eventbus.Message{Entity: domain.EntityCampaignTarget, EntityID: in.CampaignID})

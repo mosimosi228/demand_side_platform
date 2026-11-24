@@ -1,6 +1,6 @@
 <template>
   <div>
-    <PageHeader title="Аукционы" subtitle="Инвентарь demand: формат, тип сделки, минимальная ставка и лимиты частоты.">
+    <PageHeader title="Аукционы" subtitle="Слот инвентаря: кампании соревнуются за показ.">
       <router-link v-if="canCreate" to="/auctions/new" class="btn btn-primary">Новый аукцион</router-link>
     </PageHeader>
     <DataTable ref="table" :client="api" data-url="/auctions" :columns="columns" :actions="actions" :filters-config="filters" row-key="id">
@@ -13,7 +13,7 @@
       <template #format="{ item }">{{ FORMAT_LABEL[(item as Auction).format] }}</template>
       <template #type="{ item }">{{ TYPE_LABEL[(item as Auction).type] }}</template>
       <template #status="{ item }"><StatusPill :status="(item as Auction).status" /></template>
-      <template #floor_price="{ item }">{{ (item as Auction).floor_price }}{{ (item as Auction).is_fixed_price ? ' фикс' : '' }}</template>
+      <template #floor_price="{ item }">{{ money((item as Auction).floor_price) }}{{ (item as Auction).is_fixed_price ? ' фикс' : '' }}</template>
       <template #payment_model="{ item }">{{ PAYMENT_LABEL[(item as Auction).payment_model] }}</template>
     </DataTable>
   </div>
@@ -26,7 +26,7 @@ import { api } from '@/api/client'
 import type { Auction } from '@/api/types'
 import { allowed } from '@/api/access'
 import { demand } from '@/api/demand'
-import { AUCTION_TYPES, FORMAT_LABEL, FORMATS, PAYMENT_LABEL, STATUS_LABEL, STATUSES, TYPE_LABEL, titleOf } from '@/catalog'
+import { AUCTION_TYPES, FORMAT_LABEL, FORMATS, PAYMENT_LABEL, STATUS_LABEL, STATUSES, TYPE_LABEL, money, titleOf } from '@/catalog'
 import DataTable, { type Action, type Column, type FilterConfig } from '@/components/DataTable.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import StatusPill from '@/components/StatusPill.vue'

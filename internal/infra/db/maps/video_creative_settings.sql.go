@@ -16,10 +16,11 @@ import (
 const createVideoCreativeSettings = `-- name: CreateVideoCreativeSettings :one
 INSERT INTO video_creative_settings (
     creative_id, vast_url, mime_types, duration, width, height,
-    skip_after, redirect_url, is_vpaid, pixels
+    skip_after, redirect_url, is_vpaid, pixels,
+    placement, linearity, start_delay, pod_seq
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-RETURNING creative_id, vast_url, mime_types, duration, width, height, skip_after, redirect_url, is_vpaid, pixels
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+RETURNING creative_id, vast_url, mime_types, duration, width, height, skip_after, redirect_url, is_vpaid, pixels, placement, linearity, start_delay, pod_seq
 `
 
 type CreateVideoCreativeSettingsParams struct {
@@ -33,6 +34,10 @@ type CreateVideoCreativeSettingsParams struct {
 	RedirectUrl *string         `json:"redirect_url"`
 	IsVpaid     bool            `json:"is_vpaid"`
 	Pixels      json.RawMessage `json:"pixels"`
+	Placement   int32           `json:"placement"`
+	Linearity   int32           `json:"linearity"`
+	StartDelay  int32           `json:"start_delay"`
+	PodSeq      int32           `json:"pod_seq"`
 }
 
 func (q *Queries) CreateVideoCreativeSettings(ctx context.Context, arg CreateVideoCreativeSettingsParams) (*VideoCreativeSetting, error) {
@@ -47,6 +52,10 @@ func (q *Queries) CreateVideoCreativeSettings(ctx context.Context, arg CreateVid
 		arg.RedirectUrl,
 		arg.IsVpaid,
 		arg.Pixels,
+		arg.Placement,
+		arg.Linearity,
+		arg.StartDelay,
+		arg.PodSeq,
 	)
 	var i VideoCreativeSetting
 	err := row.Scan(
@@ -60,6 +69,10 @@ func (q *Queries) CreateVideoCreativeSettings(ctx context.Context, arg CreateVid
 		&i.RedirectUrl,
 		&i.IsVpaid,
 		&i.Pixels,
+		&i.Placement,
+		&i.Linearity,
+		&i.StartDelay,
+		&i.PodSeq,
 	)
 	return &i, err
 }
@@ -77,7 +90,7 @@ func (q *Queries) DeleteVideoCreativeSettings(ctx context.Context, creativeID uu
 }
 
 const getVideoCreativeSettings = `-- name: GetVideoCreativeSettings :one
-SELECT creative_id, vast_url, mime_types, duration, width, height, skip_after, redirect_url, is_vpaid, pixels FROM video_creative_settings
+SELECT creative_id, vast_url, mime_types, duration, width, height, skip_after, redirect_url, is_vpaid, pixels, placement, linearity, start_delay, pod_seq FROM video_creative_settings
 WHERE creative_id = $1
 `
 
@@ -95,8 +108,51 @@ func (q *Queries) GetVideoCreativeSettings(ctx context.Context, creativeID uuid.
 		&i.RedirectUrl,
 		&i.IsVpaid,
 		&i.Pixels,
+		&i.Placement,
+		&i.Linearity,
+		&i.StartDelay,
+		&i.PodSeq,
 	)
 	return &i, err
+}
+
+const listAllVideoCreativeSettings = `-- name: ListAllVideoCreativeSettings :many
+SELECT creative_id, vast_url, mime_types, duration, width, height, skip_after, redirect_url, is_vpaid, pixels, placement, linearity, start_delay, pod_seq FROM video_creative_settings
+`
+
+func (q *Queries) ListAllVideoCreativeSettings(ctx context.Context) ([]*VideoCreativeSetting, error) {
+	rows, err := q.db.Query(ctx, listAllVideoCreativeSettings)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []*VideoCreativeSetting{}
+	for rows.Next() {
+		var i VideoCreativeSetting
+		if err := rows.Scan(
+			&i.CreativeID,
+			&i.VastUrl,
+			&i.MimeTypes,
+			&i.Duration,
+			&i.Width,
+			&i.Height,
+			&i.SkipAfter,
+			&i.RedirectUrl,
+			&i.IsVpaid,
+			&i.Pixels,
+			&i.Placement,
+			&i.Linearity,
+			&i.StartDelay,
+			&i.PodSeq,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, &i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const updateVideoCreativeSettings = `-- name: UpdateVideoCreativeSettings :one
@@ -109,9 +165,13 @@ SET vast_url = $2,
     skip_after = $7,
     redirect_url = $8,
     is_vpaid = $9,
-    pixels = $10
+    pixels = $10,
+    placement = $11,
+    linearity = $12,
+    start_delay = $13,
+    pod_seq = $14
 WHERE creative_id = $1
-RETURNING creative_id, vast_url, mime_types, duration, width, height, skip_after, redirect_url, is_vpaid, pixels
+RETURNING creative_id, vast_url, mime_types, duration, width, height, skip_after, redirect_url, is_vpaid, pixels, placement, linearity, start_delay, pod_seq
 `
 
 type UpdateVideoCreativeSettingsParams struct {
@@ -125,6 +185,10 @@ type UpdateVideoCreativeSettingsParams struct {
 	RedirectUrl *string         `json:"redirect_url"`
 	IsVpaid     bool            `json:"is_vpaid"`
 	Pixels      json.RawMessage `json:"pixels"`
+	Placement   int32           `json:"placement"`
+	Linearity   int32           `json:"linearity"`
+	StartDelay  int32           `json:"start_delay"`
+	PodSeq      int32           `json:"pod_seq"`
 }
 
 func (q *Queries) UpdateVideoCreativeSettings(ctx context.Context, arg UpdateVideoCreativeSettingsParams) (*VideoCreativeSetting, error) {
@@ -139,6 +203,10 @@ func (q *Queries) UpdateVideoCreativeSettings(ctx context.Context, arg UpdateVid
 		arg.RedirectUrl,
 		arg.IsVpaid,
 		arg.Pixels,
+		arg.Placement,
+		arg.Linearity,
+		arg.StartDelay,
+		arg.PodSeq,
 	)
 	var i VideoCreativeSetting
 	err := row.Scan(
@@ -152,6 +220,10 @@ func (q *Queries) UpdateVideoCreativeSettings(ctx context.Context, arg UpdateVid
 		&i.RedirectUrl,
 		&i.IsVpaid,
 		&i.Pixels,
+		&i.Placement,
+		&i.Linearity,
+		&i.StartDelay,
+		&i.PodSeq,
 	)
 	return &i, err
 }

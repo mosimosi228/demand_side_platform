@@ -27,7 +27,7 @@
           :disabled="busy || !dim.options.length"
           label="name"
           track-by="id"
-          :placeholder="dim.options.length ? 'Все' : 'Список ещё не подключён'"
+          :placeholder="dim.options.length ? 'Все' : 'Пока пусто'"
           @update:model-value="(value: TargetOption[]) => setPicked(dim, value)"
         />
       </Field>
@@ -39,11 +39,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import Multiselect from 'vue-multiselect'
 import { useToast } from 'vue-toast-notification'
 import { demand } from '@/api/demand'
-import type { CampaignTarget, Format } from '@/api/types'
+import type { CampaignTarget, Format, TargetLists } from '@/api/types'
 import { targetDimensions, type TargetDimension, type TargetOption } from '@/catalog'
 import Field from '@/components/Field.vue'
 
@@ -54,7 +54,37 @@ const toast = useToast()
 const busy = ref(false)
 const mode = reactive<Record<string, 'include' | 'exclude'>>({})
 const selected = reactive<Record<string, number[]>>({})
-const dims = computed(() => targetDimensions(props.format))
+const lists = ref<TargetLists | null>(null)
+const dims = computed(() =>
+  targetDimensions(props.format).map((dim) => ({
+    ...dim,
+    options: dim.options.length ? dim.options : optionsOf(dim.key),
+  })),
+)
+
+const listKeys = [
+  'country',
+  'isp',
+  'carrier',
+  'os',
+  'client',
+  'device_model',
+  'device_lang',
+  'client_version',
+] as const
+
+function optionsOf(key: string): TargetOption[] {
+  if (!lists.value || !listKeys.includes(key as (typeof listKeys)[number])) return []
+  return lists.value[key as (typeof listKeys)[number]] || []
+}
+
+onMounted(async () => {
+  try {
+    lists.value = await demand.targetLists.list()
+  } catch (error) {
+    toast.error(error instanceof Error ? error.message : 'Списки таргетов не загрузились', { position: 'top-right' })
+  }
+})
 
 function load(rows: CampaignTarget[]) {
   for (const dim of dims.value) {
@@ -80,8 +110,8 @@ watch(
 )
 
 function picked(dim: TargetDimension): TargetOption[] {
-  const ids = new Set(selected[dim.key] || [])
-  return dim.options.filter((item) => ids.has(item.id))
+  const ids = selected[dim.key] || []
+  return ids.map((id) => dim.options.find((item) => item.id === id) || { id, name: String(id) })
 }
 
 function setPicked(dim: TargetDimension, next: TargetOption[] | null) {

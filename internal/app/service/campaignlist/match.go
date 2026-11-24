@@ -9,13 +9,13 @@ import (
 )
 
 // Allow keeps campaigns whose whitelist types all match. An empty type does not filter.
-func Allow(bits []uint32, traffic bidrequest.Traffic, sourceID uuid.UUID) []uint32 {
+func Allow(bits []uint32, traffic bidrequest.Traffic, src domain.Source) []uint32 {
 	kept := make([]uint32, 0, len(bits))
 
 	for _, bitID := range bits {
 		lists, ok := listsOf(bitID)
 
-		if !ok || allows(lists.white, traffic, sourceID) {
+		if !ok || allows(lists.white, traffic, src) {
 			kept = append(kept, bitID)
 		}
 	}
@@ -24,13 +24,13 @@ func Allow(bits []uint32, traffic bidrequest.Traffic, sourceID uuid.UUID) []uint
 }
 
 // Deny drops campaigns that hit any blacklist value. A missing request value is not a hit.
-func Deny(bits []uint32, traffic bidrequest.Traffic, sourceID uuid.UUID) []uint32 {
+func Deny(bits []uint32, traffic bidrequest.Traffic, src domain.Source) []uint32 {
 	kept := make([]uint32, 0, len(bits))
 
 	for _, bitID := range bits {
 		lists, ok := listsOf(bitID)
 
-		if ok && denies(lists.black, traffic, sourceID) {
+		if ok && denies(lists.black, traffic, src) {
 			continue
 		}
 
@@ -40,13 +40,16 @@ func Deny(bits []uint32, traffic bidrequest.Traffic, sourceID uuid.UUID) []uint3
 	return kept
 }
 
-func allows(groups map[domain.ListType][]string, traffic bidrequest.Traffic, sourceID uuid.UUID) bool {
+func allows(groups map[domain.ListType][]string, traffic bidrequest.Traffic, src domain.Source) bool {
 	for listType, values := range groups {
 		if len(values) == 0 {
 			continue
 		}
+		if skipBundleOnWeb(listType, traffic) {
+			continue
+		}
 
-		if !matchesAny(listType, values, traffic, sourceID) {
+		if !matchesAny(listType, values, traffic, src, true) {
 			return false
 		}
 	}
@@ -54,13 +57,16 @@ func allows(groups map[domain.ListType][]string, traffic bidrequest.Traffic, sou
 	return true
 }
 
-func denies(groups map[domain.ListType][]string, traffic bidrequest.Traffic, sourceID uuid.UUID) bool {
+func denies(groups map[domain.ListType][]string, traffic bidrequest.Traffic, src domain.Source) bool {
 	for listType, values := range groups {
 		if len(values) == 0 {
 			continue
 		}
+		if skipBundleOnWeb(listType, traffic) {
+			continue
+		}
 
-		if matchesAny(listType, values, traffic, sourceID) {
+		if matchesAny(listType, values, traffic, src, false) {
 			return true
 		}
 	}
@@ -68,9 +74,13 @@ func denies(groups map[domain.ListType][]string, traffic bidrequest.Traffic, sou
 	return false
 }
 
-func matchesAny(listType domain.ListType, values []string, traffic bidrequest.Traffic, sourceID uuid.UUID) bool {
+func skipBundleOnWeb(listType domain.ListType, traffic bidrequest.Traffic) bool {
+	return listType == domain.ListBundle && traffic.Bundle == ""
+}
+
+func matchesAny(listType domain.ListType, values []string, traffic bidrequest.Traffic, src domain.Source, requireActiveSource bool) bool {
 	for _, value := range values {
-		if matches(listType, value, traffic, sourceID) {
+		if matches(listType, value, traffic, src, requireActiveSource) {
 			return true
 		}
 	}
@@ -78,7 +88,7 @@ func matchesAny(listType domain.ListType, values []string, traffic bidrequest.Tr
 	return false
 }
 
-func matches(listType domain.ListType, value string, traffic bidrequest.Traffic, sourceID uuid.UUID) bool {
+func matches(listType domain.ListType, value string, traffic bidrequest.Traffic, src domain.Source, requireActiveSource bool) bool {
 	switch listType {
 	case domain.ListIP:
 		return ipMatches(value, traffic)
@@ -89,7 +99,15 @@ func matches(listType domain.ListType, value string, traffic bidrequest.Traffic,
 	case domain.ListDomain:
 		return traffic.Domain != "" && bidrequest.DomainEqual(traffic.Domain, value)
 	case domain.ListSource:
-		return sourceID != uuid.Nil && sourceID.String() == value
+		if src.ID == uuid.Nil {
+			return false
+		}
+		if requireActiveSource && src.Status != domain.StatusActive {
+			return false
+		}
+		return src.ID.String() == value
+	case domain.ListBundle:
+		return traffic.Bundle != "" && traffic.Bundle == value
 	default:
 		return false
 	}

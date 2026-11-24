@@ -19,6 +19,7 @@ const (
 	ListSpot
 	ListDomain
 	ListSource
+	ListBundle
 )
 
 // Source is one traffic source kept for the bid path.

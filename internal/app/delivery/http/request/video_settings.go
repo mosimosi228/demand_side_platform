@@ -14,6 +14,10 @@ type CreateVideoSettings struct {
 	RedirectURL *string         `json:"redirect_url" validate:"omitempty,url"`
 	IsVPAID     bool            `json:"is_vpaid"`
 	Pixels      json.RawMessage `json:"pixels"`
+	Placement   int32           `json:"placement" validate:"gte=1,lte=5"`
+	Linearity   int32           `json:"linearity" validate:"oneof=1 2"`
+	StartDelay  int32           `json:"start_delay"`
+	PodSeq      int32           `json:"pod_seq"`
 }
 
 // Validate checks the pixel document.

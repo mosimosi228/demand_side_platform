@@ -1,8 +1,8 @@
 -- name: CreateCampaign :one
 INSERT INTO campaigns (
-    title, format, status, payment_model, creative_rotation_type, categories, owner_id
+    title, format, status, payment_model, creative_rotation_type, categories, owner_id, cpm
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 RETURNING *;
 
 -- name: GetCampaign :one
@@ -51,6 +51,10 @@ SELECT * FROM campaigns
 WHERE format = $1
 ORDER BY bit_id ASC;
 
+-- name: ListAllCampaigns :many
+SELECT * FROM campaigns
+ORDER BY bit_id ASC;
+
 -- name: UpdateCampaign :one
 UPDATE campaigns
 SET title = $2,
@@ -59,6 +63,7 @@ SET title = $2,
     payment_model = $5,
     creative_rotation_type = $6,
     categories = $7,
+    cpm = $9,
     updated_at = NOW()
 WHERE id = $1
   AND owner_id = $8
@@ -73,6 +78,7 @@ SET title = $2,
     creative_rotation_type = $6,
     categories = $7,
     owner_id = $8,
+    cpm = $9,
     updated_at = NOW()
 WHERE id = $1
 RETURNING *;

@@ -3,32 +3,47 @@ package domain
 import "testing"
 
 func TestNextStatus(t *testing.T) {
-	got, err := NextStatus("", "active", false, true)
+	got, err := NextStatus("", "active", false, true, false)
 	if err != nil || got != "moderated" {
 		t.Fatalf("create: %s %v", got, err)
 	}
-	if _, err = NextStatus("active", "deleted", true, false); err == nil {
+	if _, err = NextStatus("active", "deleted", true, false, false); err == nil {
 		t.Fatal("deleted status must fail")
 	}
-	got, err = NextStatus("moderated", "active", true, false)
+	got, err = NextStatus("moderated", "active", true, false, false)
 	if err != nil || got != "active" {
 		t.Fatalf("moderate: %s %v", got, err)
 	}
-	if _, err = NextStatus("moderated", "active", false, false); err == nil {
-		t.Fatal("leave moderation")
-	}
-	got, err = NextStatus("moderated", "moderated", false, false)
+	got, err = NextStatus("active", "active", false, false, false)
 	if err != nil || got != "moderated" {
-		t.Fatalf("keep moderated: %s %v", got, err)
+		t.Fatalf("ordinary update: %s %v", got, err)
 	}
-	got, err = NextStatus("active", "inactive", false, false)
+	got, err = NextStatus("blocked", "blocked", false, false, false)
+	if err != nil || got != "moderated" {
+		t.Fatalf("ordinary update from blocked: %s %v", got, err)
+	}
+	got, err = NextStatus("active", "inactive", false, false, true)
 	if err != nil || got != "inactive" {
-		t.Fatalf("toggle: %s %v", got, err)
+		t.Fatalf("pause: %s %v", got, err)
 	}
-	if _, err = NextStatus("active", "blocked", false, false); err == nil {
-		t.Fatal("block without permission")
+	got, err = NextStatus("inactive", "active", false, false, true)
+	if err != nil || got != "active" {
+		t.Fatalf("start: %s %v", got, err)
 	}
-	if _, err = NextStatus("blocked", "active", false, false); err == nil {
-		t.Fatal("unblock without permission")
+	got, err = NextStatus("active", "inactive", false, false, false)
+	if err != nil || got != "moderated" {
+		t.Fatalf("status change with other edits: %s %v", got, err)
+	}
+	got, err = NextStatus("active", "active", false, false, true)
+	if err != nil || got != "active" {
+		t.Fatalf("weight or url: %s %v", got, err)
+	}
+	got, err = NextStatus("moderated", "active", false, false, true)
+	if err != nil || got != "moderated" {
+		t.Fatalf("leave moderation: %s %v", got, err)
+	}
+	got, err = NextStatus("active", "blocked", false, false, true)
+	if err != nil || got != "moderated" {
+		t.Fatalf("status only blocked: %s %v", got, err)
 	}
 }

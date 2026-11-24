@@ -1,6 +1,6 @@
 <template>
   <div>
-    <PageHeader title="Кампании" subtitle="Формат кампании задаётся при создании и должен совпадать с аукционом.">
+    <PageHeader title="Кампании" subtitle="Объявления, ставка и кому их показывать.">
       <router-link to="/campaigns/new" class="btn btn-primary">Новая кампания</router-link>
     </PageHeader>
     <DataTable v-if="ready" ref="table" :client="api" data-url="/campaigns" :columns="columns" :actions="actions" :filters-config="filters" row-key="id" row-clickable @row-click="open">
@@ -14,6 +14,8 @@
       <template #status="{ item }"><StatusPill :status="(item as Campaign).status" /></template>
       <template #creative_rotation_type="{ item }">{{ ROTATION_LABEL[(item as Campaign).creative_rotation_type] }}</template>
       <template #payment_model="{ item }">{{ PAYMENT_LABEL[(item as Campaign).payment_model] }}</template>
+      <template #cpm="{ item }">{{ money((item as Campaign).cpm) }}</template>
+      <template #buy="{ item }"><BuyCheck :campaign-id="(item as Campaign).id" /></template>
     </DataTable>
   </div>
 </template>
@@ -26,7 +28,8 @@ import { allowed, currentMe } from '@/api/access'
 import { api } from '@/api/client'
 import { demand } from '@/api/demand'
 import type { Campaign, Person } from '@/api/types'
-import { FORMAT_LABEL, FORMATS, PAYMENT_LABEL, ROTATION_LABEL, STATUS_LABEL, STATUSES, canPause, pauseLabel, pausedStatus, titleOf } from '@/catalog'
+import { FORMAT_LABEL, FORMATS, PAYMENT_LABEL, ROTATION_LABEL, STATUS_LABEL, STATUSES, canPause, money, pauseLabel, pausedStatus, titleOf } from '@/catalog'
+import BuyCheck from '@/components/campaign/BuyCheck.vue'
 import DataTable, { type Action, type Column, type FilterConfig } from '@/components/DataTable.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import StatusPill from '@/components/StatusPill.vue'
@@ -75,6 +78,8 @@ const columns: Column[] = [
   { key: 'status', header: 'Статус' },
   { key: 'creative_rotation_type', header: 'Ротация' },
   { key: 'payment_model', header: 'Оплата' },
+  { key: 'cpm', header: 'CPM' },
+  { key: 'buy', header: 'Покупка', sortable: false },
 ]
 
 const actions = computed<Action<Campaign>[]>(() => [
@@ -90,6 +95,7 @@ const actions = computed<Action<Campaign>[]>(() => [
         status: pausedStatus(item.status),
         payment_model: item.payment_model,
         creative_rotation_type: item.creative_rotation_type,
+        cpm: item.cpm ?? 0,
         categories: item.categories || [],
       })
       toast.success(item.status === 'active' ? 'Кампания на паузе' : 'Кампания запущена', { position: 'top-right' })

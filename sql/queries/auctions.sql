@@ -1,9 +1,9 @@
 -- name: CreateAuction :one
 INSERT INTO auctions (
     title, format, type, status, floor_price, is_fixed_price,
-    payment_model, rate_window, rate_limit, categories
+    payment_model, rate_window, rate_limit, categories, is_private
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 RETURNING *;
 
 -- name: GetAuction :one
@@ -16,6 +16,15 @@ WHERE (sqlc.arg(title)::text = '' OR COALESCE(title, '') ILIKE '%' || sqlc.arg(t
   AND (sqlc.arg(status)::text = '' OR status::text = sqlc.arg(status))
   AND (sqlc.arg(format)::text = '' OR format::text = sqlc.arg(format))
   AND (sqlc.arg(deal_type)::text = '' OR type::text = sqlc.arg(deal_type))
+  AND (
+    sqlc.arg(see_all)::boolean
+    OR NOT is_private
+    OR EXISTS (
+      SELECT 1 FROM auction_users
+      WHERE auction_users.auction_id = auctions.id
+        AND auction_users.user_id = sqlc.arg(viewer_id)
+    )
+  )
 ORDER BY created_at DESC, id DESC
 LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
 
@@ -24,7 +33,68 @@ SELECT count(*) FROM auctions
 WHERE (sqlc.arg(title)::text = '' OR COALESCE(title, '') ILIKE '%' || sqlc.arg(title) || '%')
   AND (sqlc.arg(status)::text = '' OR status::text = sqlc.arg(status))
   AND (sqlc.arg(format)::text = '' OR format::text = sqlc.arg(format))
-  AND (sqlc.arg(deal_type)::text = '' OR type::text = sqlc.arg(deal_type));
+  AND (sqlc.arg(deal_type)::text = '' OR type::text = sqlc.arg(deal_type))
+  AND (
+    sqlc.arg(see_all)::boolean
+    OR NOT is_private
+    OR EXISTS (
+      SELECT 1 FROM auction_users
+      WHERE auction_users.auction_id = auctions.id
+        AND auction_users.user_id = sqlc.arg(viewer_id)
+    )
+  );
+
+-- name: ListAttachableAuctions :many
+SELECT * FROM auctions
+WHERE (
+    EXISTS (
+      SELECT 1 FROM campaigns_auctions
+      WHERE campaigns_auctions.campaign_id = sqlc.arg(campaign_id)
+        AND campaigns_auctions.auction_id = auctions.id
+    )
+    OR (
+      format = sqlc.arg(format)
+      AND payment_model = sqlc.arg(payment_model)
+      AND (
+        NOT is_private
+        OR (
+          sqlc.narg(owner_id)::uuid IS NOT NULL
+          AND EXISTS (
+            SELECT 1 FROM auction_users
+            WHERE auction_users.auction_id = auctions.id
+              AND auction_users.user_id = sqlc.narg(owner_id)
+          )
+        )
+      )
+    )
+  )
+ORDER BY created_at DESC, id DESC
+LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
+
+-- name: CountAttachableAuctions :one
+SELECT count(*) FROM auctions
+WHERE (
+    EXISTS (
+      SELECT 1 FROM campaigns_auctions
+      WHERE campaigns_auctions.campaign_id = sqlc.arg(campaign_id)
+        AND campaigns_auctions.auction_id = auctions.id
+    )
+    OR (
+      format = sqlc.arg(format)
+      AND payment_model = sqlc.arg(payment_model)
+      AND (
+        NOT is_private
+        OR (
+          sqlc.narg(owner_id)::uuid IS NOT NULL
+          AND EXISTS (
+            SELECT 1 FROM auction_users
+            WHERE auction_users.auction_id = auctions.id
+              AND auction_users.user_id = sqlc.narg(owner_id)
+          )
+        )
+      )
+    )
+  );
 
 -- name: UpdateAuction :one
 UPDATE auctions
@@ -38,9 +108,16 @@ SET title = $2,
     rate_window = $9,
     rate_limit = $10,
     categories = $11,
+    is_private = $12,
     updated_at = NOW()
 WHERE id = $1
 RETURNING *;
 
 -- name: DeleteAuction :execrows
 DELETE FROM auctions WHERE id = $1;
+
+-- name: ListPrivateAuctionIDsByCampaign :many
+SELECT auctions.id FROM auctions
+INNER JOIN campaigns_auctions ON campaigns_auctions.auction_id = auctions.id
+WHERE campaigns_auctions.campaign_id = $1
+  AND auctions.is_private;

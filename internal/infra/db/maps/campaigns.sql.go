@@ -51,10 +51,10 @@ func (q *Queries) CountCampaigns(ctx context.Context, arg CountCampaignsParams) 
 
 const createCampaign = `-- name: CreateCampaign :one
 INSERT INTO campaigns (
-    title, format, status, payment_model, creative_rotation_type, categories, owner_id
+    title, format, status, payment_model, creative_rotation_type, categories, owner_id, cpm
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7)
-RETURNING id, bit_id, title, format, status, payment_model, creative_rotation_type, categories, created_at, updated_at, owner_id
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+RETURNING id, bit_id, title, format, status, payment_model, creative_rotation_type, categories, created_at, updated_at, owner_id, cpm
 `
 
 type CreateCampaignParams struct {
@@ -65,6 +65,7 @@ type CreateCampaignParams struct {
 	CreativeRotationType CreativeRotationType `json:"creative_rotation_type"`
 	Categories           []IabCategoryType    `json:"categories"`
 	OwnerID              *uuid.UUID           `json:"owner_id"`
+	Cpm                  float64              `json:"cpm"`
 }
 
 func (q *Queries) CreateCampaign(ctx context.Context, arg CreateCampaignParams) (*Campaign, error) {
@@ -76,6 +77,7 @@ func (q *Queries) CreateCampaign(ctx context.Context, arg CreateCampaignParams) 
 		arg.CreativeRotationType,
 		arg.Categories,
 		arg.OwnerID,
+		arg.Cpm,
 	)
 	var i Campaign
 	err := row.Scan(
@@ -90,6 +92,7 @@ func (q *Queries) CreateCampaign(ctx context.Context, arg CreateCampaignParams) 
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.OwnerID,
+		&i.Cpm,
 	)
 	return &i, err
 }
@@ -114,7 +117,7 @@ func (q *Queries) DeleteCampaign(ctx context.Context, arg DeleteCampaignParams) 
 }
 
 const getCampaign = `-- name: GetCampaign :one
-SELECT id, bit_id, title, format, status, payment_model, creative_rotation_type, categories, created_at, updated_at, owner_id FROM campaigns
+SELECT id, bit_id, title, format, status, payment_model, creative_rotation_type, categories, created_at, updated_at, owner_id, cpm FROM campaigns
 WHERE id = $1
 `
 
@@ -133,12 +136,13 @@ func (q *Queries) GetCampaign(ctx context.Context, id uuid.UUID) (*Campaign, err
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.OwnerID,
+		&i.Cpm,
 	)
 	return &i, err
 }
 
 const getCampaignByOwner = `-- name: GetCampaignByOwner :one
-SELECT id, bit_id, title, format, status, payment_model, creative_rotation_type, categories, created_at, updated_at, owner_id FROM campaigns
+SELECT id, bit_id, title, format, status, payment_model, creative_rotation_type, categories, created_at, updated_at, owner_id, cpm FROM campaigns
 WHERE id = $1
   AND owner_id = $2
 `
@@ -163,12 +167,51 @@ func (q *Queries) GetCampaignByOwner(ctx context.Context, arg GetCampaignByOwner
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.OwnerID,
+		&i.Cpm,
 	)
 	return &i, err
 }
 
+const listAllCampaigns = `-- name: ListAllCampaigns :many
+SELECT id, bit_id, title, format, status, payment_model, creative_rotation_type, categories, created_at, updated_at, owner_id, cpm FROM campaigns
+ORDER BY bit_id ASC
+`
+
+func (q *Queries) ListAllCampaigns(ctx context.Context) ([]*Campaign, error) {
+	rows, err := q.db.Query(ctx, listAllCampaigns)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []*Campaign{}
+	for rows.Next() {
+		var i Campaign
+		if err := rows.Scan(
+			&i.ID,
+			&i.BitID,
+			&i.Title,
+			&i.Format,
+			&i.Status,
+			&i.PaymentModel,
+			&i.CreativeRotationType,
+			&i.Categories,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.OwnerID,
+			&i.Cpm,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, &i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCampaigns = `-- name: ListCampaigns :many
-SELECT id, bit_id, title, format, status, payment_model, creative_rotation_type, categories, created_at, updated_at, owner_id FROM campaigns
+SELECT id, bit_id, title, format, status, payment_model, creative_rotation_type, categories, created_at, updated_at, owner_id, cpm FROM campaigns
 WHERE ($1::uuid IS NULL OR owner_id = $1)
   AND ($2::text = '' OR COALESCE(title, '') ILIKE '%' || $2 || '%')
   AND ($3::text = '' OR status::text = $3)
@@ -224,6 +267,7 @@ func (q *Queries) ListCampaigns(ctx context.Context, arg ListCampaignsParams) ([
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.OwnerID,
+			&i.Cpm,
 		); err != nil {
 			return nil, err
 		}
@@ -236,7 +280,7 @@ func (q *Queries) ListCampaigns(ctx context.Context, arg ListCampaignsParams) ([
 }
 
 const listCampaignsByFormat = `-- name: ListCampaignsByFormat :many
-SELECT id, bit_id, title, format, status, payment_model, creative_rotation_type, categories, created_at, updated_at, owner_id FROM campaigns
+SELECT id, bit_id, title, format, status, payment_model, creative_rotation_type, categories, created_at, updated_at, owner_id, cpm FROM campaigns
 WHERE format = $1
 ORDER BY bit_id ASC
 `
@@ -262,6 +306,7 @@ func (q *Queries) ListCampaignsByFormat(ctx context.Context, format FormatType) 
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.OwnerID,
+			&i.Cpm,
 		); err != nil {
 			return nil, err
 		}
@@ -281,10 +326,11 @@ SET title = $2,
     payment_model = $5,
     creative_rotation_type = $6,
     categories = $7,
+    cpm = $9,
     updated_at = NOW()
 WHERE id = $1
   AND owner_id = $8
-RETURNING id, bit_id, title, format, status, payment_model, creative_rotation_type, categories, created_at, updated_at, owner_id
+RETURNING id, bit_id, title, format, status, payment_model, creative_rotation_type, categories, created_at, updated_at, owner_id, cpm
 `
 
 type UpdateCampaignParams struct {
@@ -296,6 +342,7 @@ type UpdateCampaignParams struct {
 	CreativeRotationType CreativeRotationType `json:"creative_rotation_type"`
 	Categories           []IabCategoryType    `json:"categories"`
 	OwnerID              *uuid.UUID           `json:"owner_id"`
+	Cpm                  float64              `json:"cpm"`
 }
 
 func (q *Queries) UpdateCampaign(ctx context.Context, arg UpdateCampaignParams) (*Campaign, error) {
@@ -308,6 +355,7 @@ func (q *Queries) UpdateCampaign(ctx context.Context, arg UpdateCampaignParams) 
 		arg.CreativeRotationType,
 		arg.Categories,
 		arg.OwnerID,
+		arg.Cpm,
 	)
 	var i Campaign
 	err := row.Scan(
@@ -322,6 +370,7 @@ func (q *Queries) UpdateCampaign(ctx context.Context, arg UpdateCampaignParams) 
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.OwnerID,
+		&i.Cpm,
 	)
 	return &i, err
 }
@@ -335,9 +384,10 @@ SET title = $2,
     creative_rotation_type = $6,
     categories = $7,
     owner_id = $8,
+    cpm = $9,
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, bit_id, title, format, status, payment_model, creative_rotation_type, categories, created_at, updated_at, owner_id
+RETURNING id, bit_id, title, format, status, payment_model, creative_rotation_type, categories, created_at, updated_at, owner_id, cpm
 `
 
 type UpdateCampaignAnyParams struct {
@@ -349,6 +399,7 @@ type UpdateCampaignAnyParams struct {
 	CreativeRotationType CreativeRotationType `json:"creative_rotation_type"`
 	Categories           []IabCategoryType    `json:"categories"`
 	OwnerID              *uuid.UUID           `json:"owner_id"`
+	Cpm                  float64              `json:"cpm"`
 }
 
 func (q *Queries) UpdateCampaignAny(ctx context.Context, arg UpdateCampaignAnyParams) (*Campaign, error) {
@@ -361,6 +412,7 @@ func (q *Queries) UpdateCampaignAny(ctx context.Context, arg UpdateCampaignAnyPa
 		arg.CreativeRotationType,
 		arg.Categories,
 		arg.OwnerID,
+		arg.Cpm,
 	)
 	var i Campaign
 	err := row.Scan(
@@ -375,6 +427,7 @@ func (q *Queries) UpdateCampaignAny(ctx context.Context, arg UpdateCampaignAnyPa
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.OwnerID,
+		&i.Cpm,
 	)
 	return &i, err
 }

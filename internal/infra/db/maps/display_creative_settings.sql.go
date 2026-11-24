@@ -94,6 +94,40 @@ func (q *Queries) GetDisplayCreativeSettings(ctx context.Context, creativeID uui
 	return &i, err
 }
 
+const listAllDisplayCreativeSettings = `-- name: ListAllDisplayCreativeSettings :many
+SELECT creative_id, width, height, image_url, mime_type, alt_text, iframe_url, redirect_url, pixels FROM display_creative_settings
+`
+
+func (q *Queries) ListAllDisplayCreativeSettings(ctx context.Context) ([]*DisplayCreativeSetting, error) {
+	rows, err := q.db.Query(ctx, listAllDisplayCreativeSettings)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []*DisplayCreativeSetting{}
+	for rows.Next() {
+		var i DisplayCreativeSetting
+		if err := rows.Scan(
+			&i.CreativeID,
+			&i.Width,
+			&i.Height,
+			&i.ImageUrl,
+			&i.MimeType,
+			&i.AltText,
+			&i.IframeUrl,
+			&i.RedirectUrl,
+			&i.Pixels,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, &i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateDisplayCreativeSettings = `-- name: UpdateDisplayCreativeSettings :one
 UPDATE display_creative_settings
 SET width = $2,

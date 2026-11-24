@@ -15,6 +15,7 @@ type Traffic struct {
 	SiteID string
 	SpotID string
 	Domain string
+	Bundle string
 }
 
 // SourceExt is source.ext.id and source.ext.name.
@@ -60,6 +61,10 @@ func TrafficOf(bidRequest *openrtb2.BidRequest) Traffic {
 		traffic.Domain = bidRequest.Site.Domain
 	} else if bidRequest.App != nil {
 		traffic.Domain = bidRequest.App.Domain
+	}
+
+	if bidRequest.App != nil {
+		traffic.Bundle = bidRequest.App.Bundle
 	}
 
 	return traffic

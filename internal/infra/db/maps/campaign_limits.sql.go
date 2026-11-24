@@ -68,6 +68,38 @@ func (q *Queries) GetCampaignLimit(ctx context.Context, id uuid.UUID) (*Campaign
 	return &i, err
 }
 
+const listAllCampaignLimits = `-- name: ListAllCampaignLimits :many
+SELECT id, campaign_id, limit_type, limit_value, created_at, updated_at FROM campaign_limits
+ORDER BY campaign_id, limit_type
+`
+
+func (q *Queries) ListAllCampaignLimits(ctx context.Context) ([]*CampaignLimit, error) {
+	rows, err := q.db.Query(ctx, listAllCampaignLimits)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []*CampaignLimit{}
+	for rows.Next() {
+		var i CampaignLimit
+		if err := rows.Scan(
+			&i.ID,
+			&i.CampaignID,
+			&i.LimitType,
+			&i.LimitValue,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, &i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCampaignLimits = `-- name: ListCampaignLimits :many
 SELECT id, campaign_id, limit_type, limit_value, created_at, updated_at FROM campaign_limits
 WHERE campaign_id = $1

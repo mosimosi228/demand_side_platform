@@ -5,6 +5,7 @@ import (
 	"errors"
 	"sync"
 
+	"ad-network/demand/internal/app/service/auction/trace"
 	"ad-network/demand/internal/domain"
 	"github.com/prebid/openrtb/v20/openrtb2"
 )
@@ -48,13 +49,55 @@ func Run(ctx context.Context, auction domain.Auction, bidRequest *openrtb2.BidRe
 		CampaignBits: append([]uint32(nil), auction.CampaignBits...),
 	}
 
-	for _, step := range list() {
-		if err := step(ctx, videoAuction); err != nil {
-			if errors.Is(err, domain.ErrNoBid) {
-				return nil, nil
+	tr := trace.From(ctx)
+	if tr == nil {
+		for _, step := range list() {
+			if err := step(ctx, videoAuction); err != nil {
+				if errors.Is(err, domain.ErrNoBid) {
+					return nil, nil
+				}
+				return nil, err
 			}
+		}
+		return videoAuction.BidResponse, nil
+	}
 
+	for _, step := range list() {
+		before := len(videoAuction.CampaignBits)
+		targetIn := trace.Contains(videoAuction.CampaignBits, tr.TargetBitID)
+		tr.ClearReason()
+
+		err := step(ctx, videoAuction)
+		stopped := errors.Is(err, domain.ErrNoBid)
+		if err != nil && !stopped {
 			return nil, err
+		}
+
+		after := len(videoAuction.CampaignBits)
+		targetOut := trace.Contains(videoAuction.CampaignBits, tr.TargetBitID)
+		if stopped {
+			after = 0
+			targetOut = false
+		}
+		dropped := before - after
+		if dropped < 0 {
+			dropped = 0
+		}
+		code, title := trace.StepMeta(step)
+		tr.Record(trace.Step{
+			Code:           code,
+			Title:          title,
+			BeforeCount:    before,
+			AfterCount:     after,
+			DroppedCount:   dropped,
+			TargetIn:       targetIn,
+			TargetOut:      targetOut,
+			TargetDropped:  targetIn && !targetOut,
+			StoppedAuction: stopped,
+			Reason:         tr.TakeReason(),
+		})
+		if stopped {
+			return nil, nil
 		}
 	}
 

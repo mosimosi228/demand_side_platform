@@ -3,10 +3,6 @@
     <PageHeader v-if="campaign" :kicker="FORMAT_LABEL[campaign.format]" :title="titleOf(campaign.title)" :subtitle="campaign.id">
       <StatusPill :status="campaign.status" />
       <router-link :to="`/campaigns/${campaign.id}/creatives/new`" class="btn btn-primary">Креатив</router-link>
-      <button v-if="canPause(campaign.status)" type="button" class="btn btn-ghost btn-icon" :aria-label="pauseLabel(campaign.status)" :title="pauseLabel(campaign.status)" @click="pause">
-        <PauseIcon v-if="campaign.status === 'active'" class="h-4 w-4" />
-        <PlayIcon v-else class="h-4 w-4" />
-      </button>
       <button v-if="canRemove" class="btn btn-danger" @click="remove">Удалить</button>
     </PageHeader>
     <p v-else-if="loading" class="text-sm text-white/45">Загрузка…</p>
@@ -31,7 +27,7 @@
                 <option v-for="item in FORMATS" :key="item" :value="item">{{ FORMAT_LABEL[item] }}</option>
               </select>
             </Field>
-            <Field label="Статус" :hint="statusLocked ? 'Статус меняет модератор.' : 'Активен и выключен можно переключать. С модерации снимает модератор.'">
+            <Field label="Статус" :hint="statusHint">
               <select v-model="form.status" class="input" required :disabled="statusLocked">
                 <option v-for="item in statusOptions" :key="item" :value="item">{{ STATUS_LABEL[item] }}</option>
               </select>
@@ -51,6 +47,9 @@
                 <option v-for="item in ROTATIONS" :key="item" :value="item">{{ ROTATION_LABEL[item] }}</option>
               </select>
             </Field>
+            <Field label="Ставка (CPM, $)" hint="Кампании ниже max(floor аукциона, bidfloor) не участвуют. Побеждает максимальный CPM.">
+              <input v-model.number="form.cpm" class="input" type="number" min="0" step="0.001" required />
+            </Field>
           </div>
           <Field label="О чём реклама">
             <CategorySelect v-model="form.categories" />
@@ -63,7 +62,7 @@
         <section class="grid gap-6 lg:grid-cols-2">
           <div>
             <h2 class="mb-3 font-display text-xl">Доступные аукционы</h2>
-            <p class="mb-3 text-sm text-white/45">Формат {{ FORMAT_LABEL[campaign.format] }}</p>
+            <p class="mb-3 text-sm text-white/45">Формат {{ FORMAT_LABEL[campaign.format] }}, оплата {{ PAYMENT_LABEL[campaign.payment_model] }}</p>
             <div class="space-y-3">
               <article v-for="item in freeAuctions" :key="item.id" class="card flex items-center justify-between gap-3">
                 <div class="min-w-0">
@@ -72,12 +71,12 @@
                   <p class="mt-2 flex flex-wrap items-center gap-2 text-xs text-white/55">
                     <StatusPill :status="item.status" />
                     <span>{{ PAYMENT_LABEL[item.payment_model] }}</span>
-                    <span>ставка {{ item.floor_price }}</span>
+                    <span>ставка {{ money(item.floor_price) }}</span>
                   </p>
                 </div>
                 <button type="button" class="btn btn-primary shrink-0 py-1.5 text-xs" :disabled="busy" @click="attach(item.id)">Прикрепить</button>
               </article>
-              <EmptyNote v-if="!freeAuctions.length">Нет аукционов этого формата.</EmptyNote>
+              <EmptyNote v-if="!freeAuctions.length">Нет аукционов этого формата и оплаты.</EmptyNote>
             </div>
           </div>
           <div>
@@ -91,7 +90,7 @@
                   <p class="mt-2 flex flex-wrap items-center gap-2 text-xs text-white/55">
                     <StatusPill :status="item.status" />
                     <span>{{ PAYMENT_LABEL[item.payment_model] }}</span>
-                    <span>ставка {{ item.floor_price }}</span>
+                    <span>ставка {{ money(item.floor_price) }}</span>
                   </p>
                 </div>
                 <button type="button" class="btn btn-danger shrink-0 py-1.5 text-xs" :disabled="busy" @click="detach(item.id)">Открепить</button>
@@ -104,7 +103,7 @@
 
       <TargetBoard v-else-if="tab === 'targets'" :campaign-id="campaign.id" :format="campaign.format" :targets="targets" @changed="reloadTargets" />
       <LimitBoard v-else-if="tab === 'limits'" :campaign-id="campaign.id" :limits="limits" @changed="reloadLimits" />
-      <ListBoard v-else-if="tab === 'lists'" :campaign-id="campaign.id" :rows="lists" @changed="reloadLists" />
+      <ListBoard v-else-if="tab === 'lists'" :campaign-id="campaign.id" :rows="lists" :targets="targets" @changed="reloadLists" />
 
       <DataTable
         v-else
@@ -146,11 +145,11 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from 'vue-toast-notification'
-import { LinkIcon, PauseIcon, PlayIcon } from '@heroicons/vue/24/outline'
+import { LinkIcon } from '@heroicons/vue/24/outline'
 import { allPages, demand } from '@/api/demand'
 import type { Auction, Campaign, CampaignAuction, CampaignLimit, CampaignList, CampaignTarget, Creative, Format, PaymentModel, Person, Rotation, Status } from '@/api/types'
 import { allowed, currentMe } from '@/api/access'
-import { FORMAT_LABEL, FORMATS, PAYMENT_LABEL, PAYMENTS, ROTATION_LABEL, ROTATIONS, STATUS_LABEL, canPause, pauseLabel, pausedStatus, statusChoices, titleOf, when } from '@/catalog'
+import { FORMAT_LABEL, FORMATS, PAYMENT_LABEL, PAYMENTS, ROTATION_LABEL, ROTATIONS, STATUS_LABEL, canPause, money, pauseLabel, pausedStatus, statusChoices, statusFieldLocked, titleOf, when } from '@/catalog'
 import CategorySelect from '@/components/CategorySelect.vue'
 import DataTable, { type Action, type Column } from '@/components/DataTable.vue'
 import EmptyNote from '@/components/EmptyNote.vue'
@@ -208,13 +207,19 @@ const canAssign = computed(() => allowed('campaign.update_all'))
 const canModerate = computed(() => allowed('campaign.moderate_status'))
 const canRemove = computed(() => allowed('campaign.delete_all') || (!!campaign.value?.owner_id && campaign.value.owner_id === currentMe().value?.id))
 const statusOptions = computed(() => statusChoices(savedStatus.value, canModerate.value, false))
-const statusLocked = computed(() => !canModerate.value && savedStatus.value !== 'active' && savedStatus.value !== 'inactive')
+const statusLocked = computed(() => statusFieldLocked(savedStatus.value, canModerate.value, false))
+const statusHint = computed(() => {
+  if (canModerate.value) return ''
+  if (savedStatus.value === 'active' || savedStatus.value === 'inactive') return 'Включить или выключить. На модерацию не отправляет.'
+  return 'Сохранение отправит на модерацию.'
+})
 const form = reactive({
   title: '',
   format: 'display' as Format,
   status: 'moderated' as Status,
   payment_model: 'per_show' as PaymentModel,
   creative_rotation_type: 'weight' as Rotation,
+  cpm: 0,
   categories: [] as string[],
   owner_id: '',
 })
@@ -226,7 +231,7 @@ function byTitle(a: Auction, b: Auction) {
 }
 const freeAuctions = computed(() =>
   auctions.value
-    .filter((item) => item.format === campaign.value?.format && !linkedAuctionIds.value.has(item.id))
+    .filter((item) => item.format === campaign.value?.format && item.payment_model === campaign.value?.payment_model && !linkedAuctionIds.value.has(item.id))
     .sort(byTitle),
 )
 const attachedAuctions = computed(() =>
@@ -244,6 +249,7 @@ function fillForm(row: Campaign) {
   form.owner_id = row.owner_id || ''
   form.payment_model = row.payment_model
   form.creative_rotation_type = row.creative_rotation_type
+  form.cpm = row.cpm ?? 0
   form.categories = [...(row.categories || [])]
 }
 
@@ -258,9 +264,11 @@ async function saveCampaign() {
       payment_model: form.payment_model,
       ...(canAssign.value ? { owner_id: form.owner_id } : {}),
       creative_rotation_type: form.creative_rotation_type,
+      cpm: Number.isFinite(form.cpm) && form.cpm >= 0 ? form.cpm : 0,
       categories: form.categories,
     })
     fillForm(campaign.value)
+    links.value = await demand.links.byCampaign(campaign.value.id)
     toast.success('Кампания сохранена', { position: 'top-right' })
   } finally {
     busy.value = false
@@ -277,7 +285,7 @@ async function load() {
     const current = campaign.value
     const [linkRows, auctionRows, limitRows, listRows, targetRows, creativeRows] = await Promise.all([
       demand.links.byCampaign(current.id),
-      allPages((page) => demand.auctions.list(page, 200)),
+      allPages((page) => demand.auctions.list(page, 200, { attach_campaign_id: current.id })),
       demand.limits.list(current.id),
       demand.lists.list(current.id),
       demand.targets.list(current.id),
@@ -361,22 +369,6 @@ async function loadThumbs() {
 function openCreative(item: Creative) {
   if (!campaign.value) return
   router.push(`/campaigns/${campaign.value.id}/creatives/${item.id}/edit`)
-}
-
-async function pause() {
-  if (!campaign.value || !canPause(campaign.value.status)) return
-  const next = pausedStatus(campaign.value.status)
-  campaign.value = await demand.campaigns.update(campaign.value.id, {
-    title: form.title.trim(),
-    format: form.format,
-    status: next,
-    payment_model: form.payment_model,
-    creative_rotation_type: form.creative_rotation_type,
-    categories: form.categories,
-    ...(canAssign.value ? { owner_id: form.owner_id } : {}),
-  })
-  fillForm(campaign.value)
-  toast.success(next === 'inactive' ? 'Кампания на паузе' : 'Кампания запущена', { position: 'top-right' })
 }
 
 async function pauseCreative(item: Creative) {

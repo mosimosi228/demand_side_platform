@@ -141,6 +141,7 @@ const (
 	CampaignListTypeSpot   CampaignListType = "spot"
 	CampaignListTypeDomain CampaignListType = "domain"
 	CampaignListTypeSource CampaignListType = "source"
+	CampaignListTypeBundle CampaignListType = "bundle"
 )
 
 func (e *CampaignListType) Scan(src interface{}) error {
@@ -184,7 +185,8 @@ func (e CampaignListType) Valid() bool {
 		CampaignListTypeSite,
 		CampaignListTypeSpot,
 		CampaignListTypeDomain,
-		CampaignListTypeSource:
+		CampaignListTypeSource,
+		CampaignListTypeBundle:
 		return true
 	}
 	return false
@@ -197,6 +199,7 @@ func AllCampaignListTypeValues() []CampaignListType {
 		CampaignListTypeSpot,
 		CampaignListTypeDomain,
 		CampaignListTypeSource,
+		CampaignListTypeBundle,
 	}
 }
 
@@ -789,6 +792,13 @@ type Auction struct {
 	Categories   []IabCategoryType `json:"categories"`
 	CreatedAt    time.Time         `json:"created_at"`
 	UpdatedAt    time.Time         `json:"updated_at"`
+	IsPrivate    bool              `json:"is_private"`
+}
+
+type AuctionUser struct {
+	AuctionID uuid.UUID `json:"auction_id"`
+	UserID    uuid.UUID `json:"user_id"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 type Campaign struct {
@@ -803,6 +813,7 @@ type Campaign struct {
 	CreatedAt            time.Time            `json:"created_at"`
 	UpdatedAt            time.Time            `json:"updated_at"`
 	OwnerID              *uuid.UUID           `json:"owner_id"`
+	Cpm                  float64              `json:"cpm"`
 }
 
 type CampaignLimit struct {
@@ -911,6 +922,49 @@ type Source struct {
 	UpdatedAt time.Time  `json:"updated_at"`
 }
 
+type TargetBrowser struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+type TargetBrowserVersion struct {
+	ID        int64  `json:"id"`
+	BrowserID int64  `json:"browser_id"`
+	Version   string `json:"version"`
+}
+
+type TargetCarrier struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+type TargetCountry struct {
+	ID   int64  `json:"id"`
+	Code string `json:"code"`
+	Name string `json:"name"`
+}
+
+type TargetDeviceLanguage struct {
+	ID   int64  `json:"id"`
+	Code string `json:"code"`
+	Name string `json:"name"`
+}
+
+type TargetDeviceModel struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+type TargetIsp struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+type TargetOperatingSystem struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
 type UrlCreativeSetting struct {
 	CreativeID  uuid.UUID       `json:"creative_id"`
 	RedirectUrl string          `json:"redirect_url"`
@@ -928,4 +982,8 @@ type VideoCreativeSetting struct {
 	RedirectUrl *string         `json:"redirect_url"`
 	IsVpaid     bool            `json:"is_vpaid"`
 	Pixels      json.RawMessage `json:"pixels"`
+	Placement   int32           `json:"placement"`
+	Linearity   int32           `json:"linearity"`
+	StartDelay  int32           `json:"start_delay"`
+	PodSeq      int32           `json:"pod_seq"`
 }

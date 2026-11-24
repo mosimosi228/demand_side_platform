@@ -12,6 +12,10 @@ SELECT * FROM campaign_limits
 WHERE campaign_id = $1
 ORDER BY limit_type;
 
+-- name: ListAllCampaignLimits :many
+SELECT * FROM campaign_limits
+ORDER BY campaign_id, limit_type;
+
 -- name: UpdateCampaignLimit :one
 UPDATE campaign_limits
 SET limit_value = $2,

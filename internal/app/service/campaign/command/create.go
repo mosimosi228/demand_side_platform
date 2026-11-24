@@ -20,13 +20,14 @@ type CreateInput struct {
 	Status               mapping.StatusType
 	PaymentModel         mapping.PaymentModelType
 	CreativeRotationType mapping.CreativeRotationType
+	CPM                  float64
 	Categories           []mapping.IabCategoryType
 	OwnerID              uuid.UUID
 }
 
 // Create stores a campaign and returns the row.
 func Create(ctx context.Context, in CreateInput) (*mapping.Campaign, error) {
-	if in.OwnerID == uuid.Nil || !in.Format.Valid() || !in.Status.Valid() || !in.PaymentModel.Valid() || !in.CreativeRotationType.Valid() {
+	if in.OwnerID == uuid.Nil || in.CPM < 0 || !in.Format.Valid() || !in.Status.Valid() || !in.PaymentModel.Valid() || !in.CreativeRotationType.Valid() {
 		return nil, fmt.Errorf("%w: campaign enum", domain.ErrValidation)
 	}
 	res, err := bus.Submit(ctx, eventbus.Message{

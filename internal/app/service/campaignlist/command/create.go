@@ -27,6 +27,16 @@ func Create(ctx context.Context, in CreateInput) (*mapping.CampaignList, error) 
 	if in.CampaignID == uuid.Nil || in.Value == "" || !validKind(in.Kind) || !validType(in.Type) {
 		return nil, fmt.Errorf("%w: campaign list", domain.ErrValidation)
 	}
+	if in.Type == string(mapping.CampaignListTypeIp) {
+		lines, err := domain.CompressIPLines([]string{in.Value})
+		if err != nil {
+			return nil, err
+		}
+		if len(lines) != 1 {
+			return nil, fmt.Errorf("%w: IP-диапазон сохраняется отдельными CIDR", domain.ErrValidation)
+		}
+		in.Value = lines[0]
+	}
 	res, err := bus.Submit(ctx, eventbus.Message{
 		Entity: domain.EntityCampaignList,
 		Meta: map[string]any{
@@ -50,7 +60,7 @@ func validKind(kind string) bool {
 
 func validType(listType string) bool {
 	switch mapping.CampaignListType(listType) {
-	case mapping.CampaignListTypeIp, mapping.CampaignListTypeSite, mapping.CampaignListTypeSpot, mapping.CampaignListTypeDomain, mapping.CampaignListTypeSource:
+	case mapping.CampaignListTypeIp, mapping.CampaignListTypeSite, mapping.CampaignListTypeSpot, mapping.CampaignListTypeDomain, mapping.CampaignListTypeSource, mapping.CampaignListTypeBundle:
 		return true
 	default:
 		return false

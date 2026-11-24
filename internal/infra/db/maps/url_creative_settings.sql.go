@@ -54,6 +54,30 @@ func (q *Queries) GetURLCreativeSettings(ctx context.Context, creativeID uuid.UU
 	return &i, err
 }
 
+const listAllURLCreativeSettings = `-- name: ListAllURLCreativeSettings :many
+SELECT creative_id, redirect_url, tab_behavior FROM url_creative_settings
+`
+
+func (q *Queries) ListAllURLCreativeSettings(ctx context.Context) ([]*UrlCreativeSetting, error) {
+	rows, err := q.db.Query(ctx, listAllURLCreativeSettings)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []*UrlCreativeSetting{}
+	for rows.Next() {
+		var i UrlCreativeSetting
+		if err := rows.Scan(&i.CreativeID, &i.RedirectUrl, &i.TabBehavior); err != nil {
+			return nil, err
+		}
+		items = append(items, &i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateURLCreativeSettings = `-- name: UpdateURLCreativeSettings :one
 UPDATE url_creative_settings
 SET redirect_url = $2,

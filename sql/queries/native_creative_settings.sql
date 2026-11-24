@@ -7,6 +7,9 @@ RETURNING *;
 SELECT * FROM native_creative_settings
 WHERE creative_id = $1;
 
+-- name: ListAllNativeCreativeSettings :many
+SELECT * FROM native_creative_settings;
+
 -- name: UpdateNativeCreativeSettings :one
 UPDATE native_creative_settings
 SET native_version = $2,

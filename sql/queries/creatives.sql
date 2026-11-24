@@ -15,6 +15,10 @@ WHERE campaign_id = $1
 ORDER BY created_at DESC, id DESC
 LIMIT $2 OFFSET $3;
 
+-- name: ListAllCreatives :many
+SELECT * FROM campaigns_creatives
+ORDER BY campaign_id, id;
+
 -- name: CountCreativesByCampaign :one
 SELECT count(*) FROM campaigns_creatives
 WHERE campaign_id = $1;

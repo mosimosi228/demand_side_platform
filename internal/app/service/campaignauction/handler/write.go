@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"ad-network/demand/internal/app/service/auctionuser"
 	"ad-network/demand/internal/app/service/campaignauction/command"
 	"ad-network/demand/internal/domain"
 	"ad-network/demand/internal/infra/cache"
@@ -37,6 +38,29 @@ func create(ctx context.Context, b *eventbuslocal.Bus, msg eventbus.Message) (an
 	in, ok := msg.Meta[domain.MetaInput].(command.CreateInput)
 	if !ok {
 		return nil, errors.New("campaign_auction: bad input")
+	}
+	auction, err := db.Q.GetAuction(ctx, in.AuctionID)
+	if err != nil {
+		return nil, db.MapRead(err)
+	}
+	campaign, err := db.Q.GetCampaign(ctx, in.CampaignID)
+	if err != nil {
+		return nil, db.MapRead(err)
+	}
+	if auction.Format != campaign.Format || auction.PaymentModel != campaign.PaymentModel {
+		return nil, fmt.Errorf("%w: формат и модель оплаты должны совпадать", domain.ErrValidation)
+	}
+	if auction.IsPrivate {
+		if campaign.OwnerID == nil {
+			return nil, fmt.Errorf("%w: нет доступа к аукциону", domain.ErrValidation)
+		}
+		linked, err := auctionuser.Linked(ctx, in.AuctionID, *campaign.OwnerID)
+		if err != nil {
+			return nil, err
+		}
+		if !linked {
+			return nil, fmt.Errorf("%w: нет доступа к аукциону", domain.ErrValidation)
+		}
 	}
 	row, err := db.Q.CreateCampaignAuction(ctx, mapping.CreateCampaignAuctionParams{
 		AuctionID:  in.AuctionID,

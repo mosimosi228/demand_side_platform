@@ -38,6 +38,45 @@ func (q *Queries) CreateSource(ctx context.Context, arg CreateSourceParams) (*So
 	return &i, err
 }
 
+const deleteSource = `-- name: DeleteSource :one
+DELETE FROM sources
+WHERE id = $1
+RETURNING id, source_id, name, status, created_at, updated_at
+`
+
+func (q *Queries) DeleteSource(ctx context.Context, id uuid.UUID) (*Source, error) {
+	row := q.db.QueryRow(ctx, deleteSource, id)
+	var i Source
+	err := row.Scan(
+		&i.ID,
+		&i.SourceID,
+		&i.Name,
+		&i.Status,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return &i, err
+}
+
+const getSource = `-- name: GetSource :one
+SELECT id, source_id, name, status, created_at, updated_at FROM sources
+WHERE id = $1
+`
+
+func (q *Queries) GetSource(ctx context.Context, id uuid.UUID) (*Source, error) {
+	row := q.db.QueryRow(ctx, getSource, id)
+	var i Source
+	err := row.Scan(
+		&i.ID,
+		&i.SourceID,
+		&i.Name,
+		&i.Status,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return &i, err
+}
+
 const getSourceBySourceID = `-- name: GetSourceBySourceID :one
 SELECT id, source_id, name, status, created_at, updated_at FROM sources
 WHERE source_id = $1
@@ -45,6 +84,32 @@ WHERE source_id = $1
 
 func (q *Queries) GetSourceBySourceID(ctx context.Context, sourceID string) (*Source, error) {
 	row := q.db.QueryRow(ctx, getSourceBySourceID, sourceID)
+	var i Source
+	err := row.Scan(
+		&i.ID,
+		&i.SourceID,
+		&i.Name,
+		&i.Status,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return &i, err
+}
+
+const insertSource = `-- name: InsertSource :one
+INSERT INTO sources (source_id, name, status)
+VALUES ($1, $2, $3)
+RETURNING id, source_id, name, status, created_at, updated_at
+`
+
+type InsertSourceParams struct {
+	SourceID string     `json:"source_id"`
+	Name     string     `json:"name"`
+	Status   StatusType `json:"status"`
+}
+
+func (q *Queries) InsertSource(ctx context.Context, arg InsertSourceParams) (*Source, error) {
+	row := q.db.QueryRow(ctx, insertSource, arg.SourceID, arg.Name, arg.Status)
 	var i Source
 	err := row.Scan(
 		&i.ID,
@@ -104,6 +169,42 @@ type SetSourceStatusParams struct {
 
 func (q *Queries) SetSourceStatus(ctx context.Context, arg SetSourceStatusParams) (*Source, error) {
 	row := q.db.QueryRow(ctx, setSourceStatus, arg.ID, arg.Status)
+	var i Source
+	err := row.Scan(
+		&i.ID,
+		&i.SourceID,
+		&i.Name,
+		&i.Status,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return &i, err
+}
+
+const updateSource = `-- name: UpdateSource :one
+UPDATE sources
+SET source_id  = $2,
+    name       = $3,
+    status     = $4,
+    updated_at = NOW()
+WHERE id = $1
+RETURNING id, source_id, name, status, created_at, updated_at
+`
+
+type UpdateSourceParams struct {
+	ID       uuid.UUID  `json:"id"`
+	SourceID string     `json:"source_id"`
+	Name     string     `json:"name"`
+	Status   StatusType `json:"status"`
+}
+
+func (q *Queries) UpdateSource(ctx context.Context, arg UpdateSourceParams) (*Source, error) {
+	row := q.db.QueryRow(ctx, updateSource,
+		arg.ID,
+		arg.SourceID,
+		arg.Name,
+		arg.Status,
+	)
 	var i Source
 	err := row.Scan(
 		&i.ID,

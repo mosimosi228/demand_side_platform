@@ -12,19 +12,75 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countAttachableAuctions = `-- name: CountAttachableAuctions :one
+SELECT count(*) FROM auctions
+WHERE (
+    EXISTS (
+      SELECT 1 FROM campaigns_auctions
+      WHERE campaigns_auctions.campaign_id = $1
+        AND campaigns_auctions.auction_id = auctions.id
+    )
+    OR (
+      format = $2
+      AND payment_model = $3
+      AND (
+        NOT is_private
+        OR (
+          $4::uuid IS NOT NULL
+          AND EXISTS (
+            SELECT 1 FROM auction_users
+            WHERE auction_users.auction_id = auctions.id
+              AND auction_users.user_id = $4
+          )
+        )
+      )
+    )
+  )
+`
+
+type CountAttachableAuctionsParams struct {
+	CampaignID   uuid.UUID        `json:"campaign_id"`
+	Format       FormatType       `json:"format"`
+	PaymentModel PaymentModelType `json:"payment_model"`
+	OwnerID      *uuid.UUID       `json:"owner_id"`
+}
+
+func (q *Queries) CountAttachableAuctions(ctx context.Context, arg CountAttachableAuctionsParams) (uint64, error) {
+	row := q.db.QueryRow(ctx, countAttachableAuctions,
+		arg.CampaignID,
+		arg.Format,
+		arg.PaymentModel,
+		arg.OwnerID,
+	)
+	var count uint64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countAuctions = `-- name: CountAuctions :one
 SELECT count(*) FROM auctions
 WHERE ($1::text = '' OR COALESCE(title, '') ILIKE '%' || $1 || '%')
   AND ($2::text = '' OR status::text = $2)
   AND ($3::text = '' OR format::text = $3)
   AND ($4::text = '' OR type::text = $4)
+  AND (
+    $5::boolean
+    OR NOT is_private
+    OR EXISTS (
+      SELECT 1 FROM auction_users
+      WHERE auction_users.auction_id = auctions.id
+        AND auction_users.user_id = $6
+    )
+  )
 `
 
 type CountAuctionsParams struct {
-	Title    string `json:"title"`
-	Status   string `json:"status"`
-	Format   string `json:"format"`
-	DealType string `json:"deal_type"`
+	Title    string    `json:"title"`
+	Status   string    `json:"status"`
+	Format   string    `json:"format"`
+	DealType string    `json:"deal_type"`
+	SeeAll   bool      `json:"see_all"`
+	ViewerID uuid.UUID `json:"viewer_id"`
 }
 
 func (q *Queries) CountAuctions(ctx context.Context, arg CountAuctionsParams) (uint64, error) {
@@ -33,6 +89,8 @@ func (q *Queries) CountAuctions(ctx context.Context, arg CountAuctionsParams) (u
 		arg.Status,
 		arg.Format,
 		arg.DealType,
+		arg.SeeAll,
+		arg.ViewerID,
 	)
 	var count uint64
 	err := row.Scan(&count)
@@ -42,10 +100,10 @@ func (q *Queries) CountAuctions(ctx context.Context, arg CountAuctionsParams) (u
 const createAuction = `-- name: CreateAuction :one
 INSERT INTO auctions (
     title, format, type, status, floor_price, is_fixed_price,
-    payment_model, rate_window, rate_limit, categories
+    payment_model, rate_window, rate_limit, categories, is_private
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-RETURNING id, title, format, type, status, floor_price, is_fixed_price, payment_model, rate_window, rate_limit, categories, created_at, updated_at
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+RETURNING id, title, format, type, status, floor_price, is_fixed_price, payment_model, rate_window, rate_limit, categories, created_at, updated_at, is_private
 `
 
 type CreateAuctionParams struct {
@@ -59,6 +117,7 @@ type CreateAuctionParams struct {
 	RateWindow   int32             `json:"rate_window"`
 	RateLimit    int32             `json:"rate_limit"`
 	Categories   []IabCategoryType `json:"categories"`
+	IsPrivate    bool              `json:"is_private"`
 }
 
 func (q *Queries) CreateAuction(ctx context.Context, arg CreateAuctionParams) (*Auction, error) {
@@ -73,6 +132,7 @@ func (q *Queries) CreateAuction(ctx context.Context, arg CreateAuctionParams) (*
 		arg.RateWindow,
 		arg.RateLimit,
 		arg.Categories,
+		arg.IsPrivate,
 	)
 	var i Auction
 	err := row.Scan(
@@ -89,6 +149,7 @@ func (q *Queries) CreateAuction(ctx context.Context, arg CreateAuctionParams) (*
 		&i.Categories,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.IsPrivate,
 	)
 	return &i, err
 }
@@ -106,7 +167,7 @@ func (q *Queries) DeleteAuction(ctx context.Context, id uuid.UUID) (int64, error
 }
 
 const getAuction = `-- name: GetAuction :one
-SELECT id, title, format, type, status, floor_price, is_fixed_price, payment_model, rate_window, rate_limit, categories, created_at, updated_at FROM auctions
+SELECT id, title, format, type, status, floor_price, is_fixed_price, payment_model, rate_window, rate_limit, categories, created_at, updated_at, is_private FROM auctions
 WHERE id = $1
 `
 
@@ -127,35 +188,54 @@ func (q *Queries) GetAuction(ctx context.Context, id uuid.UUID) (*Auction, error
 		&i.Categories,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.IsPrivate,
 	)
 	return &i, err
 }
 
-const listAuctions = `-- name: ListAuctions :many
-SELECT id, title, format, type, status, floor_price, is_fixed_price, payment_model, rate_window, rate_limit, categories, created_at, updated_at FROM auctions
-WHERE ($1::text = '' OR COALESCE(title, '') ILIKE '%' || $1 || '%')
-  AND ($2::text = '' OR status::text = $2)
-  AND ($3::text = '' OR format::text = $3)
-  AND ($4::text = '' OR type::text = $4)
+const listAttachableAuctions = `-- name: ListAttachableAuctions :many
+SELECT id, title, format, type, status, floor_price, is_fixed_price, payment_model, rate_window, rate_limit, categories, created_at, updated_at, is_private FROM auctions
+WHERE (
+    EXISTS (
+      SELECT 1 FROM campaigns_auctions
+      WHERE campaigns_auctions.campaign_id = $1
+        AND campaigns_auctions.auction_id = auctions.id
+    )
+    OR (
+      format = $2
+      AND payment_model = $3
+      AND (
+        NOT is_private
+        OR (
+          $4::uuid IS NOT NULL
+          AND EXISTS (
+            SELECT 1 FROM auction_users
+            WHERE auction_users.auction_id = auctions.id
+              AND auction_users.user_id = $4
+          )
+        )
+      )
+    )
+  )
 ORDER BY created_at DESC, id DESC
 LIMIT $6 OFFSET $5
 `
 
-type ListAuctionsParams struct {
-	Title     string `json:"title"`
-	Status    string `json:"status"`
-	Format    string `json:"format"`
-	DealType  string `json:"deal_type"`
-	RowOffset int32  `json:"row_offset"`
-	RowLimit  int32  `json:"row_limit"`
+type ListAttachableAuctionsParams struct {
+	CampaignID   uuid.UUID        `json:"campaign_id"`
+	Format       FormatType       `json:"format"`
+	PaymentModel PaymentModelType `json:"payment_model"`
+	OwnerID      *uuid.UUID       `json:"owner_id"`
+	RowOffset    int32            `json:"row_offset"`
+	RowLimit     int32            `json:"row_limit"`
 }
 
-func (q *Queries) ListAuctions(ctx context.Context, arg ListAuctionsParams) ([]*Auction, error) {
-	rows, err := q.db.Query(ctx, listAuctions,
-		arg.Title,
-		arg.Status,
+func (q *Queries) ListAttachableAuctions(ctx context.Context, arg ListAttachableAuctionsParams) ([]*Auction, error) {
+	rows, err := q.db.Query(ctx, listAttachableAuctions,
+		arg.CampaignID,
 		arg.Format,
-		arg.DealType,
+		arg.PaymentModel,
+		arg.OwnerID,
 		arg.RowOffset,
 		arg.RowLimit,
 	)
@@ -180,10 +260,112 @@ func (q *Queries) ListAuctions(ctx context.Context, arg ListAuctionsParams) ([]*
 			&i.Categories,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.IsPrivate,
 		); err != nil {
 			return nil, err
 		}
 		items = append(items, &i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAuctions = `-- name: ListAuctions :many
+SELECT id, title, format, type, status, floor_price, is_fixed_price, payment_model, rate_window, rate_limit, categories, created_at, updated_at, is_private FROM auctions
+WHERE ($1::text = '' OR COALESCE(title, '') ILIKE '%' || $1 || '%')
+  AND ($2::text = '' OR status::text = $2)
+  AND ($3::text = '' OR format::text = $3)
+  AND ($4::text = '' OR type::text = $4)
+  AND (
+    $5::boolean
+    OR NOT is_private
+    OR EXISTS (
+      SELECT 1 FROM auction_users
+      WHERE auction_users.auction_id = auctions.id
+        AND auction_users.user_id = $6
+    )
+  )
+ORDER BY created_at DESC, id DESC
+LIMIT $8 OFFSET $7
+`
+
+type ListAuctionsParams struct {
+	Title     string    `json:"title"`
+	Status    string    `json:"status"`
+	Format    string    `json:"format"`
+	DealType  string    `json:"deal_type"`
+	SeeAll    bool      `json:"see_all"`
+	ViewerID  uuid.UUID `json:"viewer_id"`
+	RowOffset int32     `json:"row_offset"`
+	RowLimit  int32     `json:"row_limit"`
+}
+
+func (q *Queries) ListAuctions(ctx context.Context, arg ListAuctionsParams) ([]*Auction, error) {
+	rows, err := q.db.Query(ctx, listAuctions,
+		arg.Title,
+		arg.Status,
+		arg.Format,
+		arg.DealType,
+		arg.SeeAll,
+		arg.ViewerID,
+		arg.RowOffset,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []*Auction{}
+	for rows.Next() {
+		var i Auction
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.Format,
+			&i.Type,
+			&i.Status,
+			&i.FloorPrice,
+			&i.IsFixedPrice,
+			&i.PaymentModel,
+			&i.RateWindow,
+			&i.RateLimit,
+			&i.Categories,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.IsPrivate,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, &i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPrivateAuctionIDsByCampaign = `-- name: ListPrivateAuctionIDsByCampaign :many
+SELECT auctions.id FROM auctions
+INNER JOIN campaigns_auctions ON campaigns_auctions.auction_id = auctions.id
+WHERE campaigns_auctions.campaign_id = $1
+  AND auctions.is_private
+`
+
+func (q *Queries) ListPrivateAuctionIDsByCampaign(ctx context.Context, campaignID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listPrivateAuctionIDsByCampaign, campaignID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -203,9 +385,10 @@ SET title = $2,
     rate_window = $9,
     rate_limit = $10,
     categories = $11,
+    is_private = $12,
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, title, format, type, status, floor_price, is_fixed_price, payment_model, rate_window, rate_limit, categories, created_at, updated_at
+RETURNING id, title, format, type, status, floor_price, is_fixed_price, payment_model, rate_window, rate_limit, categories, created_at, updated_at, is_private
 `
 
 type UpdateAuctionParams struct {
@@ -220,6 +403,7 @@ type UpdateAuctionParams struct {
 	RateWindow   int32             `json:"rate_window"`
 	RateLimit    int32             `json:"rate_limit"`
 	Categories   []IabCategoryType `json:"categories"`
+	IsPrivate    bool              `json:"is_private"`
 }
 
 func (q *Queries) UpdateAuction(ctx context.Context, arg UpdateAuctionParams) (*Auction, error) {
@@ -235,6 +419,7 @@ func (q *Queries) UpdateAuction(ctx context.Context, arg UpdateAuctionParams) (*
 		arg.RateWindow,
 		arg.RateLimit,
 		arg.Categories,
+		arg.IsPrivate,
 	)
 	var i Auction
 	err := row.Scan(
@@ -251,6 +436,7 @@ func (q *Queries) UpdateAuction(ctx context.Context, arg UpdateAuctionParams) (*
 		&i.Categories,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.IsPrivate,
 	)
 	return &i, err
 }

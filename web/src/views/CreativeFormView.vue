@@ -3,18 +3,14 @@
     <PageHeader
       kicker="Объявление"
       :title="editing ? 'Объявление' : 'Новое объявление'"
-      subtitle="Креатив и настройки формата в одной форме."
+      subtitle="Объявление, которое увидит человек."
     >
-      <button v-if="editing && canPause(savedStatus)" type="button" class="btn btn-ghost btn-icon" :aria-label="pauseLabel(savedStatus)" :title="pauseLabel(savedStatus)" @click="pause">
-        <PauseIcon v-if="savedStatus === 'active'" class="h-4 w-4" />
-        <PlayIcon v-else class="h-4 w-4" />
-      </button>
       <router-link :to="`/campaigns/${campaignId}`" class="btn btn-ghost">К кампании</router-link>
     </PageHeader>
     <p v-if="loading" class="text-sm text-white/45">Загрузка…</p>
     <form v-else class="card grid gap-4" @submit.prevent="submit">
       <div class="grid items-end gap-4 sm:grid-cols-2">
-        <Field label="Статус" :hint="statusLocked ? 'Статус меняет модератор. Новое объявление уходит на модерацию.' : 'Активен и выключен можно переключать.'">
+        <Field label="Статус" :hint="statusHint">
           <select v-model="form.status" class="input" :disabled="statusLocked">
             <option v-for="item in statusOptions" :key="item" :value="item">{{ STATUS_LABEL[item] }}</option>
           </select>
@@ -62,7 +58,24 @@
           :duration="video.duration === '' ? null : Number(video.duration)"
           @meta="onVideoMeta"
         />
+        <p class="text-sm text-white/55">MIME {{ video.mime_types || 'появится из файла' }}</p>
         <div class="grid items-end gap-4 sm:grid-cols-2">
+          <Field label="Placement" hint="Где стоит видеореклама.">
+            <select v-model.number="video.placement" class="input" required>
+              <option v-for="item in VIDEO_PLACEMENTS" :key="item.id" :value="item.id">{{ item.name }}</option>
+            </select>
+          </Field>
+          <Field label="Linear" hint="В потоке видео или поверх него.">
+            <select v-model.number="video.linearity" class="input" required>
+              <option v-for="item in VIDEO_LINEAR" :key="item.id" :value="item.id">{{ item.name }}</option>
+            </select>
+          </Field>
+          <Field label="Start delay" hint="Секунды. 0 — до ролика.">
+            <input v-model.number="video.start_delay" class="input" type="number" step="1" required />
+          </Field>
+          <Field label="Pod" hint="Позиция ролика в подкасте.">
+            <input v-model.number="video.pod_seq" class="input" type="number" step="1" required />
+          </Field>
           <Field label="Skip, сек" hint="Через сколько секунд можно пропустить. 0 — сразу.">
             <input v-model.number="video.skip_after" class="input" type="number" min="0" required />
           </Field>
@@ -152,11 +165,10 @@ import axios from 'axios'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from 'vue-toast-notification'
-import { PauseIcon, PlayIcon } from '@heroicons/vue/24/outline'
 import { demand } from '@/api/demand'
 import type { Format, Status, TabBehavior } from '@/api/types'
 import { allowed } from '@/api/access'
-import { IAB_BANNER_SIZES, STATUS_LABEL, TAB_LABEL, TABS, adSizeKey, canPause, findAdSize, pauseLabel, pausedStatus, splitList, statusChoices } from '@/catalog'
+import { IAB_BANNER_SIZES, STATUS_LABEL, TAB_LABEL, TABS, VIDEO_LINEAR, VIDEO_PLACEMENTS, adSizeKey, findAdSize, splitList, statusChoices, statusFieldLocked } from '@/catalog'
 import NativeAssets from '@/components/campaign/NativeAssets.vue'
 import DateField from '@/components/DateField.vue'
 import Field from '@/components/Field.vue'
@@ -176,7 +188,13 @@ const editing = computed(() => route.path.endsWith('/edit') && Boolean(route.par
 const savedStatus = ref<Status>('moderated')
 const canModerate = computed(() => allowed('campaign.moderate_status'))
 const statusOptions = computed(() => statusChoices(editing.value ? savedStatus.value : '', canModerate.value, !editing.value))
-const statusLocked = computed(() => !editing.value || (!canModerate.value && savedStatus.value !== 'active' && savedStatus.value !== 'inactive'))
+const statusLocked = computed(() => statusFieldLocked(editing.value ? savedStatus.value : '', canModerate.value, !editing.value))
+const statusHint = computed(() => {
+  if (!editing.value) return 'Новое объявление уходит на модерацию.'
+  if (canModerate.value) return ''
+  if (savedStatus.value === 'active' || savedStatus.value === 'inactive') return 'Включить или выключить. На модерацию не отправляет.'
+  return 'Сохранение отправит на модерацию.'
+})
 
 const form = reactive({
   status: 'moderated' as Status,
@@ -194,6 +212,10 @@ const video = reactive({
   width: '',
   height: '',
   skip_after: 0,
+  placement: 1,
+  linearity: 1,
+  start_delay: 0,
+  pod_seq: 0,
   redirect_url: '',
   is_vpaid: false,
   pixels: '',
@@ -270,6 +292,10 @@ async function loadSettings(id: string) {
       video.width = row.width == null ? '' : String(row.width)
       video.height = row.height == null ? '' : String(row.height)
       video.skip_after = row.skip_after
+      video.placement = row.placement || 1
+      video.linearity = row.linearity || 1
+      video.start_delay = row.start_delay || 0
+      video.pod_seq = row.pod_seq || 0
       video.redirect_url = row.redirect_url || ''
       video.is_vpaid = row.is_vpaid
       video.pixels = lines(row.pixels)
@@ -334,6 +360,10 @@ async function saveSettings(id: string) {
       width: optionalNumber(video.width),
       height: optionalNumber(video.height),
       skip_after: video.skip_after,
+      placement: video.placement,
+      linearity: video.linearity,
+      start_delay: video.start_delay,
+      pod_seq: video.pod_seq,
       redirect_url: video.redirect_url.trim() || null,
       is_vpaid: video.is_vpaid,
       pixels: pixels(video.pixels),
@@ -367,23 +397,6 @@ async function saveSettings(id: string) {
   }
   settingsReady.value = true
   return true
-}
-
-async function pause() {
-  if (!editing.value || !canPause(savedStatus.value)) return
-  const next = pausedStatus(savedStatus.value)
-  const row = await demand.creatives.update(creativeId.value, {
-    campaign_id: campaignId.value,
-    status: next,
-    weight: form.weight,
-    start_at: form.start_at,
-    end_at: form.end_at,
-    target_url: form.target_url.trim(),
-    adomain: splitList(form.adomain),
-  })
-  savedStatus.value = row.status
-  form.status = row.status
-  toast.success(next === 'inactive' ? 'Креатив на паузе' : 'Креатив запущен', { position: 'top-right' })
 }
 
 async function submit() {

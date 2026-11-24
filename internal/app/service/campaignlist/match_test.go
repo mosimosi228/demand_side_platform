@@ -17,13 +17,13 @@ func TestWhitelistRequiresEveryType(t *testing.T) {
 	}, nil)
 	traffic := bidrequest.Traffic{SiteID: "site-b", SpotID: "spot-1"}
 
-	if bits := Allow([]uint32{7}, traffic, uuid.Nil); len(bits) != 1 {
+	if bits := Allow([]uint32{7}, traffic, domain.Source{}); len(bits) != 1 {
 		t.Fatalf("kept %#v", bits)
 	}
 
 	traffic.SpotID = ""
 
-	if bits := Allow([]uint32{7}, traffic, uuid.Nil); len(bits) != 0 {
+	if bits := Allow([]uint32{7}, traffic, domain.Source{}); len(bits) != 0 {
 		t.Fatalf("spot missing kept %#v", bits)
 	}
 }
@@ -36,8 +36,8 @@ func TestBlacklistWinsOverWhitelist(t *testing.T) {
 		domain.ListDomain: {"example.com"},
 	})
 	traffic := bidrequest.Traffic{Domain: "example.com"}
-	kept := Allow([]uint32{3}, traffic, uuid.Nil)
-	kept = Deny(kept, traffic, uuid.Nil)
+	kept := Allow([]uint32{3}, traffic, domain.Source{})
+	kept = Deny(kept, traffic, domain.Source{})
 
 	if len(kept) != 0 {
 		t.Fatalf("kept %#v", kept)
@@ -57,7 +57,7 @@ func TestIPFamilyDoesNotCross(t *testing.T) {
 
 	traffic := bidrequest.Traffic{IP: addr, HasIP: true}
 
-	if bits := Allow([]uint32{1}, traffic, uuid.Nil); len(bits) != 0 {
+	if bits := Allow([]uint32{1}, traffic, domain.Source{}); len(bits) != 0 {
 		t.Fatalf("ipv6 kept %#v", bits)
 	}
 }
@@ -69,11 +69,60 @@ func TestSourceListUsesDictionaryID(t *testing.T) {
 		domain.ListSource: {sourceID.String()},
 	}, nil)
 
-	if bits := Allow([]uint32{4}, bidrequest.Traffic{}, sourceID); len(bits) != 1 {
+	activeSrc := domain.Source{ID: sourceID, SourceID: "s1", Status: domain.StatusActive}
+	moderatedSrc := domain.Source{ID: sourceID, SourceID: "s1", Status: domain.StatusModerated}
+
+	if bits := Allow([]uint32{4}, bidrequest.Traffic{}, activeSrc); len(bits) != 1 {
 		t.Fatalf("kept %#v", bits)
 	}
 
-	if bits := Allow([]uint32{4}, bidrequest.Traffic{}, uuid.Nil); len(bits) != 0 {
+	if bits := Allow([]uint32{4}, bidrequest.Traffic{}, moderatedSrc); len(bits) != 0 {
+		t.Fatalf("moderated source kept %#v", bits)
+	}
+
+	if bits := Allow([]uint32{4}, bidrequest.Traffic{}, domain.Source{}); len(bits) != 0 {
 		t.Fatalf("missing source kept %#v", bits)
+	}
+
+	// Campaign without source list passes even with missing or moderated source.
+	if bits := Allow([]uint32{99}, bidrequest.Traffic{}, domain.Source{}); len(bits) != 1 {
+		t.Fatalf("campaign without source list dropped: %#v", bits)
+	}
+
+	// Blacklist drops source even if moderated.
+	Set(5, nil, map[domain.ListType][]string{
+		domain.ListSource: {sourceID.String()},
+	})
+	if bits := Deny([]uint32{5}, bidrequest.Traffic{}, moderatedSrc); len(bits) != 0 {
+		t.Fatalf("blacklisted source kept %#v", bits)
+	}
+}
+
+func TestBundleListSkipsInWebAndMatchesInApp(t *testing.T) {
+	Replace(nil)
+	Set(8, map[domain.ListType][]string{
+		domain.ListBundle: {"com.example.app"},
+	}, nil)
+
+	if bits := Allow([]uint32{8}, bidrequest.Traffic{}, domain.Source{}); len(bits) != 1 {
+		t.Fatalf("in-web skipped bundle whitelist: %#v", bits)
+	}
+
+	if bits := Allow([]uint32{8}, bidrequest.Traffic{Bundle: "com.other.app"}, domain.Source{}); len(bits) != 0 {
+		t.Fatalf("wrong bundle kept: %#v", bits)
+	}
+
+	if bits := Allow([]uint32{8}, bidrequest.Traffic{Bundle: "com.example.app"}, domain.Source{}); len(bits) != 1 {
+		t.Fatalf("matching bundle dropped: %#v", bits)
+	}
+
+	Set(9, nil, map[domain.ListType][]string{
+		domain.ListBundle: {"com.blocked.app"},
+	})
+	if bits := Deny([]uint32{9}, bidrequest.Traffic{}, domain.Source{}); len(bits) != 1 {
+		t.Fatalf("in-web hit empty bundle blacklist: %#v", bits)
+	}
+	if bits := Deny([]uint32{9}, bidrequest.Traffic{Bundle: "com.blocked.app"}, domain.Source{}); len(bits) != 0 {
+		t.Fatalf("blacklisted bundle kept: %#v", bits)
 	}
 }

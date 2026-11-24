@@ -6,19 +6,99 @@
     </PageHeader>
     <p v-else-if="loading" class="text-sm text-white/45">Загрузка…</p>
     <EmptyNote v-else-if="error">{{ error }}</EmptyNote>
-    <EmptyNote v-else>Аукцион не найден. В API нет чтения по id, список его не содержит.</EmptyNote>
+    <EmptyNote v-else>Аукцион не найден.</EmptyNote>
 
     <template v-if="auction">
-      <section class="card mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <nav v-if="canUpdate && auctionTabs.length > 1" class="mb-5 flex flex-wrap gap-2">
+        <button v-for="item in auctionTabs" :key="item.id" type="button" class="btn py-2 text-xs" :class="tab === item.id ? 'btn-primary' : 'btn-ghost'" @click="tab = item.id">
+          {{ item.label }}
+        </button>
+      </nav>
+
+      <form v-if="canUpdate && tab === 'general'" class="card mb-6 grid gap-4" @submit.prevent="save">
+        <Field label="Название">
+          <input v-model="form.title" class="input" maxlength="255" placeholder="Необязательно" />
+        </Field>
+        <div class="grid items-end gap-4 sm:grid-cols-2">
+          <Field label="Формат">
+            <select v-model="form.format" class="input" required>
+              <option v-for="item in FORMATS" :key="item" :value="item">{{ FORMAT_LABEL[item] }}</option>
+            </select>
+          </Field>
+          <Field label="Тип">
+            <select v-model="form.type" class="input" required>
+              <option v-for="item in AUCTION_TYPES" :key="item" :value="item">{{ TYPE_LABEL[item] }}</option>
+            </select>
+          </Field>
+          <Field label="Статус">
+            <select v-model="form.status" class="input" required>
+              <option v-for="item in STATUSES" :key="item" :value="item">{{ STATUS_LABEL[item] }}</option>
+            </select>
+          </Field>
+          <Field label="Оплата">
+            <select v-model="form.payment_model" class="input" required>
+              <option v-for="item in PAYMENTS" :key="item" :value="item">{{ PAYMENT_LABEL[item] }}</option>
+            </select>
+          </Field>
+          <Field label="Минимальная ставка">
+            <input v-model.number="form.floor_price" class="input" type="number" min="0" step="0.0001" required />
+          </Field>
+          <Field label="Окно частоты, сек">
+            <input v-model.number="form.rate_window" class="input" type="number" min="1" step="1" required />
+          </Field>
+          <Field label="Лимит в окне">
+            <input v-model.number="form.rate_limit" class="input" type="number" min="0" step="1" required />
+          </Field>
+          <label class="flex items-end gap-2 pb-2 text-sm text-white/80">
+            <input v-model="form.is_fixed_price" class="chk" type="checkbox" />
+            Фиксированная цена
+          </label>
+          <label class="flex items-end gap-2 pb-2 text-sm text-white/80">
+            <input v-model="form.is_private" class="chk" type="checkbox" />
+            Приватный
+          </label>
+        </div>
+        <Field label="Категории">
+          <CategorySelect v-model="form.categories" />
+        </Field>
+        <div class="flex justify-end">
+          <button class="btn btn-primary" :disabled="busy">{{ busy ? 'Сохранение…' : 'Сохранить' }}</button>
+        </div>
+      </form>
+      <section v-else-if="tab === 'general'" class="card mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Meta label="Тип" :value="TYPE_LABEL[auction.type]" />
         <Meta label="Оплата" :value="PAYMENT_LABEL[auction.payment_model]" />
-        <Meta label="Минимальная ставка" :value="`${auction.floor_price}${auction.is_fixed_price ? ' · фикс' : ''}`" />
-        <Meta label="Частота" :value="`${auction.rate_limit} / ${auction.rate_window}с`" />
         <Meta label="Категории" :value="categoryList(auction.categories)" />
-        <Meta label="Создан" :value="when(auction.created_at)" />
       </section>
 
-      <section class="mb-8">
+      <section v-if="tab === 'users'" class="space-y-4">
+        <form class="card grid items-end gap-3 sm:grid-cols-3" @submit.prevent="addUser">
+          <div class="sm:col-span-2">
+            <Field label="Пользователь">
+              <select v-model="userForm.user_id" class="input" required>
+                <option value="">Выберите человека</option>
+                <option v-for="person in people" :key="person.id" :value="person.id">{{ person.email || person.username }}</option>
+              </select>
+            </Field>
+          </div>
+          <button class="btn btn-primary" :disabled="busy || !userForm.user_id">Привязать</button>
+        </form>
+        <DataTable
+          ref="usersTable"
+          :key="auction.id"
+          :client="api"
+          :data-url="`/auctions/${auction.id}/users`"
+          :columns="userColumns"
+          :actions="userActions"
+          row-key="user_id"
+          empty-text="Никто не привязан."
+        >
+          <template #email="{ item }">{{ item.email || '—' }}</template>
+          <template #username="{ item }">{{ item.username || '—' }}</template>
+        </DataTable>
+      </section>
+
+      <section v-if="tab === 'general'" class="mb-8">
         <h2 class="mb-3 font-display text-xl">Кампании</h2>
         <DataTable
           ref="table"
@@ -44,7 +124,7 @@
         </DataTable>
       </section>
 
-      <section v-if="auction.format === 'native'">
+      <section v-if="tab === 'general' && auction.format === 'native'">
         <h2 class="mb-1 font-display text-xl">Коды нативных ассетов</h2>
         <p class="mb-3 max-w-2xl text-sm text-white/45">
           Коды меньше 500 общие и не удаляются. Код 500 и выше принадлежит этому аукциону.
@@ -96,14 +176,15 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from 'vue-toast-notification'
 import { allowed } from '@/api/access'
 import { api } from '@/api/client'
 import { demand, findAuction } from '@/api/demand'
-import type { Auction, Campaign, NativeAssetType, Person } from '@/api/types'
-import { ASSET_KINDS, FORMAT_LABEL, PAYMENT_LABEL, STATUS_LABEL, STATUSES, TYPE_LABEL, categoryList, titleOf, when } from '@/catalog'
+import type { Auction, AuctionKind, AuctionUser, Campaign, Format, NativeAssetType, PaymentModel, Person, Status } from '@/api/types'
+import { ASSET_KINDS, AUCTION_TYPES, FORMAT_LABEL, FORMATS, PAYMENT_LABEL, PAYMENTS, STATUS_LABEL, STATUSES, TYPE_LABEL, categoryList, titleOf } from '@/catalog'
+import CategorySelect from '@/components/CategorySelect.vue'
 import DataTable, { type Action, type Column, type FilterConfig } from '@/components/DataTable.vue'
 import EmptyNote from '@/components/EmptyNote.vue'
 import Field from '@/components/Field.vue'
@@ -114,6 +195,28 @@ import Meta from '@/components/Meta.vue'
 const route = useRoute()
 const router = useRouter()
 const canDelete = computed(() => allowed('auction.delete'))
+const canUpdate = computed(() => allowed('auction.update'))
+const form = reactive({
+  title: '',
+  format: 'display' as Format,
+  type: 'oa' as AuctionKind,
+  status: 'active' as Status,
+  payment_model: 'per_show' as PaymentModel,
+  floor_price: 0,
+  is_fixed_price: false,
+  rate_window: 60,
+  rate_limit: 0,
+  categories: [] as string[],
+  is_private: false,
+})
+const tab = ref<'general' | 'users'>('general')
+const userForm = reactive({ user_id: '' })
+const usersTable = ref<{ refresh: () => Promise<void> } | null>(null)
+const auctionTabs = computed(() => {
+  const list: { id: 'general' | 'users'; label: string }[] = [{ id: 'general', label: 'Общее' }]
+  if (canUpdate.value && auction.value?.is_private) list.push({ id: 'users', label: 'Пользователи' })
+  return list
+})
 const toast = useToast()
 const auction = ref<Auction | null>(null)
 const loading = ref(true)
@@ -150,6 +253,18 @@ const columns: Column[] = [
 const actions: Action<Campaign>[] = [
   { id: 'detach', label: 'Отвязать', class: 'btn-danger', handler: (item) => void detach(item.id) },
 ]
+const userColumns: Column[] = [
+  { key: 'email', header: 'Email' },
+  { key: 'username', header: 'Имя' },
+]
+const userActions: Action<AuctionUser>[] = [
+  {
+    id: 'unlink',
+    label: 'Отвязать',
+    class: 'btn-danger',
+    handler: (item) => void unlinkUser(item.user_id),
+  },
+]
 
 function open(item: Campaign) {
   router.push(`/campaigns/${item.id}`)
@@ -161,17 +276,60 @@ async function load() {
   try {
     const [found, userRows] = await Promise.all([
       findAuction(id.value),
-      seeAll.value ? demand.users.list().catch(() => [] as Person[]) : Promise.resolve([] as Person[]),
+      canUpdate.value || seeAll.value ? demand.users.list().catch(() => [] as Person[]) : Promise.resolve([] as Person[]),
     ])
     people.value = userRows
     auction.value = found
     if (!auction.value) return
+    fillForm(auction.value)
     if (auction.value.format === 'native') types.value = await demand.assetTypes.list(auction.value.id)
   } catch {
     error.value = 'Не удалось загрузить аукцион.'
     auction.value = null
   } finally {
     loading.value = false
+  }
+}
+
+function fillForm(row: Auction) {
+  form.title = row.title || ''
+  form.format = row.format
+  form.type = row.type
+  form.status = row.status
+  form.payment_model = row.payment_model
+  form.floor_price = row.floor_price
+  form.is_fixed_price = row.is_fixed_price
+  form.rate_window = row.rate_window
+  form.rate_limit = row.rate_limit
+  form.categories = [...(row.categories || [])]
+  form.is_private = row.is_private
+}
+
+async function save() {
+  if (!auction.value || !canUpdate.value) return
+  busy.value = true
+  try {
+    const row = await demand.auctions.update(auction.value.id, {
+      title: form.title.trim(),
+      format: form.format,
+      type: form.type,
+      status: form.status,
+      floor_price: form.floor_price,
+      is_fixed_price: form.is_fixed_price,
+      payment_model: form.payment_model,
+      rate_window: form.rate_window,
+      rate_limit: form.rate_limit,
+      categories: form.categories,
+      is_private: form.is_private,
+    })
+    auction.value = row
+    fillForm(row)
+    if (!row.is_private) tab.value = 'general'
+    if (row.format === 'native') types.value = await demand.assetTypes.list(row.id)
+    else types.value = []
+    toast.success('Аукцион сохранён', { position: 'top-right' })
+  } finally {
+    busy.value = false
   }
 }
 
@@ -210,6 +368,33 @@ async function remove() {
   await demand.auctions.remove(auction.value.id)
   router.push('/')
 }
+
+async function addUser() {
+  if (!auction.value || !userForm.user_id) return
+  busy.value = true
+  try {
+    await demand.auctions.addUser(auction.value.id, userForm.user_id)
+    userForm.user_id = ''
+    await usersTable.value?.refresh()
+    toast.success('Пользователь привязан', { position: 'top-right' })
+  } finally {
+    busy.value = false
+  }
+}
+
+async function unlinkUser(userId: string) {
+  if (!auction.value || !window.confirm('Отвязать пользователя? Кампании и креативы на этом аукционе будут заблокированы.')) return
+  await demand.auctions.removeUser(auction.value.id, userId)
+  await usersTable.value?.refresh()
+  toast.success('Пользователь отвязан', { position: 'top-right' })
+}
+
+watch(
+  () => auction.value?.is_private,
+  (value) => {
+    if (!value && tab.value === 'users') tab.value = 'general'
+  },
+)
 
 onMounted(load)
 </script>

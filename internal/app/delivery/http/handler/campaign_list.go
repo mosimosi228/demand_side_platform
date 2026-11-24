@@ -7,6 +7,8 @@ import (
 	"ad-network/demand/internal/app/delivery/http/request"
 	"ad-network/demand/internal/app/service/campaignlist/command"
 	"ad-network/demand/internal/app/service/campaignlist/query"
+	"ad-network/demand/internal/domain"
+	"ad-network/demand/internal/infra/db/maps"
 
 	"github.com/mosimosi228/kit/http_processor"
 )
@@ -23,13 +25,32 @@ func CreateCampaignList(w http.ResponseWriter, r *http.Request) {
 		answer.Err(w, r, err)
 		return
 	}
-	row, err := command.Create(r.Context(), command.CreateInput{
-		CampaignID: campaignID,
-		Kind:       req.Kind,
-		Type:       req.Type,
-		Value:      req.Value,
-	})
-	answer.SendCreated(w, r, row, err)
+	values := []string{req.Value}
+	if req.Type == string(mapping.CampaignListTypeIp) {
+		values, err = domain.CompressIPLines([]string{req.Value})
+		if err != nil {
+			answer.Err(w, r, err)
+			return
+		}
+		if len(values) == 0 {
+			answer.Err(w, r, domain.ErrValidation)
+			return
+		}
+	}
+	var row *mapping.CampaignList
+	for _, value := range values {
+		row, err = command.Create(r.Context(), command.CreateInput{
+			CampaignID: campaignID,
+			Kind:       req.Kind,
+			Type:       req.Type,
+			Value:      value,
+		})
+		if err != nil {
+			answer.Err(w, r, err)
+			return
+		}
+	}
+	answer.SendCreated(w, r, row, nil)
 }
 
 // ListCampaignLists returns list rows of a campaign.

@@ -74,6 +74,38 @@ func (q *Queries) GetNativeCreativeEventtracker(ctx context.Context, id uuid.UUI
 	return &i, err
 }
 
+const listAllNativeCreativeEventtrackers = `-- name: ListAllNativeCreativeEventtrackers :many
+SELECT id, creative_id, event, method, url, created_at FROM native_creative_eventtrackers
+ORDER BY creative_id, event, method, url
+`
+
+func (q *Queries) ListAllNativeCreativeEventtrackers(ctx context.Context) ([]*NativeCreativeEventtracker, error) {
+	rows, err := q.db.Query(ctx, listAllNativeCreativeEventtrackers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []*NativeCreativeEventtracker{}
+	for rows.Next() {
+		var i NativeCreativeEventtracker
+		if err := rows.Scan(
+			&i.ID,
+			&i.CreativeID,
+			&i.Event,
+			&i.Method,
+			&i.Url,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, &i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listNativeCreativeEventtrackers = `-- name: ListNativeCreativeEventtrackers :many
 SELECT id, creative_id, event, method, url, created_at FROM native_creative_eventtrackers
 WHERE creative_id = $1

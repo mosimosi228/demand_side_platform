@@ -62,10 +62,15 @@ func apiV1() http.Handler {
 			r.With(mws.RequirePermission("auction.create")).Post("/auctions", handler.CreateAuction)
 			r.With(mws.RequirePermission("auction.update")).Put("/auctions/{id}", handler.UpdateAuction)
 			r.With(mws.RequirePermission("auction.delete")).Delete("/auctions/{id}", handler.DeleteAuction)
+			r.With(mws.RequirePermission("auction.test")).Post("/auctions/{id}/test", handler.RunAuctionTest)
+			r.With(mws.RequirePermission("auction.update"), mws.Paginate).Get("/auctions/{id}/users", handler.ListAuctionUsers)
+			r.With(mws.RequirePermission("auction.update")).Post("/auctions/{id}/users", handler.AddAuctionUser)
+			r.With(mws.RequirePermission("auction.update")).Delete("/auctions/{id}/users/{user_id}", handler.RemoveAuctionUser)
 
 			r.Post("/campaigns", handler.CreateCampaign)
 			r.With(mws.Paginate).Get("/campaigns", handler.ListCampaigns)
 			r.Get("/campaigns/{id}", handler.GetCampaign)
+			r.Get("/campaigns/{id}/buy", handler.CheckCampaignBuy)
 			r.Put("/campaigns/{id}", handler.UpdateCampaign)
 			r.Delete("/campaigns/{id}", handler.DeleteCampaign)
 
@@ -79,6 +84,10 @@ func apiV1() http.Handler {
 			r.Delete("/campaign-limits/{id}", handler.DeleteCampaignLimit)
 
 			r.Get("/sources", handler.ListSources)
+			r.With(mws.RequirePermission("source.create")).Post("/sources", handler.CreateSource)
+			r.With(mws.RequirePermission("source.update")).Put("/sources/{id}", handler.UpdateSource)
+			r.With(mws.RequirePermission("source.delete")).Delete("/sources/{id}", handler.DeleteSource)
+			r.Get("/target-lists", handler.ListTargetLists)
 
 			r.Post("/campaign-lists", handler.CreateCampaignList)
 			r.Get("/campaign-lists", handler.ListCampaignLists)

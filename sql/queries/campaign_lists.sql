@@ -18,3 +18,7 @@ RETURNING campaign_id, kind, type, value;
 -- name: DeleteCampaignList :execrows
 DELETE FROM campaign_lists
 WHERE campaign_id = $1 AND kind = $2 AND type = $3 AND value = $4;
+
+-- name: DeleteCampaignListsByTypeValue :exec
+DELETE FROM campaign_lists
+WHERE type = $1 AND value = $2;

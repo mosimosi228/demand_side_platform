@@ -3,22 +3,35 @@ package native
 import (
 	"context"
 
+	"ad-network/demand/internal/app/service/auction/trace"
 	"ad-network/demand/internal/app/service/campaignlist"
 	"ad-network/demand/utils/bidrequest"
 )
 
 // Whitelist keeps campaigns that match every whitelist type.
-func Whitelist(_ context.Context, nativeAuction *Auction) error {
+func Whitelist(ctx context.Context, nativeAuction *Auction) error {
 	traffic := bidrequest.TrafficOf(nativeAuction.BidRequest)
-	nativeAuction.CampaignBits = campaignlist.Allow(nativeAuction.CampaignBits, traffic, nativeAuction.SourceID)
-
+	tr := trace.From(ctx)
+	before := nativeAuction.CampaignBits
+	nativeAuction.CampaignBits = campaignlist.Allow(before, traffic, nativeAuction.Source)
+	if tr != nil {
+		tr.DropMissing(before, nativeAuction.CampaignBits, func(bitID uint32) string {
+			return campaignlist.ExplainAllow(bitID, traffic, nativeAuction.Source)
+		})
+	}
 	return nil
 }
 
 // Blacklist drops campaigns that hit a blacklist value.
-func Blacklist(_ context.Context, nativeAuction *Auction) error {
+func Blacklist(ctx context.Context, nativeAuction *Auction) error {
 	traffic := bidrequest.TrafficOf(nativeAuction.BidRequest)
-	nativeAuction.CampaignBits = campaignlist.Deny(nativeAuction.CampaignBits, traffic, nativeAuction.SourceID)
-
+	tr := trace.From(ctx)
+	before := nativeAuction.CampaignBits
+	nativeAuction.CampaignBits = campaignlist.Deny(before, traffic, nativeAuction.Source)
+	if tr != nil {
+		tr.DropMissing(before, nativeAuction.CampaignBits, func(bitID uint32) string {
+			return campaignlist.ExplainDeny(bitID, traffic, nativeAuction.Source)
+		})
+	}
 	return nil
 }

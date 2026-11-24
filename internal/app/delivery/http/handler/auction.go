@@ -7,8 +7,10 @@ import (
 	"ad-network/demand/internal/app/delivery/http/answer"
 	"ad-network/demand/internal/app/delivery/http/mws"
 	"ad-network/demand/internal/app/delivery/http/request"
+	"ad-network/demand/internal/app/service/auction/access"
 	"ad-network/demand/internal/app/service/auction/command"
 	"ad-network/demand/internal/app/service/auction/query"
+	campaignquery "ad-network/demand/internal/app/service/campaign/query"
 	mapping "ad-network/demand/internal/infra/db/maps"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -38,6 +40,7 @@ func CreateAuction(w http.ResponseWriter, r *http.Request) {
 		RateWindow:   req.RateWindow,
 		RateLimit:    req.RateLimit,
 		Categories:   cats,
+		IsPrivate:    req.IsPrivate,
 	})
 	answer.SendCreated(w, r, row, err)
 }
@@ -45,11 +48,34 @@ func CreateAuction(w http.ResponseWriter, r *http.Request) {
 // ListAuctions returns a page of auctions.
 func ListAuctions(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
+	if raw := strings.TrimSpace(q.Get("attach_campaign_id")); raw != "" {
+		campaign, ok := readableCampaign(w, r, raw)
+		if !ok {
+			return
+		}
+		rows, total, err := query.ListAttachable(r.Context(), mws.Limit(r.Context()), mws.Offset(r.Context()), campaign)
+		if err != nil {
+			answer.Err(w, r, err)
+			return
+		}
+		answer.Page(w, r, rows, mws.Page(r.Context()), mws.Limit(r.Context()), total)
+		return
+	}
+	seeAll, ok := permit(w, r, "auction.update")
+	if !ok {
+		return
+	}
+	viewer, ok := ownerID(w, r)
+	if !ok {
+		return
+	}
 	rows, total, err := query.List(r.Context(), mws.Limit(r.Context()), mws.Offset(r.Context()), query.Filter{
 		Title:    strings.TrimSpace(q.Get("title")),
 		Status:   strings.TrimSpace(q.Get("status")),
 		Format:   strings.TrimSpace(q.Get("format")),
 		DealType: strings.TrimSpace(q.Get("type")),
+		SeeAll:   seeAll,
+		ViewerID: viewer,
 	})
 	if err != nil {
 		answer.Err(w, r, err)
@@ -70,7 +96,7 @@ func GetAuction(w http.ResponseWriter, r *http.Request) {
 		answer.Err(w, r, err)
 		return
 	}
-	row, err := query.Get(r.Context(), id)
+	row, err := access.Ensure(r.Context(), id)
 	if err != nil {
 		answer.Err(w, r, err)
 		return
@@ -113,6 +139,7 @@ func UpdateAuction(w http.ResponseWriter, r *http.Request) {
 			RateWindow:   req.RateWindow,
 			RateLimit:    req.RateLimit,
 			Categories:   cats,
+			IsPrivate:    req.IsPrivate,
 		},
 	})
 	if err != nil {
@@ -134,7 +161,41 @@ func DeleteAuction(w http.ResponseWriter, r *http.Request) {
 		answer.Err(w, r, err)
 		return
 	}
+	if _, err := access.Ensure(r.Context(), id); err != nil {
+		answer.Err(w, r, err)
+		return
+	}
 	answer.Removed(w, r, command.Delete(r.Context(), id))
+}
+
+func readableCampaign(w http.ResponseWriter, r *http.Request, raw string) (*mapping.Campaign, bool) {
+	id, err := parseUUID(raw)
+	if err != nil {
+		answer.Err(w, r, err)
+		return nil, false
+	}
+	seeAll, ok := permit(w, r, "campaign.see_all")
+	if !ok {
+		return nil, false
+	}
+	if seeAll {
+		row, err := campaignquery.GetAny(r.Context(), id)
+		if err != nil {
+			answer.Err(w, r, err)
+			return nil, false
+		}
+		return row, true
+	}
+	caller, ok := ownerID(w, r)
+	if !ok {
+		return nil, false
+	}
+	row, err := campaignquery.Get(r.Context(), id, caller)
+	if err != nil {
+		answer.Err(w, r, err)
+		return nil, false
+	}
+	return row, true
 }
 
 func textOf(s string) pgtype.Text {

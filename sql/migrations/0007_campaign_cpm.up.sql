@@ -1,0 +1,3 @@
+ALTER TABLE campaigns
+    ADD COLUMN IF NOT EXISTS cpm DOUBLE PRECISION NOT NULL DEFAULT 0.0
+        CONSTRAINT campaigns_cpm_check CHECK (cpm >= 0.0);

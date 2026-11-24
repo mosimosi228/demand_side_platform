@@ -1,4 +1,4 @@
-import type { AssetKind, Format, LimitType } from '@/api/types'
+import type { AssetKind, CampaignTarget, Format, LimitType } from '@/api/types'
 
 export const FORMATS: Format[] = ['url', 'video', 'native', 'display']
 export const AUCTION_TYPES = ['pmp', 'oa', 'pg'] as const
@@ -110,6 +110,11 @@ export function statusChoices(current: string, moderate: boolean, creating: bool
   return [current || 'moderated'] as const
 }
 
+export function statusFieldLocked(current: string, moderate: boolean, creating: boolean) {
+  if (creating || moderate) return creating
+  return current !== 'active' && current !== 'inactive'
+}
+
 export const STATUS_LABEL: Record<string, string> = {
   active: 'Активен',
   inactive: 'Выключен',
@@ -152,17 +157,28 @@ const ADDR: TargetOption[] = [
   { id: 1, name: 'IPv6' },
   { id: 0, name: 'IPv4' },
 ]
-const YES_NO: TargetOption[] = [
-  { id: 1, name: 'Да' },
-  { id: 0, name: 'Нет' },
+const INVENTORY: TargetOption[] = [
+  { id: 1, name: 'In-app' },
+  { id: 0, name: 'In-web' },
+]
+const ALL: Format[] = ['url', 'video', 'native', 'display']
+
+export const VIDEO_PLACEMENTS: TargetOption[] = [
+  { id: 1, name: 'Внутри видео' },
+  { id: 2, name: 'В баннере' },
+  { id: 3, name: 'В статье' },
+  { id: 4, name: 'В ленте' },
+  { id: 5, name: 'На весь экран' },
 ]
 
-const ALL: Format[] = ['url', 'video', 'native', 'display']
+export const VIDEO_LINEAR: TargetOption[] = [
+  { id: 1, name: 'Linear' },
+  { id: 2, name: 'Non-linear' },
+]
 const NONE: TargetOption[] = []
 
 export const TARGET_DIMENSIONS: TargetDimension[] = [
   { key: 'country', label: 'Страна', hint: 'Гео по стране', formats: ALL, options: NONE },
-  { key: 'region', label: 'Регион', hint: 'Регион внутри страны', formats: ALL, options: NONE },
   { key: 'isp', label: 'ISP', hint: 'Интернет-провайдер', formats: ALL, options: NONE },
   { key: 'carrier', label: 'Оператор', hint: 'Мобильный оператор', formats: ALL, options: NONE },
   { key: 'is_mobile_network', label: 'Тип сети', hint: 'Мобильная сеть или Wi‑Fi / провод', formats: ALL, options: NET },
@@ -186,50 +202,8 @@ export const TARGET_DIMENSIONS: TargetDimension[] = [
   { key: 'device_model', label: 'Модель', hint: 'Модель устройства', formats: ALL, options: NONE },
   { key: 'device_lang', label: 'Язык', hint: 'Язык устройства', formats: ALL, options: NONE },
   { key: 'is_ipv6', label: 'IPv6', hint: 'IPv6 или IPv4', formats: ALL, options: ADDR },
+  { key: 'is_in_app', label: 'In-app / In-web', hint: 'Пусто — и приложения, и сайты', formats: ALL, options: INVENTORY },
   { key: 'client_version', label: 'Версия браузера', hint: 'Версия клиента', formats: ALL, options: NONE },
-  { key: 'categories', label: 'Категория площадки', hint: 'IAB-категория сайта или приложения', formats: ALL, options: NONE },
-  {
-    key: 'placement',
-    label: 'Placement',
-    hint: 'Где стоит видеореклама',
-    formats: ['video'],
-    options: [
-      { id: 1, name: 'Внутри видео' },
-      { id: 2, name: 'В баннере' },
-      { id: 3, name: 'В статье' },
-      { id: 4, name: 'В ленте' },
-      { id: 5, name: 'На весь экран' },
-    ],
-  },
-  {
-    key: 'linearity',
-    label: 'Linear',
-    hint: 'В потоке видео или поверх него',
-    formats: ['video'],
-    options: [
-      { id: 1, name: 'Linear' },
-      { id: 2, name: 'Non-linear' },
-    ],
-  },
-  { key: 'startdelay', label: 'Start delay', hint: 'До ролика, в середине или после', formats: ['video'], options: NONE },
-  {
-    key: 'playbackmethod',
-    label: 'Playback',
-    hint: 'Автозапуск или по клику',
-    formats: ['video'],
-    options: [
-      { id: 1, name: 'Сам, со звуком' },
-      { id: 2, name: 'Сам, без звука' },
-      { id: 3, name: 'После нажатия' },
-      { id: 4, name: 'Когда наводят мышку' },
-    ],
-  },
-  { key: 'protocols', label: 'Протоколы', hint: 'VAST и другие протоколы плеера', formats: ['video'], options: NONE },
-  { key: 'api', label: 'API плеера', hint: 'VPAID, OMID и другие API', formats: ['video'], options: NONE },
-  { key: 'mimes', label: 'MIME', hint: 'Формат видеофайла', formats: ['video'], options: NONE },
-  { key: 'podseq', label: 'Pod', hint: 'Позиция ролика в подкасте', formats: ['video'], options: NONE },
-  { key: 'skippable', label: 'Skip', hint: 'Ролик можно пропустить', formats: ['video'], options: YES_NO },
-  { key: 'rewarded', label: 'Rewarded', hint: 'За просмотр дают награду', formats: ['video'], options: YES_NO },
   {
     key: 'context',
     label: 'Context',
@@ -259,12 +233,20 @@ export function targetDimensions(format: Format): TargetDimension[] {
   return TARGET_DIMENSIONS.filter((item) => item.formats.includes(format))
 }
 
+export function campaignBuysInApp(targets: CampaignTarget[] | undefined): boolean {
+  const rows = (targets || []).filter((item) => item.dimension === 'is_in_app')
+  if (!rows.length) return true
+  const excluded = rows.filter((item) => item.is_exclude)
+  if (excluded.length) return !excluded.some((item) => item.target_flag === 1)
+  return rows.some((item) => item.target_flag === 1)
+}
+
 export const LIST_TYPES: { key: string; label: string; hint: string; placeholder: string }[] = [
   {
     key: 'ip',
     label: 'IP',
-    hint: 'IP или диапазон, каждый с новой строки.',
-    placeholder: '1.2.3.4 или 10.0.0.0/8',
+    hint: 'IP, CIDR или диапазон a-b, каждый с новой строки. Диапазоны сжимаются в CIDR.',
+    placeholder: '1.2.3.4 или 10.0.0.0-10.0.0.255',
   },
   {
     key: 'site',
@@ -290,6 +272,12 @@ export const LIST_TYPES: { key: string; label: string; hint: string; placeholder
     hint: 'source_id из словаря.',
     placeholder: 'source_id',
   },
+  {
+    key: 'bundle',
+    label: 'Bundle',
+    hint: 'Идентификатор приложения (app.bundle), каждый с новой строки. Только для in-app.',
+    placeholder: 'com.example.app',
+  },
 ]
 
 export const LIMIT_LABEL: Record<string, string> = {
@@ -311,6 +299,11 @@ export const EVENT_LABEL: Record<number, string> = {
 export const METHOD_LABEL: Record<number, string> = {
   1: '1 · image',
   2: '2 · js',
+}
+
+export function money(value: number | null | undefined): string {
+  const amount = Number(value)
+  return `${(Number.isFinite(amount) ? amount : 0).toFixed(3)}$`
 }
 
 export function titleOf(title: string | null | undefined, fallback = 'Без названия'): string {

@@ -1,6 +1,6 @@
 <template>
   <div class="mx-auto max-w-3xl">
-    <PageHeader kicker="Аукцион" title="Новый аукцион" subtitle="Пустые категории сохраняются как IAB25-3.">
+    <PageHeader kicker="Аукцион" title="Новый аукцион" subtitle="Слот инвентаря: кампании соревнуются за показ.">
       <router-link to="/" class="btn btn-ghost">К списку</router-link>
     </PageHeader>
     <form class="card grid gap-4" @submit.prevent="submit">
@@ -37,10 +37,14 @@
         <Field label="Лимит в окне">
           <input v-model.number="form.rate_limit" class="input" type="number" min="0" step="1" required />
         </Field>
-        <label class="flex items-end gap-2 pb-2 text-sm text-white/80">
-          <input v-model="form.is_fixed_price" class="chk" type="checkbox" />
-          Фиксированная цена
-        </label>
+          <label class="flex items-end gap-2 pb-2 text-sm text-white/80">
+            <input v-model="form.is_fixed_price" class="chk" type="checkbox" />
+            Фиксированная цена
+          </label>
+          <label class="flex items-end gap-2 pb-2 text-sm text-white/80">
+            <input v-model="form.is_private" class="chk" type="checkbox" />
+            Приватный
+          </label>
       </div>
       <Field label="Категории">
         <CategorySelect v-model="form.categories" />
@@ -76,6 +80,7 @@ const form = reactive({
   rate_window: 60,
   rate_limit: 0,
   categories: [] as string[],
+  is_private: false,
 })
 
 async function submit() {
@@ -92,6 +97,7 @@ async function submit() {
       rate_window: form.rate_window,
       rate_limit: form.rate_limit,
       categories: form.categories,
+      is_private: form.is_private,
     })
     toast.success('Аукцион создан', { position: 'top-right' })
     router.push(`/auctions/${row.id}`)

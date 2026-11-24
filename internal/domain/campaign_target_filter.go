@@ -1,15 +1,15 @@
 package domain
 
-// CampaignBit is a campaign bit placed into one format index.
-// Format is url, video, native or display.
+// CampaignBit — бит кампании в индексе одного формата.
+// Format — url, video, native или display.
 type CampaignBit struct {
 	BitID  uint32
 	Format string
 }
 
-// CampaignTarget is one include or exclude edge of a campaign.
-// TargetFlag is a dictionary id. For a boolean dimension it is 0 (no) or 1 (yes).
-// Dimension belongs to the campaign format: a video target is not a display target.
+// CampaignTarget — одно включение или исключение кампании.
+// TargetFlag — id справочника. У булева измерения это 0 (нет) или 1 (да).
+// Dimension принадлежит формату кампании: видео-таргет не является таргетом баннера.
 type CampaignTarget struct {
 	BitID      uint32
 	Dimension  string
@@ -17,12 +17,11 @@ type CampaignTarget struct {
 	IsExclude  bool
 }
 
-// BidRequestFacts are the traffic facts shared by every format.
-// A zero id means that fact did not arrive. Dictionary ids start at 1.
-// IsMobileNetwork and IsIPv6 are always known: false is a real value, not "missing".
+// BidRequestFacts — факты трафика, общие для всех форматов.
+// Нулевой id значит, что факта не было. Id справочника начинается с 1.
+// IsMobileNetwork, IsIPv6 и IsInApp известны всегда: false — настоящее значение, не «нет данных».
 type BidRequestFacts struct {
 	Country         uint64
-	Region          uint64
 	ISP             uint64
 	Carrier         uint64
 	IsMobileNetwork bool
@@ -32,46 +31,37 @@ type BidRequestFacts struct {
 	DeviceModel     uint64
 	DeviceLang      uint64
 	IsIPv6          bool
+	IsInApp         bool
 	ClientVersion   uint64
-	Category        uint64
 }
 
-// URLBidRequestFacts are the facts of a url impression.
+// URLBidRequestFacts — факты url-показа.
 type URLBidRequestFacts struct {
 	BidRequestFacts
 }
 
-// VideoBidRequestFacts are the facts of a video impression.
+// VideoBidRequestFacts — факты видео-показа.
+// Placement, Linear, Start delay, Pod и Skip относятся к креативу, не к таргетам кампании.
 type VideoBidRequestFacts struct {
 	BidRequestFacts
-	Placement      uint64
-	Linearity      uint64
-	StartDelay     uint64
-	PlaybackMethod uint64
-	Protocols      uint64
-	API            uint64
-	Mimes          uint64
-	PodSeq         uint64
-	Skippable      bool
-	Rewarded       bool
 }
 
-// NativeBidRequestFacts are the facts of a native impression.
-// Asset codes, image aspect and native version come from the creative, not from campaign targets.
+// NativeBidRequestFacts — факты нативного показа.
+// Коды ассетов, пропорция картинки и версия native берутся из креатива, не из таргетов кампании.
 type NativeBidRequestFacts struct {
 	BidRequestFacts
 	Context       uint64
 	PlacementType uint64
 }
 
-// DisplayBidRequestFacts are the facts of a display impression.
-// Banner type, MIME and size come from the creative, not from campaign targets.
+// DisplayBidRequestFacts — факты баннерного показа.
+// Тип баннера, MIME и размер берутся из креатива, не из таргетов кампании.
 type DisplayBidRequestFacts struct {
 	BidRequestFacts
 }
 
-// CampaignTargetFilter selects campaign bits by their targets.
-// Each format has its own target set.
+// CampaignTargetFilter отбирает биты кампаний по их таргетам.
+// У каждого формата свой набор таргетов.
 type CampaignTargetFilter interface {
 	Init(campaigns []CampaignBit, targets []CampaignTarget)
 	MatchURL(facts URLBidRequestFacts) []uint32

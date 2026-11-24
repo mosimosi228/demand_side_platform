@@ -7,4 +7,9 @@ func init() {
 	Add(FilterRequestTargets)
 	Add(Whitelist)
 	Add(Blacklist)
+	Add(FilterCampaigns)
+	Add(FilterCreatives)
+	Add(FilterCPM)
+	Add(Draw)
+	Add(BuildBid)
 }

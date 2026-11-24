@@ -70,6 +70,35 @@ func (q *Queries) GetNativeCreativeSettings(ctx context.Context, creativeID uuid
 	return &i, err
 }
 
+const listAllNativeCreativeSettings = `-- name: ListAllNativeCreativeSettings :many
+SELECT creative_id, native_version, link_url, clicktrackers FROM native_creative_settings
+`
+
+func (q *Queries) ListAllNativeCreativeSettings(ctx context.Context) ([]*NativeCreativeSetting, error) {
+	rows, err := q.db.Query(ctx, listAllNativeCreativeSettings)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []*NativeCreativeSetting{}
+	for rows.Next() {
+		var i NativeCreativeSetting
+		if err := rows.Scan(
+			&i.CreativeID,
+			&i.NativeVersion,
+			&i.LinkUrl,
+			&i.Clicktrackers,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, &i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateNativeCreativeSettings = `-- name: UpdateNativeCreativeSettings :one
 UPDATE native_creative_settings
 SET native_version = $2,

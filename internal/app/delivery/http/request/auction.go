@@ -12,6 +12,18 @@ type CreateAuction struct {
 	RateWindow   int32    `json:"rate_window" validate:"required,gte=1"`
 	RateLimit    int32    `json:"rate_limit" validate:"gte=0"`
 	Categories   []string `json:"categories" validate:"dive,oneof=IAB24 IAB25-3 IAB19 IAB18 IAB17 IAB16 IAB15 IAB14 IAB13 IAB12 IAB9 IAB8 IAB7 IAB3 IAB2"`
+	IsPrivate    bool     `json:"is_private"`
+}
+
+// AddAuctionUser binds a person to a private auction.
+type AddAuctionUser struct {
+	UserID string `json:"user_id" validate:"required,uuid4"`
+}
+
+// AuctionUserPath is the auction and person on the users collection.
+type AuctionUserPath struct {
+	ID     string `param:"id" validate:"required,uuid4"`
+	UserID string `param:"user_id" validate:"required,uuid4"`
 }
 
 // DeleteAuction is the path id of an auction.

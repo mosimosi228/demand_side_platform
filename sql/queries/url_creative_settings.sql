@@ -7,6 +7,9 @@ RETURNING *;
 SELECT * FROM url_creative_settings
 WHERE creative_id = $1;
 
+-- name: ListAllURLCreativeSettings :many
+SELECT * FROM url_creative_settings;
+
 -- name: UpdateURLCreativeSettings :one
 UPDATE url_creative_settings
 SET redirect_url = $2,

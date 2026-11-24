@@ -112,6 +112,67 @@ func (q *Queries) GetNativeCreativeAsset(ctx context.Context, id uuid.UUID) (*Na
 	return &i, err
 }
 
+const listAllNativeCreativeAssets = `-- name: ListAllNativeCreativeAssets :many
+SELECT a.id, a.creative_id, a.asset_type_id, a.kind, a.position, a.required,
+       a.text_value, a.number_value, a.image_url, a.image_width, a.image_height,
+       a.mime_type, a.vast_url, t.code AS asset_code
+FROM native_creative_assets a
+JOIN native_asset_types t ON t.id = a.asset_type_id
+ORDER BY a.creative_id, a.position, a.id
+`
+
+type ListAllNativeCreativeAssetsRow struct {
+	ID          uuid.UUID       `json:"id"`
+	CreativeID  uuid.UUID       `json:"creative_id"`
+	AssetTypeID uuid.UUID       `json:"asset_type_id"`
+	Kind        NativeAssetKind `json:"kind"`
+	Position    int32           `json:"position"`
+	Required    bool            `json:"required"`
+	TextValue   *string         `json:"text_value"`
+	NumberValue pgtype.Numeric  `json:"number_value"`
+	ImageUrl    *string         `json:"image_url"`
+	ImageWidth  pgtype.Int4     `json:"image_width"`
+	ImageHeight pgtype.Int4     `json:"image_height"`
+	MimeType    *string         `json:"mime_type"`
+	VastUrl     *string         `json:"vast_url"`
+	AssetCode   int32           `json:"asset_code"`
+}
+
+func (q *Queries) ListAllNativeCreativeAssets(ctx context.Context) ([]*ListAllNativeCreativeAssetsRow, error) {
+	rows, err := q.db.Query(ctx, listAllNativeCreativeAssets)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []*ListAllNativeCreativeAssetsRow{}
+	for rows.Next() {
+		var i ListAllNativeCreativeAssetsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CreativeID,
+			&i.AssetTypeID,
+			&i.Kind,
+			&i.Position,
+			&i.Required,
+			&i.TextValue,
+			&i.NumberValue,
+			&i.ImageUrl,
+			&i.ImageWidth,
+			&i.ImageHeight,
+			&i.MimeType,
+			&i.VastUrl,
+			&i.AssetCode,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, &i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listNativeCreativeAssets = `-- name: ListNativeCreativeAssets :many
 SELECT id, creative_id, asset_type_id, kind, position, required, text_value, number_value, image_url, image_width, image_height, mime_type, vast_url, created_at, updated_at FROM native_creative_assets
 WHERE creative_id = $1

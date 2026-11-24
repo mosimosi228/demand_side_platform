@@ -143,10 +143,12 @@ type Auction struct {
 type Campaign struct {
 	BitID      uint32
 	ID         uuid.UUID
+	Title      string
 	Format     Format
 	Status     Status
 	Payment    Payment
 	Rotation   Rotation
+	CPM        float64
 	Categories Categories
 	Limits     Limits
 	URL        []URLCreative
@@ -184,6 +186,10 @@ type VideoCreative struct {
 	Width       int32
 	Height      int32
 	SkipAfter   int32
+	Placement   int32
+	Linearity   int32
+	StartDelay  int32
+	PodSeq      int32
 	RedirectURL string
 	VPAID       bool
 	Pixels      []byte

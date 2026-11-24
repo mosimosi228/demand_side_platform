@@ -1,6 +1,8 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { ensureMe, allowed } from '@/api/access'
+import { ensureMe, allowed, allowedAny } from '@/api/access'
 import { session } from '@/api/session'
+
+const SOURCE_PERMISSIONS = ['source.create', 'source.update', 'source.delete']
 
 const router = createRouter({
   history: createWebHistory(),
@@ -13,15 +15,22 @@ const router = createRouter({
       children: [
         { path: '', component: () => import('@/views/AuctionsView.vue') },
         { path: 'auctions/new', component: () => import('@/views/AuctionFormView.vue'), meta: { permission: 'auction.create' } },
-        { path: 'auctions/:id/edit', component: () => import('@/views/AuctionFormView.vue'), meta: { permission: 'auction.update' } },
+        {
+          path: 'auctions/:id/edit',
+          component: () => import('@/views/AuctionDetailView.vue'),
+          meta: { permission: 'auction.update' },
+          beforeEnter: (to) => `/auctions/${String(to.params.id)}`,
+        },
         { path: 'auctions/:id', component: () => import('@/views/AuctionDetailView.vue') },
         { path: 'campaigns', component: () => import('@/views/CampaignsView.vue') },
         { path: 'campaigns/new', component: () => import('@/views/CampaignFormView.vue') },
         { path: 'campaigns/:id/edit', component: () => import('@/views/CampaignDetailView.vue') },
         { path: 'campaigns/:id', component: () => import('@/views/CampaignDetailView.vue') },
+        { path: 'auction-test', component: () => import('@/views/AuctionTestView.vue'), meta: { permission: 'auction.test' } },
         { path: 'campaigns/:campaignId/creatives/new', component: () => import('@/views/CreativeFormView.vue') },
         { path: 'campaigns/:campaignId/creatives/:id/edit', component: () => import('@/views/CreativeFormView.vue') },
         { path: 'campaigns/:campaignId/creatives/:id', component: () => import('@/views/CreativeDetailView.vue') },
+        { path: 'sources', component: () => import('@/views/SourcesView.vue'), meta: { permissionsAny: SOURCE_PERMISSIONS } },
       ],
     },
   ],
@@ -36,6 +45,8 @@ router.beforeEach(async (to) => {
   await ensureMe()
   const permission = to.meta.permission
   if (typeof permission === 'string' && !allowed(permission)) return '/'
+  const permissionsAny = to.meta.permissionsAny
+  if (Array.isArray(permissionsAny) && !allowedAny(...permissionsAny.map(String))) return '/'
   return true
 })
 
