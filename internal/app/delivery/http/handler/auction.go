@@ -13,6 +13,7 @@ import (
 	campaignquery "ad-network/demand/internal/app/service/campaign/query"
 	mapping "ad-network/demand/internal/infra/db/maps"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/mosimosi228/kit/http_processor"
 )
@@ -29,6 +30,11 @@ func CreateAuction(w http.ResponseWriter, r *http.Request) {
 		answer.Err(w, r, err)
 		return
 	}
+	ext, err := externalIDFor(r, req.ExternalID, nil)
+	if err != nil {
+		answer.Err(w, r, err)
+		return
+	}
 	row, err := command.Create(r.Context(), command.CreateInput{
 		Title:        textOf(req.Title),
 		Format:       mapping.FormatType(req.Format),
@@ -41,8 +47,9 @@ func CreateAuction(w http.ResponseWriter, r *http.Request) {
 		RateLimit:    req.RateLimit,
 		Categories:   cats,
 		IsPrivate:    req.IsPrivate,
+		ExternalID:   ext,
 	})
-	answer.SendCreated(w, r, row, err)
+	answer.SendCreated(w, r, viewAuction(r, row), err)
 }
 
 // ListAuctions возвращает страницу аукционов.
@@ -58,7 +65,7 @@ func ListAuctions(w http.ResponseWriter, r *http.Request) {
 			answer.Err(w, r, err)
 			return
 		}
-		answer.Page(w, r, rows, mws.Page(r.Context()), mws.Limit(r.Context()), total)
+		answer.Page(w, r, viewAuctions(r, rows), mws.Page(r.Context()), mws.Limit(r.Context()), total)
 		return
 	}
 	seeAll, ok := permit(w, r, "auction.update")
@@ -81,7 +88,7 @@ func ListAuctions(w http.ResponseWriter, r *http.Request) {
 		answer.Err(w, r, err)
 		return
 	}
-	answer.Page(w, r, rows, mws.Page(r.Context()), mws.Limit(r.Context()), total)
+	answer.Page(w, r, viewAuctions(r, rows), mws.Page(r.Context()), mws.Limit(r.Context()), total)
 }
 
 // GetAuction возвращает один аукцион.
@@ -101,7 +108,7 @@ func GetAuction(w http.ResponseWriter, r *http.Request) {
 		answer.Err(w, r, err)
 		return
 	}
-	answer.JSON(w, r, row)
+	answer.JSON(w, r, viewAuction(r, row))
 }
 
 // UpdateAuction заменяет аукцион.
@@ -126,6 +133,16 @@ func UpdateAuction(w http.ResponseWriter, r *http.Request) {
 		answer.Err(w, r, err)
 		return
 	}
+	current, err := access.Ensure(r.Context(), id)
+	if err != nil {
+		answer.Err(w, r, err)
+		return
+	}
+	ext, err := externalIDFor(r, req.ExternalID, current.ExternalID)
+	if err != nil {
+		answer.Err(w, r, err)
+		return
+	}
 	row, err := command.Update(r.Context(), command.UpdateInput{
 		ID: id,
 		CreateInput: command.CreateInput{
@@ -140,13 +157,14 @@ func UpdateAuction(w http.ResponseWriter, r *http.Request) {
 			RateLimit:    req.RateLimit,
 			Categories:   cats,
 			IsPrivate:    req.IsPrivate,
+			ExternalID:   ext,
 		},
 	})
 	if err != nil {
 		answer.Err(w, r, err)
 		return
 	}
-	answer.JSON(w, r, row)
+	answer.JSON(w, r, viewAuction(r, row))
 }
 
 // DeleteAuction удаляет аукцион.
@@ -203,6 +221,51 @@ func textOf(s string) pgtype.Text {
 		return pgtype.Text{}
 	}
 	return pgtype.Text{String: s, Valid: true}
+}
+
+type auctionView struct {
+	*mapping.Auction
+	ExternalID *uuid.UUID `json:"external_id,omitempty"`
+}
+
+func isAdmin(r *http.Request) bool {
+	user, ok := mws.UserFromContext(r.Context())
+	return ok && user.Role == "admin"
+}
+
+func viewAuction(r *http.Request, row *mapping.Auction) *auctionView {
+	if row == nil {
+		return nil
+	}
+	if isAdmin(r) {
+		return &auctionView{Auction: row, ExternalID: row.ExternalID}
+	}
+	cp := *row
+	cp.ExternalID = nil
+	return &auctionView{Auction: &cp}
+}
+
+func viewAuctions(r *http.Request, rows []*mapping.Auction) []*auctionView {
+	out := make([]*auctionView, len(rows))
+	for i, row := range rows {
+		out[i] = viewAuction(r, row)
+	}
+	return out
+}
+
+func externalIDFor(r *http.Request, raw string, keep *uuid.UUID) (*uuid.UUID, error) {
+	if !isAdmin(r) {
+		return keep, nil
+	}
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil, nil
+	}
+	id, err := uuid.Parse(raw)
+	if err != nil || id == uuid.Nil {
+		return nil, errValidation("external_id")
+	}
+	return &id, nil
 }
 
 func categories(raw []string) ([]mapping.IabCategoryType, error) {

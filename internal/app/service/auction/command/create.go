@@ -8,6 +8,7 @@ import (
 	"ad-network/demand/internal/app/bus"
 	"ad-network/demand/internal/domain"
 	"ad-network/demand/internal/infra/db/maps"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/mosimosi228/kit/eventbus"
 )
@@ -25,6 +26,7 @@ type CreateInput struct {
 	RateLimit    int32
 	Categories   []mapping.IabCategoryType
 	IsPrivate    bool
+	ExternalID   *uuid.UUID
 }
 
 // Create сохраняет аукцион и возвращает строку.

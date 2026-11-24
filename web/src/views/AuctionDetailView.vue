@@ -19,6 +19,9 @@
         <Field label="Название">
           <input v-model="form.title" class="input" maxlength="255" placeholder="Необязательно" />
         </Field>
+        <Field v-if="admin" label="external_id">
+          <input v-model="form.external_id" class="input" maxlength="36" />
+        </Field>
         <div class="grid items-end gap-4 sm:grid-cols-2">
           <Field label="Формат">
             <select v-model="form.format" class="input" required>
@@ -179,7 +182,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from 'vue-toast-notification'
-import { allowed } from '@/api/access'
+import { allowed, isAdmin } from '@/api/access'
 import { api } from '@/api/client'
 import { demand, findAuction } from '@/api/demand'
 import type { Auction, AuctionKind, AuctionUser, Campaign, Format, NativeAssetType, PaymentModel, Person, Status } from '@/api/types'
@@ -196,8 +199,10 @@ const route = useRoute()
 const router = useRouter()
 const canDelete = computed(() => allowed('auction.delete'))
 const canUpdate = computed(() => allowed('auction.update'))
+const admin = computed(() => isAdmin())
 const form = reactive({
   title: '',
+  external_id: '',
   format: 'display' as Format,
   type: 'oa' as AuctionKind,
   status: 'active' as Status,
@@ -303,6 +308,7 @@ function fillForm(row: Auction) {
   form.rate_limit = row.rate_limit
   form.categories = [...(row.categories || [])]
   form.is_private = row.is_private
+  form.external_id = row.external_id || ''
 }
 
 async function save() {
@@ -321,6 +327,7 @@ async function save() {
       rate_limit: form.rate_limit,
       categories: form.categories,
       is_private: form.is_private,
+      ...(admin.value ? { external_id: form.external_id.trim() } : {}),
     })
     auction.value = row
     fillForm(row)

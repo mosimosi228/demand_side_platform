@@ -100,10 +100,10 @@ func (q *Queries) CountAuctions(ctx context.Context, arg CountAuctionsParams) (u
 const createAuction = `-- name: CreateAuction :one
 INSERT INTO auctions (
     title, format, type, status, floor_price, is_fixed_price,
-    payment_model, rate_window, rate_limit, categories, is_private
+    payment_model, rate_window, rate_limit, categories, is_private, external_id
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-RETURNING id, title, format, type, status, floor_price, is_fixed_price, payment_model, rate_window, rate_limit, categories, created_at, updated_at, is_private
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+RETURNING id, title, format, type, status, floor_price, is_fixed_price, payment_model, rate_window, rate_limit, categories, created_at, updated_at, is_private, external_id
 `
 
 type CreateAuctionParams struct {
@@ -118,6 +118,7 @@ type CreateAuctionParams struct {
 	RateLimit    int32             `json:"rate_limit"`
 	Categories   []IabCategoryType `json:"categories"`
 	IsPrivate    bool              `json:"is_private"`
+	ExternalID   *uuid.UUID        `json:"external_id"`
 }
 
 func (q *Queries) CreateAuction(ctx context.Context, arg CreateAuctionParams) (*Auction, error) {
@@ -133,6 +134,7 @@ func (q *Queries) CreateAuction(ctx context.Context, arg CreateAuctionParams) (*
 		arg.RateLimit,
 		arg.Categories,
 		arg.IsPrivate,
+		arg.ExternalID,
 	)
 	var i Auction
 	err := row.Scan(
@@ -150,6 +152,7 @@ func (q *Queries) CreateAuction(ctx context.Context, arg CreateAuctionParams) (*
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.IsPrivate,
+		&i.ExternalID,
 	)
 	return &i, err
 }
@@ -167,7 +170,7 @@ func (q *Queries) DeleteAuction(ctx context.Context, id uuid.UUID) (int64, error
 }
 
 const getAuction = `-- name: GetAuction :one
-SELECT id, title, format, type, status, floor_price, is_fixed_price, payment_model, rate_window, rate_limit, categories, created_at, updated_at, is_private FROM auctions
+SELECT id, title, format, type, status, floor_price, is_fixed_price, payment_model, rate_window, rate_limit, categories, created_at, updated_at, is_private, external_id FROM auctions
 WHERE id = $1
 `
 
@@ -189,12 +192,13 @@ func (q *Queries) GetAuction(ctx context.Context, id uuid.UUID) (*Auction, error
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.IsPrivate,
+		&i.ExternalID,
 	)
 	return &i, err
 }
 
 const listAttachableAuctions = `-- name: ListAttachableAuctions :many
-SELECT id, title, format, type, status, floor_price, is_fixed_price, payment_model, rate_window, rate_limit, categories, created_at, updated_at, is_private FROM auctions
+SELECT id, title, format, type, status, floor_price, is_fixed_price, payment_model, rate_window, rate_limit, categories, created_at, updated_at, is_private, external_id FROM auctions
 WHERE (
     EXISTS (
       SELECT 1 FROM campaigns_auctions
@@ -261,6 +265,7 @@ func (q *Queries) ListAttachableAuctions(ctx context.Context, arg ListAttachable
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.IsPrivate,
+			&i.ExternalID,
 		); err != nil {
 			return nil, err
 		}
@@ -273,7 +278,7 @@ func (q *Queries) ListAttachableAuctions(ctx context.Context, arg ListAttachable
 }
 
 const listAuctions = `-- name: ListAuctions :many
-SELECT id, title, format, type, status, floor_price, is_fixed_price, payment_model, rate_window, rate_limit, categories, created_at, updated_at, is_private FROM auctions
+SELECT id, title, format, type, status, floor_price, is_fixed_price, payment_model, rate_window, rate_limit, categories, created_at, updated_at, is_private, external_id FROM auctions
 WHERE ($1::text = '' OR COALESCE(title, '') ILIKE '%' || $1 || '%')
   AND ($2::text = '' OR status::text = $2)
   AND ($3::text = '' OR format::text = $3)
@@ -335,6 +340,7 @@ func (q *Queries) ListAuctions(ctx context.Context, arg ListAuctionsParams) ([]*
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.IsPrivate,
+			&i.ExternalID,
 		); err != nil {
 			return nil, err
 		}
@@ -386,9 +392,10 @@ SET title = $2,
     rate_limit = $10,
     categories = $11,
     is_private = $12,
+    external_id = $13,
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, title, format, type, status, floor_price, is_fixed_price, payment_model, rate_window, rate_limit, categories, created_at, updated_at, is_private
+RETURNING id, title, format, type, status, floor_price, is_fixed_price, payment_model, rate_window, rate_limit, categories, created_at, updated_at, is_private, external_id
 `
 
 type UpdateAuctionParams struct {
@@ -404,6 +411,7 @@ type UpdateAuctionParams struct {
 	RateLimit    int32             `json:"rate_limit"`
 	Categories   []IabCategoryType `json:"categories"`
 	IsPrivate    bool              `json:"is_private"`
+	ExternalID   *uuid.UUID        `json:"external_id"`
 }
 
 func (q *Queries) UpdateAuction(ctx context.Context, arg UpdateAuctionParams) (*Auction, error) {
@@ -420,6 +428,7 @@ func (q *Queries) UpdateAuction(ctx context.Context, arg UpdateAuctionParams) (*
 		arg.RateLimit,
 		arg.Categories,
 		arg.IsPrivate,
+		arg.ExternalID,
 	)
 	var i Auction
 	err := row.Scan(
@@ -437,6 +446,7 @@ func (q *Queries) UpdateAuction(ctx context.Context, arg UpdateAuctionParams) (*
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.IsPrivate,
+		&i.ExternalID,
 	)
 	return &i, err
 }

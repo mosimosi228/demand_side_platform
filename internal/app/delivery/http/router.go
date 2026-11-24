@@ -112,6 +112,7 @@ func apiV1() http.Handler {
 			r.Get("/video-creative-settings/{creative_id}", handler.GetVideoSettings)
 			r.Put("/video-creative-settings/{creative_id}", handler.UpdateVideoSettings)
 			r.Delete("/video-creative-settings/{creative_id}", handler.DeleteVideoSettings)
+			r.Post("/video-vast-inspect", handler.InspectVideoVast)
 
 			r.Post("/display-creative-settings", handler.CreateDisplaySettings)
 			r.Get("/display-creative-settings/{creative_id}", handler.GetDisplaySettings)

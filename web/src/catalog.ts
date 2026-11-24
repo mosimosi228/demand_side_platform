@@ -141,6 +141,22 @@ export const TAB_LABEL: Record<string, string> = {
 
 export type TargetOption = { id: number; name: string }
 
+const TARGET_LABEL_SEP = ' · '
+
+export function targetOptionParts(option: TargetOption): { code: string; name: string } {
+  const cut = option.name.indexOf(TARGET_LABEL_SEP)
+  if (cut > 0) {
+    return { code: option.name.slice(0, cut), name: option.name.slice(cut + TARGET_LABEL_SEP.length) }
+  }
+  return { code: String(option.id), name: option.name }
+}
+
+export function targetOptionLabel(option: TargetOption): string {
+  const { code, name } = targetOptionParts(option)
+  if (!name || name === code) return code
+  return `${code}${TARGET_LABEL_SEP}${name}`
+}
+
 export type TargetDimension = {
   key: string
   label: string

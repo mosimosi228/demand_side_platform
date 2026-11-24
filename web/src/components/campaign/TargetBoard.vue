@@ -15,20 +15,12 @@
         </select>
       </Field>
       <Field :label="mode[dim.key] === 'exclude' ? 'Кого исключить' : 'Кого оставить'">
-        <Multiselect
-          class="dsp-multiselect"
-          :model-value="picked(dim)"
+        <TargetSelect
+          :model-value="selected[dim.key] || []"
           :options="dim.options"
-          :multiple="true"
-          :close-on-select="false"
-          :clear-on-select="false"
-          :preserve-search="true"
-          :show-labels="false"
-          :disabled="busy || !dim.options.length"
-          label="name"
-          track-by="id"
+          :disabled="busy"
           :placeholder="dim.options.length ? 'Все' : 'Пока пусто'"
-          @update:model-value="(value: TargetOption[]) => setPicked(dim, value)"
+          @update:model-value="(value) => setPicked(dim, value)"
         />
       </Field>
     </section>
@@ -40,12 +32,12 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import Multiselect from 'vue-multiselect'
 import { useToast } from 'vue-toast-notification'
 import { demand } from '@/api/demand'
 import type { CampaignTarget, Format, TargetLists } from '@/api/types'
 import { targetDimensions, type TargetDimension, type TargetOption } from '@/catalog'
 import Field from '@/components/Field.vue'
+import TargetSelect from '@/components/TargetSelect.vue'
 
 const props = defineProps<{ campaignId: string; format: Format; targets: CampaignTarget[] }>()
 const emit = defineEmits<{ changed: [] }>()
@@ -109,13 +101,8 @@ watch(
   { immediate: true },
 )
 
-function picked(dim: TargetDimension): TargetOption[] {
-  const ids = selected[dim.key] || []
-  return ids.map((id) => dim.options.find((item) => item.id === id) || { id, name: String(id) })
-}
-
-function setPicked(dim: TargetDimension, next: TargetOption[] | null) {
-  selected[dim.key] = (next || []).map((item) => item.id)
+function setPicked(dim: TargetDimension, next: number[]) {
+  selected[dim.key] = next
 }
 
 async function save() {

@@ -61,6 +61,7 @@ func create(ctx context.Context, b *eventbuslocal.Bus, msg eventbus.Message) (an
 		RateLimit:    in.RateLimit,
 		Categories:   in.Categories,
 		IsPrivate:    in.IsPrivate,
+		ExternalID:   in.ExternalID,
 	})
 
 	if err != nil {
@@ -99,6 +100,7 @@ func update(ctx context.Context, b *eventbuslocal.Bus, msg eventbus.Message) (an
 		RateLimit:    in.RateLimit,
 		Categories:   in.Categories,
 		IsPrivate:    in.IsPrivate,
+		ExternalID:   in.ExternalID,
 	})
 
 	if err != nil {

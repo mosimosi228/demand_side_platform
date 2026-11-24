@@ -7,6 +7,9 @@
       <Field label="Название">
         <input v-model="form.title" class="input" maxlength="255" placeholder="Необязательно" />
       </Field>
+      <Field v-if="admin" label="external_id">
+        <input v-model="form.external_id" class="input" maxlength="36" />
+      </Field>
       <div class="grid items-end gap-4 sm:grid-cols-2">
         <Field label="Формат">
           <select v-model="form.format" class="input" required>
@@ -57,9 +60,10 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useToast } from 'vue-toast-notification'
+import { isAdmin } from '@/api/access'
 import { demand } from '@/api/demand'
 import { AUCTION_TYPES, FORMAT_LABEL, FORMATS, PAYMENT_LABEL, PAYMENTS, STATUS_LABEL, STATUSES, TYPE_LABEL } from '@/catalog'
 import CategorySelect from '@/components/CategorySelect.vue'
@@ -68,9 +72,11 @@ import PageHeader from '@/components/PageHeader.vue'
 
 const router = useRouter()
 const toast = useToast()
+const admin = computed(() => isAdmin())
 const busy = ref(false)
 const form = reactive({
   title: '',
+  external_id: '',
   format: 'display' as const,
   type: 'oa' as const,
   status: 'active' as const,
@@ -98,6 +104,7 @@ async function submit() {
       rate_limit: form.rate_limit,
       categories: form.categories,
       is_private: form.is_private,
+      ...(admin.value ? { external_id: form.external_id.trim() } : {}),
     })
     toast.success('Аукцион создан', { position: 'top-right' })
     router.push(`/auctions/${row.id}`)

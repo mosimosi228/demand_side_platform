@@ -25,6 +25,11 @@ func (r CreateVideoSettings) Validate() error {
 	return jsonDoc(r.Pixels)
 }
 
+// InspectVideoVast — URL VAST link, который нужно скачать и разобрать.
+type InspectVideoVast struct {
+	URL string `json:"url" validate:"required,url"`
+}
+
 // DeleteVideoSettings — id креатива.
 type DeleteVideoSettings struct {
 	CreativeID string `param:"creative_id" validate:"required,uuid4"`

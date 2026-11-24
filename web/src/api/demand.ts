@@ -21,6 +21,7 @@ import type {
   Source,
   URLSettings,
   VideoSettings,
+  VideoVastInspect,
 } from './types'
 
 export function rows<T>(page: Page<T> | null | undefined): T[] {
@@ -151,6 +152,7 @@ export const demand = {
     update: (creativeId: string, body: Record<string, unknown>) =>
       api.put<VideoSettings>(`/video-creative-settings/${creativeId}`, body).then((r) => r.data),
     remove: (creativeId: string) => api.delete(`/video-creative-settings/${creativeId}`),
+    inspect: (url: string) => api.post<VideoVastInspect>('/video-vast-inspect', { url }).then((r) => r.data),
   },
   displaySettings: {
     get: (creativeId: string) =>

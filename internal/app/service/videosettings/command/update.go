@@ -2,10 +2,7 @@ package command
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"fmt"
-	"strings"
 
 	"ad-network/demand/internal/app/bus"
 	"ad-network/demand/internal/domain"
@@ -15,12 +12,8 @@ import (
 
 // Update заменяет настройки video креатива.
 func Update(ctx context.Context, in CreateInput) (*mapping.VideoCreativeSetting, error) {
-	in.VastURL = strings.TrimSpace(in.VastURL)
-	if err := validVideo(in); err != nil {
+	if err := prepare(ctx, &in); err != nil {
 		return nil, err
-	}
-	if len(in.Pixels) > 0 && !json.Valid(in.Pixels) {
-		return nil, fmt.Errorf("%w: pixels", domain.ErrValidation)
 	}
 	res, err := bus.Submit(ctx, eventbus.Message{
 		Entity: domain.EntityVideoCreativeSettings,

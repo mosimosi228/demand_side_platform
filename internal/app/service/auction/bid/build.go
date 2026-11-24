@@ -77,8 +77,7 @@ func buildVideoVAST(c domain.VideoCreative) string {
 	if click == "" {
 		click = c.TargetURL
 	}
-	lowerURL := strings.ToLower(c.VastURL)
-	isVastWrapper := strings.HasSuffix(lowerURL, ".xml") || strings.Contains(lowerURL, "vast")
+	isVastWrapper := !isUploadVideo(c.VastURL)
 
 	var b strings.Builder
 	b.WriteString(`<?xml version="1.0" encoding="UTF-8"?>`)
@@ -136,6 +135,14 @@ func buildVideoVAST(c domain.VideoCreative) string {
 
 	b.WriteString(`</Ad></VAST>`)
 	return b.String()
+}
+
+func isUploadVideo(raw string) bool {
+	lower := strings.ToLower(strings.TrimSpace(raw))
+	if !strings.Contains(lower, "/media/") {
+		return false
+	}
+	return strings.Contains(lower, ".mp4") || strings.Contains(lower, ".webm")
 }
 
 func formatVASTDuration(seconds int32) string {

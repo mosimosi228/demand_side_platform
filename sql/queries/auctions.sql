@@ -1,9 +1,9 @@
 -- name: CreateAuction :one
 INSERT INTO auctions (
     title, format, type, status, floor_price, is_fixed_price,
-    payment_model, rate_window, rate_limit, categories, is_private
+    payment_model, rate_window, rate_limit, categories, is_private, external_id
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 RETURNING *;
 
 -- name: GetAuction :one
@@ -109,6 +109,7 @@ SET title = $2,
     rate_limit = $10,
     categories = $11,
     is_private = $12,
+    external_id = $13,
     updated_at = NOW()
 WHERE id = $1
 RETURNING *;

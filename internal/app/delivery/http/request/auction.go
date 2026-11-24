@@ -13,6 +13,7 @@ type CreateAuction struct {
 	RateLimit    int32    `json:"rate_limit" validate:"gte=0"`
 	Categories   []string `json:"categories" validate:"dive,oneof=IAB24 IAB25-3 IAB19 IAB18 IAB17 IAB16 IAB15 IAB14 IAB13 IAB12 IAB9 IAB8 IAB7 IAB3 IAB2"`
 	IsPrivate    bool     `json:"is_private"`
+	ExternalID   string   `json:"external_id" validate:"omitempty,uuid"`
 }
 
 // AddAuctionUser привязывает человека к закрытому аукциону.

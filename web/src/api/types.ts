@@ -43,6 +43,7 @@ export interface Auction {
   rate_limit: number
   categories: string[] | null
   is_private: boolean
+  external_id?: string | null
   created_at: string
   updated_at: string
 }
@@ -165,6 +166,15 @@ export interface VideoSettings {
   redirect_url: string | null
   is_vpaid: boolean
   pixels: unknown
+}
+
+export interface VideoVastInspect {
+  url: string
+  mime_types: string[]
+  duration: number | null
+  width: number | null
+  height: number | null
+  is_vpaid: boolean
 }
 
 export interface DisplaySettings {

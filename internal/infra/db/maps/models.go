@@ -793,6 +793,7 @@ type Auction struct {
 	CreatedAt    time.Time         `json:"created_at"`
 	UpdatedAt    time.Time         `json:"updated_at"`
 	IsPrivate    bool              `json:"is_private"`
+	ExternalID   *uuid.UUID        `json:"external_id"`
 }
 
 type AuctionUser struct {

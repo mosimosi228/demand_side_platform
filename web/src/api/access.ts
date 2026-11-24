@@ -25,6 +25,10 @@ export function allowedAny(...permissions: string[]) {
   return permissions.some((permission) => allowed(permission))
 }
 
+export function isAdmin() {
+  return me.value?.role === 'admin'
+}
+
 export function ensureMe() {
   if (me.value) return Promise.resolve()
   if (!loading) {

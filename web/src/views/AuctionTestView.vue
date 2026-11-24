@@ -47,8 +47,8 @@
         <Field label="In-app / In-web" hint="Пусто — случайно одно из двух. В запросе будет только site или только app.">
           <select v-model="form.is_in_app" class="input">
             <option value="">Любой из списка</option>
-            <option value="1">In-app</option>
-            <option value="0">In-web</option>
+            <option value="1">{{ targetOptionLabel({ id: 1, name: 'In-app' }) }}</option>
+            <option value="0">{{ targetOptionLabel({ id: 0, name: 'In-web' }) }}</option>
           </select>
         </Field>
         <Field v-if="form.is_in_app === '1'" label="Bundle" hint="Пусто — случайный из списка.">
@@ -60,7 +60,7 @@
         <Field v-for="dim in dictFields" :key="dim.key" :label="dim.label">
           <select v-model="form[dim.key]" class="input">
             <option value="">Любой из списка</option>
-            <option v-for="opt in dim.options" :key="opt.id" :value="String(opt.id)">{{ opt.name }}</option>
+            <option v-for="opt in dim.options" :key="opt.id" :value="String(opt.id)">{{ targetOptionLabel(opt) }}</option>
           </select>
         </Field>
       </div>
@@ -120,13 +120,13 @@
           <Field label="Placement">
             <select v-model="form.video_placement" class="input">
               <option value="">Любой из списка</option>
-              <option v-for="item in VIDEO_PLACEMENTS" :key="item.id" :value="String(item.id)">{{ item.name }}</option>
+              <option v-for="item in VIDEO_PLACEMENTS" :key="item.id" :value="String(item.id)">{{ targetOptionLabel(item) }}</option>
             </select>
           </Field>
           <Field label="Linearity">
             <select v-model="form.video_linearity" class="input">
               <option value="">Любой из списка</option>
-              <option v-for="item in VIDEO_LINEAR" :key="item.id" :value="String(item.id)">{{ item.name }}</option>
+              <option v-for="item in VIDEO_LINEAR" :key="item.id" :value="String(item.id)">{{ targetOptionLabel(item) }}</option>
             </select>
           </Field>
           <Field label="Start delay">
@@ -148,13 +148,13 @@
           <Field label="Context">
             <select v-model="form.native_context" class="input">
               <option value="">Любой из списка</option>
-              <option v-for="item in nativeContext" :key="item.id" :value="String(item.id)">{{ item.name }}</option>
+              <option v-for="item in nativeContext" :key="item.id" :value="String(item.id)">{{ targetOptionLabel(item) }}</option>
             </select>
           </Field>
           <Field label="Placement type">
             <select v-model="form.native_plcmttype" class="input">
               <option value="">Любой из списка</option>
-              <option v-for="item in nativePlcmt" :key="item.id" :value="String(item.id)">{{ item.name }}</option>
+              <option v-for="item in nativePlcmt" :key="item.id" :value="String(item.id)">{{ targetOptionLabel(item) }}</option>
             </select>
           </Field>
         </div>
@@ -294,6 +294,7 @@ import {
   VIDEO_LINEAR,
   VIDEO_PLACEMENTS,
   adSizeKey,
+  targetOptionLabel,
   money,
   titleOf,
 } from '@/catalog'

@@ -48,26 +48,50 @@
 
       <template v-else-if="format === 'video'">
         <h2 class="font-display text-xl">Видео</h2>
-        <MediaUpload
-          ref="videoMedia"
-          kind="video"
-          :url="video.vast_url"
-          :mime="video.mime_types"
-          :width="Number(video.width) || undefined"
-          :height="Number(video.height) || undefined"
-          :duration="video.duration === '' ? null : Number(video.duration)"
-          @meta="onVideoMeta"
-        />
-        <p class="text-sm text-white/55">MIME {{ video.mime_types || 'появится из файла' }}</p>
+        <Field label="Источник" hint="Файл ролика или VAST link.">
+          <select v-model="video.source" class="input" @change="onVideoSource">
+            <option value="file">Файл</option>
+            <option value="vast">VAST link</option>
+          </select>
+        </Field>
+        <template v-if="video.source === 'file'">
+          <MediaUpload
+            ref="videoMedia"
+            kind="video"
+            :url="video.vast_url"
+            :mime="video.mime_types"
+            :width="Number(video.width) || undefined"
+            :height="Number(video.height) || undefined"
+            :duration="video.duration === '' ? null : Number(video.duration)"
+            @meta="onVideoMeta"
+          />
+          <p class="text-sm text-white/55">MIME {{ video.mime_types || 'появится из файла' }}</p>
+        </template>
+        <template v-else>
+          <Field label="VAST link" hint="Ссылка на VAST. MIME, размер, длительность и VPAID читаются из тега.">
+            <div class="flex items-end gap-2">
+              <input v-model="video.vast_url" class="input min-w-0 flex-1" type="url" required placeholder="https://" />
+              <button type="button" class="btn btn-ghost shrink-0" :disabled="vastBusy || !video.vast_url.trim()" @click="loadVast">
+                {{ vastBusy ? 'Загрузка…' : 'Загрузить' }}
+              </button>
+            </div>
+          </Field>
+          <p v-if="video.mime_types || video.duration || video.width" class="text-sm text-white/55">
+            MIME {{ video.mime_types || '—' }}
+            <template v-if="video.duration"> · {{ video.duration }} с</template>
+            <template v-if="video.width && video.height"> · {{ video.width }}×{{ video.height }}</template>
+          </p>
+          <p v-if="video.is_vpaid" class="text-sm text-pink-200">VPAID — внутри тега есть VPAID</p>
+        </template>
         <div class="grid items-end gap-4 sm:grid-cols-2">
           <Field label="Placement" hint="Где стоит видеореклама.">
             <select v-model.number="video.placement" class="input" required>
-              <option v-for="item in VIDEO_PLACEMENTS" :key="item.id" :value="item.id">{{ item.name }}</option>
+              <option v-for="item in VIDEO_PLACEMENTS" :key="item.id" :value="item.id">{{ targetOptionLabel(item) }}</option>
             </select>
           </Field>
           <Field label="Linear" hint="В потоке видео или поверх него.">
             <select v-model.number="video.linearity" class="input" required>
-              <option v-for="item in VIDEO_LINEAR" :key="item.id" :value="item.id">{{ item.name }}</option>
+              <option v-for="item in VIDEO_LINEAR" :key="item.id" :value="item.id">{{ targetOptionLabel(item) }}</option>
             </select>
           </Field>
           <Field label="Start delay" hint="Секунды. 0 — до ролика.">
@@ -83,10 +107,6 @@
             <input v-model="video.redirect_url" class="input" type="url" placeholder="https://" />
           </Field>
         </div>
-        <label class="flex items-center gap-2 text-sm">
-          <input v-model="video.is_vpaid" class="chk" type="checkbox" />
-          <span>VPAID — интерактивный ролик</span>
-        </label>
         <Field label="Пиксели показа" hint="URL по одному в строке.">
           <textarea v-model="video.pixels" class="input min-h-20" placeholder="https://" />
         </Field>
@@ -162,13 +182,13 @@
 
 <script setup lang="ts">
 import axios from 'axios'
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from 'vue-toast-notification'
 import { demand } from '@/api/demand'
 import type { Format, Status, TabBehavior } from '@/api/types'
 import { allowed } from '@/api/access'
-import { IAB_BANNER_SIZES, STATUS_LABEL, TAB_LABEL, TABS, VIDEO_LINEAR, VIDEO_PLACEMENTS, adSizeKey, findAdSize, splitList, statusChoices, statusFieldLocked } from '@/catalog'
+import { IAB_BANNER_SIZES, STATUS_LABEL, TAB_LABEL, TABS, VIDEO_LINEAR, VIDEO_PLACEMENTS, adSizeKey, findAdSize, splitList, statusChoices, statusFieldLocked, targetOptionLabel } from '@/catalog'
 import NativeAssets from '@/components/campaign/NativeAssets.vue'
 import DateField from '@/components/DateField.vue'
 import Field from '@/components/Field.vue'
@@ -206,6 +226,7 @@ const form = reactive({
 })
 const url = reactive({ redirect_url: '', tab_behavior: 'redirect_302' as TabBehavior })
 const video = reactive({
+  source: 'file' as 'file' | 'vast',
   vast_url: '',
   mime_types: '',
   duration: '',
@@ -220,6 +241,8 @@ const video = reactive({
   is_vpaid: false,
   pixels: '',
 })
+const vastBusy = ref(false)
+const vastInspected = ref('')
 const display = reactive({
   width: 300,
   height: 250,
@@ -255,6 +278,64 @@ function onVideoMeta(meta: { mime: string; width: number; height: number; durati
   if (meta.mime) video.mime_types = meta.mime
 }
 
+function isVideoFileURL(url: string) {
+  try {
+    const path = new URL(url, 'http://local').pathname.toLowerCase()
+    return path.includes('/media/') && (path.endsWith('.mp4') || path.endsWith('.webm'))
+  } catch {
+    return false
+  }
+}
+
+function onVideoSource() {
+  video.is_vpaid = false
+  vastInspected.value = ''
+  if (video.source === 'vast' && isVideoFileURL(video.vast_url)) {
+    video.vast_url = ''
+    video.mime_types = ''
+    video.duration = ''
+    video.width = ''
+    video.height = ''
+  }
+  if (video.source === 'file' && video.vast_url && !isVideoFileURL(video.vast_url)) {
+    video.vast_url = ''
+    video.mime_types = ''
+    video.duration = ''
+    video.width = ''
+    video.height = ''
+  }
+}
+
+async function loadVast() {
+  const url = video.vast_url.trim()
+  if (!url) {
+    toast.error('Укажите VAST link', { position: 'top-right' })
+    return
+  }
+  vastBusy.value = true
+  try {
+    const row = await demand.videoSettings.inspect(url)
+    video.vast_url = url
+    video.mime_types = (row.mime_types || []).join(', ')
+    video.duration = row.duration == null ? '' : String(row.duration)
+    video.width = row.width == null ? '' : String(row.width)
+    video.height = row.height == null ? '' : String(row.height)
+    video.is_vpaid = row.is_vpaid
+    vastInspected.value = url
+  } finally {
+    vastBusy.value = false
+  }
+}
+
+watch(
+  () => video.vast_url,
+  (url) => {
+    if (video.source === 'vast' && url.trim() !== vastInspected.value) {
+      video.is_vpaid = false
+    }
+  },
+)
+
 function missing(err: unknown) {
   return axios.isAxiosError(err) && err.response?.status === 404
 }
@@ -287,6 +368,9 @@ async function loadSettings(id: string) {
     } else if (format.value === 'video') {
       const row = await demand.videoSettings.get(id)
       video.vast_url = row.vast_url
+      video.source = isVideoFileURL(row.vast_url) ? 'file' : 'vast'
+      video.is_vpaid = row.is_vpaid
+      vastInspected.value = video.source === 'vast' ? row.vast_url : ''
       video.mime_types = (row.mime_types || []).join(', ')
       video.duration = row.duration == null ? '' : String(row.duration)
       video.width = row.width == null ? '' : String(row.width)
@@ -297,7 +381,6 @@ async function loadSettings(id: string) {
       video.start_delay = row.start_delay || 0
       video.pod_seq = row.pod_seq || 0
       video.redirect_url = row.redirect_url || ''
-      video.is_vpaid = row.is_vpaid
       video.pixels = lines(row.pixels)
     } else if (format.value === 'display') {
       const row = await demand.displaySettings.get(id)
@@ -324,15 +407,24 @@ async function loadSettings(id: string) {
 
 async function saveSettings(id: string) {
   if (format.value === 'video') {
-    const file = await videoMedia.value?.file()
-    if (file) {
-      const stored = await demand.uploads.create(file)
-      video.vast_url = stored.url
-      video.mime_types = file.type || stored.mime
-    }
-    if (!video.vast_url) {
-      toast.error('Выберите ролик', { position: 'top-right' })
-      return false
+    if (video.source === 'file') {
+      const file = await videoMedia.value?.file()
+      if (file) {
+        const stored = await demand.uploads.create(file)
+        video.vast_url = stored.url
+        video.mime_types = file.type || stored.mime
+      }
+      video.is_vpaid = false
+      if (!video.vast_url || !isVideoFileURL(video.vast_url)) {
+        toast.error('Выберите ролик', { position: 'top-right' })
+        return false
+      }
+    } else {
+      video.vast_url = video.vast_url.trim()
+      if (!video.vast_url || isVideoFileURL(video.vast_url)) {
+        toast.error('Укажите VAST link', { position: 'top-right' })
+        return false
+      }
     }
   }
   if (format.value === 'display' && display.source === 'image') {
