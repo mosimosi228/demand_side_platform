@@ -57,6 +57,52 @@ func TestDistFileLoads(t *testing.T) {
 	}
 }
 
+func TestNATSEmptyOK(t *testing.T) {
+	p := writeCfg(t, `
+listen: 127.0.0.1:1
+postgres:
+  dsn: postgres://x
+`)
+	cfg, err := Load(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.NATS.URL != "" || cfg.NATS.Name != "" {
+		t.Fatalf("%+v", cfg.NATS)
+	}
+}
+
+func TestNATSURLRequiresName(t *testing.T) {
+	p := writeCfg(t, `
+listen: 127.0.0.1:1
+postgres:
+  dsn: postgres://x
+nats:
+  url: nats://127.0.0.1:4222
+`)
+	if _, err := Load(p); err == nil {
+		t.Fatal("name")
+	}
+}
+
+func TestNATSURLAndName(t *testing.T) {
+	p := writeCfg(t, `
+listen: 127.0.0.1:1
+postgres:
+  dsn: postgres://x
+nats:
+  url: nats://127.0.0.1:4222
+  name: node-1
+`)
+	cfg, err := Load(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.NATS.URL != "nats://127.0.0.1:4222" || cfg.NATS.Name != "node-1" {
+		t.Fatalf("%+v", cfg.NATS)
+	}
+}
+
 func TestBudgetBadTTL(t *testing.T) {
 	p := writeCfg(t, `
 listen: 127.0.0.1:1

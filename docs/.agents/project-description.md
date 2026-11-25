@@ -419,6 +419,19 @@ Read this file before changing behavior. Entries are intentional. Do not delete,
   - Не вызывать nurl, lurl, пиксель и клик из теста аукциона.
 - Recorded: 2026-11-25
 
+### F23. Кластерный сброс кэша
+
+После записи в Postgres этот процесс делает локальный Reload/Fanout, затем JetStream `eventbus.{entity}` с `meta.from = nats.name`. Чужой процесс SQL не повторяет: LRU аукциона и source снимает по id, campaignstore/list/filter читает заново, `Book.ApplyAll` внутри Reload кампаний. Открытые холды не dump. Пустой `nats.url` — один процесс, как раньше. URL без `nats.name` — процесс не стартует. Durable `eventbus-worker-{name}` уникален: общее имя — JetStream отдаёт сообщение одной ноде. Свой consumer `from` пропускает. Publish не откатывает консоль. Reconnect — полный Reload каталогов и `InvalidateAll` LRU. Bid path в NATS не ходит. leftover и nurl `s=advertise` не через NATS. `campaign_list` и `source` шлют Fanout; `Resolve` источника на биде — нет.
+
+- Status: active
+- Do not:
+  - Не звать NATS с bid path.
+  - Не повторять SQL Work на пире.
+  - Не dump холды и шарды лимита по событию кэша.
+  - Не стартовать с `nats.url` без уникального `nats.name`.
+  - Не подменять `budget.advertise` именем consumer.
+- Recorded: 2026-11-25
+
 ## Decisions
 
 ### D1. SQL queries

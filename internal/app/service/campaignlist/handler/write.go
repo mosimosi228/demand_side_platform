@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"ad-network/demand/internal/app/bus"
 	"ad-network/demand/internal/app/service/campaignlist"
 	"ad-network/demand/internal/app/service/campaignlist/command"
 	"ad-network/demand/internal/domain"
@@ -45,6 +46,7 @@ func create(ctx context.Context, msg eventbus.Message) (any, error) {
 	if err = campaignlist.Reload(ctx); err != nil {
 		return nil, err
 	}
+	bus.Fanout(eventbus.Message{Entity: domain.EntityCampaignList, EntityID: in.CampaignID})
 	return row, nil
 }
 
@@ -65,5 +67,6 @@ func remove(ctx context.Context, msg eventbus.Message) (any, error) {
 	if err = campaignlist.Reload(ctx); err != nil {
 		return nil, err
 	}
+	bus.Fanout(eventbus.Message{Entity: domain.EntityCampaignList, EntityID: in.CampaignID})
 	return true, nil
 }

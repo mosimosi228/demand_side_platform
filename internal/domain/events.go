@@ -62,9 +62,11 @@ const (
 	EntityNativeCreativeAsset        = "native_creative_asset"
 	EntityCampaignTarget             = "campaign_target"
 	EntityCampaignList               = "campaign_list"
+	EntitySource                     = "source"
 
 	MetaOp     = "op"
 	MetaInput  = "input"
+	MetaFrom   = "from"
 	OpCreate   = "create"
 	OpUpdate   = "update"
 	OpDelete   = "delete"

@@ -20,6 +20,13 @@ type Config struct {
 	CORS     CORS     `yaml:"cors"`
 	IAM      IAM      `yaml:"iam"`
 	Budget   Budget   `yaml:"budget"`
+	NATS     NATS     `yaml:"nats"`
+}
+
+// NATS — кластерный сброс кэша. Пустой url: только локальный Fanout.
+type NATS struct {
+	URL  string `yaml:"url"`
+	Name string `yaml:"name"`
 }
 
 // Budget — лимит кампании в этом процессе. Пустая секция поднимает дефолты.
@@ -86,6 +93,9 @@ func Load(path string) (Config, error) {
 	if err := fillBudget(&cfg.Budget); err != nil {
 		return Config{}, err
 	}
+	if err := fillNATS(&cfg.NATS); err != nil {
+		return Config{}, err
+	}
 	origins, err := pageOrigins(cfg.CORS.Origins)
 	if err != nil {
 		return Config{}, err
@@ -147,6 +157,18 @@ func fillBudget(b *Budget) error {
 	}
 	if _, err := time.LoadLocation(b.DayTimezone); err != nil {
 		return fmt.Errorf("config: budget.day_timezone: %w", err)
+	}
+	return nil
+}
+
+func fillNATS(n *NATS) error {
+	n.URL = strings.TrimSpace(n.URL)
+	n.Name = strings.TrimSpace(n.Name)
+	if n.URL == "" {
+		return nil
+	}
+	if n.Name == "" {
+		return errors.New("config: nats.name is required when nats.url is set")
 	}
 	return nil
 }

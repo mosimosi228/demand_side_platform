@@ -83,3 +83,13 @@ func InvalidateSource(sourceID string) {
 
 	sources.Invalidate(sourceID)
 }
+
+// InvalidateAll снимает LRU аукционов и источников. После reconnect NATS каталог читают заново.
+func InvalidateAll() {
+	if auction != nil {
+		auction.InvalidateAll()
+	}
+	if sources != nil {
+		sources.InvalidateAll()
+	}
+}

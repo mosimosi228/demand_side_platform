@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"ad-network/demand/internal/app/bus"
 	"ad-network/demand/internal/app/service/campaignlist"
 	"ad-network/demand/internal/domain"
 	infracache "ad-network/demand/internal/infra/cache"
@@ -13,6 +14,7 @@ import (
 	"ad-network/demand/internal/infra/db/maps"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/mosimosi228/kit/eventbus"
 )
 
 // List возвращает справочник источников для консоли.
@@ -66,6 +68,7 @@ func Create(ctx context.Context, sourceID, name string, status mapping.StatusTyp
 		return nil, db.MapWrite(err)
 	}
 	infracache.RememberSource(sourceOf(row))
+	fanoutSource(row.SourceID)
 	return row, nil
 }
 
@@ -94,8 +97,10 @@ func Update(ctx context.Context, id uuid.UUID, sourceID, name string, status map
 	}
 	if old != nil && old.SourceID != row.SourceID {
 		infracache.InvalidateSource(old.SourceID)
+		fanoutSource(old.SourceID)
 	}
 	infracache.RememberSource(sourceOf(row))
+	fanoutSource(row.SourceID)
 	return row, nil
 }
 
@@ -110,6 +115,7 @@ func Delete(ctx context.Context, id uuid.UUID) error {
 	}
 	if row != nil {
 		infracache.InvalidateSource(row.SourceID)
+		fanoutSource(row.SourceID)
 	}
 	if err := db.Q.DeleteCampaignListsByTypeValue(ctx, mapping.DeleteCampaignListsByTypeValueParams{
 		Type:  mapping.CampaignListTypeSource,
@@ -117,7 +123,11 @@ func Delete(ctx context.Context, id uuid.UUID) error {
 	}); err != nil {
 		return err
 	}
-	return campaignlist.Reload(ctx)
+	if err := campaignlist.Reload(ctx); err != nil {
+		return err
+	}
+	bus.Fanout(eventbus.Message{Entity: domain.EntityCampaignList, EntityID: id})
+	return nil
 }
 
 // Resolve возвращает источник из кеша. Промах вставляет его как moderated.
@@ -157,8 +167,16 @@ func SetStatus(ctx context.Context, id uuid.UUID, status domain.Status) (domain.
 
 	item := sourceOf(row)
 	infracache.RememberSource(item)
+	fanoutSource(item.SourceID)
 
 	return item, nil
+}
+
+func fanoutSource(sourceID string) {
+	if sourceID == "" {
+		return
+	}
+	bus.Fanout(eventbus.Message{Entity: domain.EntitySource, EntityID: sourceID})
 }
 
 // Remember кладёт источник в кеш без записи в базу.

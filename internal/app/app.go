@@ -2,6 +2,7 @@ package app
 
 import (
 	"ad-network/demand/internal/app/bus"
+	"ad-network/demand/internal/app/cluster"
 	httpdelivery "ad-network/demand/internal/app/delivery/http"
 	"ad-network/demand/internal/app/service/auction/campaignstore"
 	auctionhandler "ad-network/demand/internal/app/service/auction/handler"
@@ -24,6 +25,7 @@ import (
 	"ad-network/demand/internal/config"
 	infracache "ad-network/demand/internal/infra/cache"
 	"ad-network/demand/internal/infra/db"
+	nsevent "ad-network/demand/internal/infra/eventbus"
 	"context"
 	"errors"
 	"github.com/mosimosi228/kit/eventbuslocal"
@@ -114,6 +116,21 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	nativesettingshandler.Register(b)
 	urlsettingshandler.Register(b)
 	videosettingshandler.Register(b)
+
+	remote := nsevent.Nop()
+	if cfg.NATS.URL != "" {
+		opened, err := nsevent.Open(nsevent.Options{
+			URL:         cfg.NATS.URL,
+			Name:        cfg.NATS.Name,
+			OnReconnect: cluster.ReloadAll,
+		})
+		if err != nil {
+			return err
+		}
+		defer opened.Close()
+		remote = opened
+	}
+	cluster.Bind(b, remote, cfg.NATS.Name)
 
 	srv := &http.Server{
 		Addr:              cfg.Listen,
