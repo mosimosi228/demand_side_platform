@@ -2,6 +2,7 @@ import { api } from './client'
 import type {
   Auction,
   AuctionUser,
+  BudgetSnapshot,
   BuyCheck,
   Campaign,
   CampaignAuction,
@@ -82,6 +83,7 @@ export const demand = {
     update: (id: string, body: Record<string, unknown>) => api.put<Campaign>(`/campaigns/${id}`, body).then((r) => r.data),
     remove: (id: string) => api.delete(`/campaigns/${id}`),
     buy: (id: string) => api.get<BuyCheck>(`/campaigns/${id}/buy`).then((r) => r.data),
+    budget: (id: string) => api.get<BudgetSnapshot>(`/campaigns/${id}/budget`).then((r) => r.data),
   },
   links: {
     byAuction: (auctionId: string) =>

@@ -9,7 +9,7 @@ import (
 	"ad-network/demand/internal/domain"
 )
 
-// FilterCampaigns оставляет активные display-кампании, подходящие аукциону и bcat.
+// FilterCampaigns оставляет активные display-кампании, подходящие аукциону, bcat и лимиту.
 func FilterCampaigns(ctx context.Context, displayAuction *Auction) error {
 	tr := trace.From(ctx)
 	keptBits := make([]uint32, 0, len(displayAuction.CampaignBits))
@@ -17,14 +17,7 @@ func FilterCampaigns(ctx context.Context, displayAuction *Auction) error {
 
 	for _, bitID := range displayAuction.CampaignBits {
 		c, ok := campaignstore.Get(bitID)
-		if !ok || !bid.CampaignOK(c, displayAuction.Auction, displayAuction.BidRequest) {
-			if tr != nil {
-				reason := bid.ExplainCampaign(c, ok, displayAuction.Auction, displayAuction.BidRequest)
-				tr.Drop(bitID, reason)
-				if bitID == tr.TargetBitID {
-					tr.SetReason(reason)
-				}
-			}
+		if !bid.PassCampaign(tr, bitID, c, ok, displayAuction.Auction, displayAuction.BidRequest) {
 			continue
 		}
 		keptBits = append(keptBits, bitID)

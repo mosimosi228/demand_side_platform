@@ -17,9 +17,9 @@ SELECT count(*) FROM campaigns_creatives
 WHERE campaign_id = $1
 `
 
-func (q *Queries) CountCreativesByCampaign(ctx context.Context, campaignID uuid.UUID) (uint64, error) {
+func (q *Queries) CountCreativesByCampaign(ctx context.Context, campaignID uuid.UUID) (int64, error) {
 	row := q.db.QueryRow(ctx, countCreativesByCampaign, campaignID)
-	var count uint64
+	var count int64
 	err := row.Scan(&count)
 	return count, err
 }

@@ -36,7 +36,7 @@ type CountCampaignsParams struct {
 	AuctionID *uuid.UUID `json:"auction_id"`
 }
 
-func (q *Queries) CountCampaigns(ctx context.Context, arg CountCampaignsParams) (uint64, error) {
+func (q *Queries) CountCampaigns(ctx context.Context, arg CountCampaignsParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countCampaigns,
 		arg.OwnerID,
 		arg.Title,
@@ -44,7 +44,7 @@ func (q *Queries) CountCampaigns(ctx context.Context, arg CountCampaignsParams) 
 		arg.Format,
 		arg.AuctionID,
 	)
-	var count uint64
+	var count int64
 	err := row.Scan(&count)
 	return count, err
 }

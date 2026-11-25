@@ -305,6 +305,15 @@ export const LIMIT_LABEL: Record<string, string> = {
   show_all: 'Показы / всего',
 }
 
+export function limitAmount(kind: string, value: number): string {
+  if (kind.startsWith('money_')) return money(value)
+  return String(Math.round(value))
+}
+
+export function limitUsageLine(kind: string, used: number, held: number): string {
+  return `произошло ${limitAmount(kind, used)} · на удержании ${limitAmount(kind, held)}`
+}
+
 export const EVENT_LABEL: Record<number, string> = {
   1: '1 · impression',
   2: '2 · viewable MRC50',
@@ -319,7 +328,15 @@ export const METHOD_LABEL: Record<number, string> = {
 
 export function money(value: number | null | undefined): string {
   const amount = Number(value)
-  return `${(Number.isFinite(amount) ? amount : 0).toFixed(3)}$`
+  const n = Number.isFinite(amount) ? amount : 0
+  if (n === 0) return '0.000$'
+  const abs = Math.abs(n)
+  let digits = 3
+  if (abs < 0.001) digits = 6
+  if (abs < 0.000001) digits = 9
+  const shown = n.toFixed(digits)
+  if (Number(shown) === 0) return `${n.toFixed(9)}$`
+  return `${shown}$`
 }
 
 export function titleOf(title: string | null | undefined, fallback = 'Без названия'): string {

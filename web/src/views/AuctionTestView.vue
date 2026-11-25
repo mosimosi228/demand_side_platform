@@ -205,6 +205,14 @@
         </article>
       </section>
 
+      <section v-if="result.budgets?.length" class="card space-y-4">
+        <h2 class="font-display text-xl">Лимиты</h2>
+        <p class="text-sm text-white/45">Тест занимает лимит как ставка: «на удержании», не «произошло». nurl и клики не шлёт. Через несколько секунд удержание снимается само.</p>
+        <div class="grid gap-6 lg:grid-cols-2">
+          <BudgetUsage v-for="item in result.budgets" :key="item.campaign_id" :snapshot="item" named />
+        </div>
+      </section>
+
       <section class="card space-y-4">
         <h2 class="font-display text-xl">Шансы кампаний</h2>
         <p class="text-sm text-white/45">Вес — доля CPM среди тех, кто прошёл floor. Кто платит больше, выпадает чаще.</p>
@@ -299,6 +307,7 @@ import {
   titleOf,
 } from '@/catalog'
 import AdPreview from '@/components/campaign/AdPreview.vue'
+import BudgetUsage from '@/components/campaign/BudgetUsage.vue'
 import CategorySelect from '@/components/CategorySelect.vue'
 import EmptyNote from '@/components/EmptyNote.vue'
 import Field from '@/components/Field.vue'

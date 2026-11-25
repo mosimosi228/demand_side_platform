@@ -289,6 +289,21 @@ export interface AuctionTestWinner {
   bid_response: OpenRTBBidResponse | null
 }
 
+export interface BudgetCounter {
+  kind: LimitType
+  cap: number
+  used: number
+  left: number
+  held: number
+}
+
+export interface BudgetSnapshot {
+  campaign_id: string
+  title?: string
+  stopped: boolean
+  counters: BudgetCounter[]
+}
+
 export interface AuctionTestResult {
   auction: {
     id: string
@@ -305,6 +320,7 @@ export interface AuctionTestResult {
   dropped_campaigns: AuctionTestDroppedCampaign[]
   steps: AuctionTestStep[]
   duration_ms: number
+  budgets: BudgetSnapshot[]
 }
 
 export interface OpenRTBBid {

@@ -6,6 +6,7 @@ import (
 	"html"
 	"strings"
 
+	"ad-network/demand/internal/app/service/budget"
 	"ad-network/demand/internal/domain"
 	"github.com/google/uuid"
 	"github.com/prebid/openrtb/v20/openrtb2"
@@ -329,7 +330,12 @@ func BuildURLResponse(req *openrtb2.BidRequest, campaign domain.Campaign, creati
 	})
 }
 
-func wrapResponse(req *openrtb2.BidRequest, campaign domain.Campaign, _ domain.Creative, bid openrtb2.Bid) *openrtb2.BidResponse {
+func wrapResponse(req *openrtb2.BidRequest, campaign domain.Campaign, creative domain.Creative, bid openrtb2.Bid) *openrtb2.BidResponse {
+	if key, ok := budget.KeyOf(req); ok {
+		n := budget.NoticesOf(key, creative.ID)
+		bid.NURL = n.Win
+		bid.LURL = n.Loss
+	}
 	return &openrtb2.BidResponse{
 		ID:  req.ID,
 		Cur: "USD",

@@ -79,9 +79,9 @@ SELECT count(*) FROM auction_users
 WHERE auction_id = $1
 `
 
-func (q *Queries) CountAuctionUsers(ctx context.Context, auctionID uuid.UUID) (uint64, error) {
+func (q *Queries) CountAuctionUsers(ctx context.Context, auctionID uuid.UUID) (int64, error) {
 	row := q.db.QueryRow(ctx, countAuctionUsers, auctionID)
-	var count uint64
+	var count int64
 	err := row.Scan(&count)
 	return count, err
 }

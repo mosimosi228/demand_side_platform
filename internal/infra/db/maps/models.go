@@ -817,6 +817,17 @@ type Campaign struct {
 	Cpm                  float64              `json:"cpm"`
 }
 
+type CampaignBudget struct {
+	CampaignID   uuid.UUID   `json:"campaign_id"`
+	MoneyDayLeft pgtype.Int8 `json:"money_day_left"`
+	MoneyAllLeft pgtype.Int8 `json:"money_all_left"`
+	ShowDayLeft  pgtype.Int8 `json:"show_day_left"`
+	ShowAllLeft  pgtype.Int8 `json:"show_all_left"`
+	ClickDayLeft pgtype.Int8 `json:"click_day_left"`
+	ClickAllLeft pgtype.Int8 `json:"click_all_left"`
+	BudgetDay    pgtype.Date `json:"budget_day"`
+}
+
 type CampaignLimit struct {
 	ID         uuid.UUID `json:"id"`
 	CampaignID uuid.UUID `json:"campaign_id"`

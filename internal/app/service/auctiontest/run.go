@@ -5,7 +5,9 @@ import (
 	"time"
 
 	"ad-network/demand/internal/app/service/auction"
+	"ad-network/demand/internal/app/service/auction/campaignstore"
 	"ad-network/demand/internal/app/service/auction/trace"
+	"ad-network/demand/internal/app/service/budget"
 	"github.com/google/uuid"
 	"github.com/prebid/openrtb/v20/openrtb2"
 )
@@ -36,10 +38,62 @@ func Run(ctx context.Context, auctionID uuid.UUID, params Params) (Result, error
 	}
 
 	if resp != nil && collector.WinnerCampaignID != nil {
+		stripBilling(resp)
 		out.Winner = winnerOf(*collector.WinnerCampaignID, collector.WinnerCreativeID, collector.Passed, resp)
 	}
+	out.Budgets = collectBudgets(ctx, collector, out.Winner)
 
 	return out, nil
+}
+
+func collectBudgets(ctx context.Context, tr *trace.Collector, winner *Winner) []budget.Snapshot {
+	seen := map[uuid.UUID]struct{}{}
+	out := []budget.Snapshot{}
+	add := func(id uuid.UUID, title string) {
+		if id == uuid.Nil {
+			return
+		}
+		if _, ok := seen[id]; ok {
+			return
+		}
+		seen[id] = struct{}{}
+		c, ok := campaignstore.ByID(id)
+		if !ok {
+			c.ID = id
+			c.Title = title
+		}
+		s := budget.View(ctx, c)
+		if s.Title == "" {
+			s.Title = title
+		}
+		if len(s.Counters) == 0 {
+			return
+		}
+		out = append(out, s)
+	}
+	if winner != nil {
+		add(winner.ID, winner.Title)
+	}
+	for _, item := range tr.Passed {
+		add(item.CampaignID, item.Title)
+	}
+	for _, item := range tr.Dropped {
+		add(item.CampaignID, item.Title)
+	}
+	return out
+}
+
+func stripBilling(resp *openrtb2.BidResponse) {
+	if resp == nil {
+		return
+	}
+	for i := range resp.SeatBid {
+		for j := range resp.SeatBid[i].Bid {
+			resp.SeatBid[i].Bid[j].NURL = ""
+			resp.SeatBid[i].Bid[j].LURL = ""
+			resp.SeatBid[i].Bid[j].BURL = ""
+		}
+	}
 }
 
 func winnerOf(campaignID uuid.UUID, creativeID *uuid.UUID, passed []trace.CampaignRef, resp *openrtb2.BidResponse) *Winner {

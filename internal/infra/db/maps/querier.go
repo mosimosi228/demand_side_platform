@@ -8,6 +8,7 @@ import (
 	"context"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type Querier interface {
@@ -16,11 +17,11 @@ type Querier interface {
 	BlockCreativesByAuctionOwner(ctx context.Context, arg BlockCreativesByAuctionOwnerParams) error
 	CampaignClearsActiveAuctionFloor(ctx context.Context, campaignID uuid.UUID) (bool, error)
 	CampaignHasActiveAuction(ctx context.Context, campaignID uuid.UUID) (bool, error)
-	CountAttachableAuctions(ctx context.Context, arg CountAttachableAuctionsParams) (uint64, error)
-	CountAuctionUsers(ctx context.Context, auctionID uuid.UUID) (uint64, error)
-	CountAuctions(ctx context.Context, arg CountAuctionsParams) (uint64, error)
-	CountCampaigns(ctx context.Context, arg CountCampaignsParams) (uint64, error)
-	CountCreativesByCampaign(ctx context.Context, campaignID uuid.UUID) (uint64, error)
+	CountAttachableAuctions(ctx context.Context, arg CountAttachableAuctionsParams) (int64, error)
+	CountAuctionUsers(ctx context.Context, auctionID uuid.UUID) (int64, error)
+	CountAuctions(ctx context.Context, arg CountAuctionsParams) (int64, error)
+	CountCampaigns(ctx context.Context, arg CountCampaignsParams) (int64, error)
+	CountCreativesByCampaign(ctx context.Context, campaignID uuid.UUID) (int64, error)
 	CreateAuction(ctx context.Context, arg CreateAuctionParams) (*Auction, error)
 	CreateCampaign(ctx context.Context, arg CreateCampaignParams) (*Campaign, error)
 	CreateCampaignAuction(ctx context.Context, arg CreateCampaignAuctionParams) (*CampaignsAuction, error)
@@ -58,6 +59,7 @@ type Querier interface {
 	GetAuction(ctx context.Context, id uuid.UUID) (*Auction, error)
 	GetCampaign(ctx context.Context, id uuid.UUID) (*Campaign, error)
 	GetCampaignAuction(ctx context.Context, arg GetCampaignAuctionParams) (*CampaignsAuction, error)
+	GetCampaignBudget(ctx context.Context, campaignID uuid.UUID) (*CampaignBudget, error)
 	GetCampaignByOwner(ctx context.Context, arg GetCampaignByOwnerParams) (*Campaign, error)
 	GetCampaignLimit(ctx context.Context, id uuid.UUID) (*CampaignLimit, error)
 	GetCampaignTarget(ctx context.Context, arg GetCampaignTargetParams) (*CampaignTarget, error)
@@ -87,6 +89,12 @@ type Querier interface {
 	GetTargetOperatingSystemByName(ctx context.Context, name string) (*TargetOperatingSystem, error)
 	GetURLCreativeSettings(ctx context.Context, creativeID uuid.UUID) (*UrlCreativeSetting, error)
 	GetVideoCreativeSettings(ctx context.Context, creativeID uuid.UUID) (*VideoCreativeSetting, error)
+	GrantClickAll(ctx context.Context, arg GrantClickAllParams) ([]*GrantClickAllRow, error)
+	GrantClickDay(ctx context.Context, arg GrantClickDayParams) ([]*GrantClickDayRow, error)
+	GrantMoneyAll(ctx context.Context, arg GrantMoneyAllParams) ([]*GrantMoneyAllRow, error)
+	GrantMoneyDay(ctx context.Context, arg GrantMoneyDayParams) ([]*GrantMoneyDayRow, error)
+	GrantShowAll(ctx context.Context, arg GrantShowAllParams) ([]*GrantShowAllRow, error)
+	GrantShowDay(ctx context.Context, arg GrantShowDayParams) ([]*GrantShowDayRow, error)
 	HasAuctionUser(ctx context.Context, arg HasAuctionUserParams) (bool, error)
 	InsertSource(ctx context.Context, arg InsertSourceParams) (*Source, error)
 	ListAllCampaignLimits(ctx context.Context) ([]*CampaignLimit, error)
@@ -103,6 +111,7 @@ type Querier interface {
 	ListAuctions(ctx context.Context, arg ListAuctionsParams) ([]*Auction, error)
 	ListCampaignAuctionsByAuction(ctx context.Context, auctionID uuid.UUID) ([]*CampaignsAuction, error)
 	ListCampaignAuctionsByCampaign(ctx context.Context, campaignID uuid.UUID) ([]*CampaignsAuction, error)
+	ListCampaignBudgets(ctx context.Context) ([]*CampaignBudget, error)
 	ListCampaignLimits(ctx context.Context, campaignID uuid.UUID) ([]*CampaignLimit, error)
 	ListCampaignLists(ctx context.Context) ([]*ListCampaignListsRow, error)
 	ListCampaignListsByCampaign(ctx context.Context, campaignID uuid.UUID) ([]*CampaignList, error)
@@ -127,6 +136,14 @@ type Querier interface {
 	ListTargetDeviceModels(ctx context.Context) ([]*TargetDeviceModel, error)
 	ListTargetISPs(ctx context.Context) ([]*TargetIsp, error)
 	ListTargetOperatingSystems(ctx context.Context) ([]*TargetOperatingSystem, error)
+	ReturnClickAll(ctx context.Context, arg ReturnClickAllParams) error
+	ReturnClickDay(ctx context.Context, arg ReturnClickDayParams) error
+	ReturnMoneyAll(ctx context.Context, arg ReturnMoneyAllParams) error
+	ReturnMoneyDay(ctx context.Context, arg ReturnMoneyDayParams) error
+	ReturnShowAll(ctx context.Context, arg ReturnShowAllParams) error
+	ReturnShowDay(ctx context.Context, arg ReturnShowDayParams) error
+	RollBudgetDay(ctx context.Context, budgetDay pgtype.Date) (int64, error)
+	SeedCampaignBudget(ctx context.Context, budgetDay pgtype.Date) error
 	SetSourceStatus(ctx context.Context, arg SetSourceStatusParams) (*Source, error)
 	UpdateAuction(ctx context.Context, arg UpdateAuctionParams) (*Auction, error)
 	UpdateCampaign(ctx context.Context, arg UpdateCampaignParams) (*Campaign, error)
@@ -140,6 +157,7 @@ type Querier interface {
 	UpdateSource(ctx context.Context, arg UpdateSourceParams) (*Source, error)
 	UpdateURLCreativeSettings(ctx context.Context, arg UpdateURLCreativeSettingsParams) (*UrlCreativeSetting, error)
 	UpdateVideoCreativeSettings(ctx context.Context, arg UpdateVideoCreativeSettingsParams) (*VideoCreativeSetting, error)
+	UpsertCampaignBudget(ctx context.Context, arg UpsertCampaignBudgetParams) error
 }
 
 var _ Querier = (*Queries)(nil)

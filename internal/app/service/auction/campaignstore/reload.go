@@ -4,6 +4,7 @@ import (
 	"context"
 	"math/big"
 
+	"ad-network/demand/internal/app/service/budget"
 	"ad-network/demand/internal/domain"
 	"ad-network/demand/internal/infra/db"
 	"ad-network/demand/internal/infra/db/maps"
@@ -247,6 +248,9 @@ func Reload(ctx context.Context) error {
 	}
 
 	Replace(next)
+	if b := budget.Current(); b != nil {
+		b.ApplyAll(All())
+	}
 	return nil
 }
 

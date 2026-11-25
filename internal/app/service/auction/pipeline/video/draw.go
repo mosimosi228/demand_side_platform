@@ -8,7 +8,7 @@ import (
 	"ad-network/demand/internal/domain"
 )
 
-// Draw выбирает одного кандидата с вероятностью, пропорциональной CPM.
+// Draw выбирает кандидата с весом CPM среди тех, у кого Take прошёл.
 func Draw(ctx context.Context, videoAuction *Auction) error {
 	tr := trace.From(ctx)
 	if len(videoAuction.Candidates) == 0 {
@@ -18,15 +18,13 @@ func Draw(ctx context.Context, videoAuction *Auction) error {
 		return domain.ErrNoBid
 	}
 
-	cpms := make([]float64, len(videoAuction.Candidates))
-	bits := make([]uint32, len(videoAuction.Candidates))
+	camps := make([]domain.Campaign, len(videoAuction.Candidates))
 	for i, item := range videoAuction.Candidates {
-		cpms[i] = item.Campaign.CPM
-		bits[i] = item.Campaign.BitID
+		camps[i] = item.Campaign
 	}
-	idx := bid.PickWeightedCPM(cpms)
-	if tr != nil {
-		bid.RecordDraw(tr, bits, bid.CPMShares(cpms), idx)
+	idx := bid.PickFundedCampaign(tr, videoAuction.BidRequest, videoAuction.Auction, camps)
+	if idx < 0 {
+		return domain.ErrNoBid
 	}
 	winner := videoAuction.Candidates[idx]
 	videoAuction.Candidates = []Candidate{winner}

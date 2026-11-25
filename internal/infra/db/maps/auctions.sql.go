@@ -45,14 +45,14 @@ type CountAttachableAuctionsParams struct {
 	OwnerID      *uuid.UUID       `json:"owner_id"`
 }
 
-func (q *Queries) CountAttachableAuctions(ctx context.Context, arg CountAttachableAuctionsParams) (uint64, error) {
+func (q *Queries) CountAttachableAuctions(ctx context.Context, arg CountAttachableAuctionsParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countAttachableAuctions,
 		arg.CampaignID,
 		arg.Format,
 		arg.PaymentModel,
 		arg.OwnerID,
 	)
-	var count uint64
+	var count int64
 	err := row.Scan(&count)
 	return count, err
 }
@@ -83,7 +83,7 @@ type CountAuctionsParams struct {
 	ViewerID uuid.UUID `json:"viewer_id"`
 }
 
-func (q *Queries) CountAuctions(ctx context.Context, arg CountAuctionsParams) (uint64, error) {
+func (q *Queries) CountAuctions(ctx context.Context, arg CountAuctionsParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countAuctions,
 		arg.Title,
 		arg.Status,
@@ -92,7 +92,7 @@ func (q *Queries) CountAuctions(ctx context.Context, arg CountAuctionsParams) (u
 		arg.SeeAll,
 		arg.ViewerID,
 	)
-	var count uint64
+	var count int64
 	err := row.Scan(&count)
 	return count, err
 }

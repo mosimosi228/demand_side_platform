@@ -1,0 +1,99 @@
+# A/B нагрузка лимитов для bzt (Taurus).
+# A — только bid: клики на удержании, loss_ttl потом вернёт.
+# B — bid + nurl + show + click: клики происходят.
+#
+#   AUCTION_ID=<uuid> DSP_URL=http://127.0.0.1:2211 bzt load/bzt/ab.yml
+#
+# Аукцион должен отдавать ставку. Иначе B нечем списывать.
+
+settings:
+  env:
+    DSP_URL: http://127.0.0.1:2211
+    AUCTION_ID: ""
+
+execution:
+  - executor: jmeter
+    concurrency: 100
+    ramp-up: 10s
+    hold-for: 1m
+    throughput: 20
+    scenario: holds
+  - executor: jmeter
+    concurrency: 50
+    ramp-up: 10s
+    hold-for: 1m
+    throughput: 20
+    scenario: billed
+
+scenarios:
+  holds:
+    retrieve-resources: false
+    timeout: 2s
+    default-address: ${DSP_URL}
+    headers:
+      Content-Type: application/json
+    requests:
+      - url: /auctions/${AUCTION_ID}/bid
+        method: POST
+        label: A-hold-bid
+        body: '{"id":"${__UUID()}","imp":[{"id":"1","banner":{"w":300,"h":250},"bidfloor":0.01,"bidfloorcur":"USD"}],"site":{"id":"bzt","domain":"example.com","page":"https://example.com/"},"device":{"ua":"bzt","ip":"203.0.113.10"},"tmax":200,"cur":["USD"]}'
+        assert:
+          - subject: http-code
+            regexp: true
+            contains:
+              - '200|204'
+
+  billed:
+    retrieve-resources: false
+    timeout: 2s
+    default-address: ${DSP_URL}
+    headers:
+      Content-Type: application/json
+    requests:
+      - url: /auctions/${AUCTION_ID}/bid
+        method: POST
+        label: B-bill-bid
+        body: '{"id":"${__UUID()}","imp":[{"id":"1","banner":{"w":300,"h":250},"bidfloor":0.01,"bidfloorcur":"USD"}],"site":{"id":"bzt","domain":"example.com","page":"https://example.com/"},"device":{"ua":"bzt","ip":"203.0.113.10"},"tmax":200,"cur":["USD"]}'
+        extract-jsonpath:
+          nurl:
+            jsonpath: $.seatbid[0].bid[0].nurl
+            default: ''
+          crid:
+            jsonpath: $.seatbid[0].bid[0].crid
+            default: ''
+          reqid:
+            jsonpath: $.id
+            default: ''
+        assert:
+          - subject: http-code
+            regexp: true
+            contains:
+              - '200|204'
+      - if: '"${nurl}" != ""'
+        then:
+          - url: ${nurl}
+            method: GET
+            label: B-nurl
+            headers:
+              Content-Type: ''
+      - if: '"${reqid}" != ""'
+        then:
+          - url: /budget/show?id=${reqid}&imp=1
+            method: GET
+            label: B-show
+            headers:
+              Content-Type: ''
+          - url: /budget/click?id=${reqid}&imp=1&cr=${crid}
+            method: GET
+            label: B-click
+            follow-redirects: false
+            headers:
+              Content-Type: ''
+
+reporting:
+  - module: final-stats
+  - module: console
+  - module: passfail
+    criteria:
+      - p90>500ms, continue as failed
+      - fail>5%, continue as failed

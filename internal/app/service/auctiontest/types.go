@@ -2,6 +2,7 @@ package auctiontest
 
 import (
 	"ad-network/demand/internal/app/service/auction/trace"
+	"ad-network/demand/internal/app/service/budget"
 	"github.com/google/uuid"
 	"github.com/prebid/openrtb/v20/openrtb2"
 )
@@ -90,4 +91,5 @@ type Result struct {
 	DroppedCampaigns []trace.DroppedCampaign `json:"dropped_campaigns"`
 	Steps            []trace.Step            `json:"steps"`
 	DurationMs       float64                 `json:"duration_ms"`
+	Budgets          []budget.Snapshot       `json:"budgets"`
 }

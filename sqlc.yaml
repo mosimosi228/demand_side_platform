@@ -49,9 +49,9 @@ sql:
               type: "string"
               pointer: true
           - db_type: "bigint"
-            go_type: "uint64"
+            go_type: "int64"
           - db_type: "bigint"
             nullable: true
             go_type:
-              type: "uint64"
+              type: "int64"
               pointer: true

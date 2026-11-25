@@ -5,6 +5,7 @@ import (
 	httpdelivery "ad-network/demand/internal/app/delivery/http"
 	"ad-network/demand/internal/app/service/auction/campaignstore"
 	auctionhandler "ad-network/demand/internal/app/service/auction/handler"
+	"ad-network/demand/internal/app/service/budget"
 	campaignhandler "ad-network/demand/internal/app/service/campaign/handler"
 	campaignauctionhandler "ad-network/demand/internal/app/service/campaignauction/handler"
 	campaignlimithandler "ad-network/demand/internal/app/service/campaignlimit/handler"
@@ -72,6 +73,29 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		return err
 	}
 
+	settings, err := budget.ParseSettings(
+		cfg.Budget.Shards,
+		cfg.Budget.LossTTL,
+		cfg.Budget.WinTTL,
+		cfg.Budget.Tick,
+		cfg.Budget.DayTimezone,
+		cfg.Budget.Advertise,
+	)
+
+	if err != nil {
+		return err
+	}
+
+	book := budget.New(settings, budget.Postgres{})
+
+	if err = book.Open(ctx, campaignstore.All()); err != nil {
+		return err
+	}
+
+	budget.Set(book)
+
+	go book.Loop(ctx)
+
 	b := eventbuslocal.Open(eventbuslocal.Options{})
 	defer b.Close()
 
@@ -107,7 +131,11 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	case <-ctx.Done():
 		shutCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		return srv.Shutdown(shutCtx)
+		err := srv.Shutdown(shutCtx)
+		if e := book.Shutdown(shutCtx); e != nil && err == nil {
+			err = e
+		}
+		return err
 	case err := <-errCh:
 		if errors.Is(err, http.ErrServerClosed) {
 			return nil

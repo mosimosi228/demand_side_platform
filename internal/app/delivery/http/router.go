@@ -36,6 +36,10 @@ func NewRouter(log *slog.Logger, pages []string) http.Handler {
 	//r.Handle("/docs", ui)
 	//r.Handle("/docs/*", ui)
 	r.Post("/auctions/{id}/bid", handler.RunAuction)
+	r.Get("/budget/win", handler.BudgetWin)
+	r.Get("/budget/loss", handler.BudgetLoss)
+	r.Get("/budget/show", handler.BudgetShow)
+	r.Get("/budget/click", handler.BudgetClick)
 
 	r.Mount("/api", apiV1())
 	r.Handle("/media/*", http.StripPrefix("/media/", http.FileServer(http.Dir("data/uploads"))))
@@ -71,6 +75,7 @@ func apiV1() http.Handler {
 			r.With(mws.Paginate).Get("/campaigns", handler.ListCampaigns)
 			r.Get("/campaigns/{id}", handler.GetCampaign)
 			r.Get("/campaigns/{id}/buy", handler.CheckCampaignBuy)
+			r.Get("/campaigns/{id}/budget", handler.GetCampaignBudget)
 			r.Put("/campaigns/{id}", handler.UpdateCampaign)
 			r.Delete("/campaigns/{id}", handler.DeleteCampaign)
 

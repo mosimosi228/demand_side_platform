@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/mosimosi228/kit/iam"
 	"gopkg.in/yaml.v3"
@@ -18,6 +19,17 @@ type Config struct {
 	Postgres Postgres `yaml:"postgres"`
 	CORS     CORS     `yaml:"cors"`
 	IAM      IAM      `yaml:"iam"`
+	Budget   Budget   `yaml:"budget"`
+}
+
+// Budget — лимит кампании в этом процессе. Пустая секция поднимает дефолты.
+type Budget struct {
+	Shards      int    `yaml:"shards"`
+	LossTTL     string `yaml:"loss_ttl"`
+	WinTTL      string `yaml:"win_ttl"`
+	Tick        string `yaml:"tick"`
+	DayTimezone string `yaml:"day_timezone"`
+	Advertise   string `yaml:"advertise"`
 }
 
 // IAM — клиент kit/iam. Каждое поле обязательно; без них процесс не стартует.
@@ -71,6 +83,9 @@ func Load(path string) (Config, error) {
 	if cfg.Log.File == "" {
 		cfg.Log.File = "app.log"
 	}
+	if err := fillBudget(&cfg.Budget); err != nil {
+		return Config{}, err
+	}
 	origins, err := pageOrigins(cfg.CORS.Origins)
 	if err != nil {
 		return Config{}, err
@@ -103,6 +118,37 @@ func (c Config) IamConfig() (iam.Config, error) {
 		ClientID:     c.IAM.ClientID,
 		ClientSecret: c.IAM.ClientSecret,
 	}, nil
+}
+
+func fillBudget(b *Budget) error {
+	if b.Shards < 0 {
+		return errors.New("config: budget.shards must be >= 0")
+	}
+	if b.LossTTL == "" {
+		b.LossTTL = "5s"
+	}
+	if _, err := time.ParseDuration(b.LossTTL); err != nil {
+		return fmt.Errorf("config: budget.loss_ttl: %w", err)
+	}
+	if b.WinTTL == "" {
+		b.WinTTL = "30m"
+	}
+	if _, err := time.ParseDuration(b.WinTTL); err != nil {
+		return fmt.Errorf("config: budget.win_ttl: %w", err)
+	}
+	if b.Tick == "" {
+		b.Tick = "1s"
+	}
+	if _, err := time.ParseDuration(b.Tick); err != nil {
+		return fmt.Errorf("config: budget.tick: %w", err)
+	}
+	if b.DayTimezone == "" {
+		b.DayTimezone = "Europe/Moscow"
+	}
+	if _, err := time.LoadLocation(b.DayTimezone); err != nil {
+		return fmt.Errorf("config: budget.day_timezone: %w", err)
+	}
+	return nil
 }
 
 func pageOrigins(raw []string) ([]string, error) {
