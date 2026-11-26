@@ -14,13 +14,14 @@ import (
 )
 
 type Config struct {
-	Listen   string   `yaml:"listen"`
-	Log      Log      `yaml:"log"`
-	Postgres Postgres `yaml:"postgres"`
-	CORS     CORS     `yaml:"cors"`
-	IAM      IAM      `yaml:"iam"`
-	Budget   Budget   `yaml:"budget"`
-	NATS     NATS     `yaml:"nats"`
+	Listen     string     `yaml:"listen"`
+	Log        Log        `yaml:"log"`
+	Postgres   Postgres   `yaml:"postgres"`
+	CORS       CORS       `yaml:"cors"`
+	IAM        IAM        `yaml:"iam"`
+	Budget     Budget     `yaml:"budget"`
+	NATS       NATS       `yaml:"nats"`
+	ClickHouse ClickHouse `yaml:"clickhouse"`
 }
 
 // NATS — кластерный сброс кэша. Пустой url: только локальный Fanout.
@@ -29,13 +30,15 @@ type NATS struct {
 	Name string `yaml:"name"`
 }
 
-// Budget — лимит кампании в этом процессе. Пустая секция поднимает дефолты.
+// Budget — лимит кампании в этом процессе. Пустая секция поднимает дефолты TTL;
+// public и advertise обязательны всегда.
 type Budget struct {
 	Shards      int    `yaml:"shards"`
 	LossTTL     string `yaml:"loss_ttl"`
 	WinTTL      string `yaml:"win_ttl"`
 	Tick        string `yaml:"tick"`
 	DayTimezone string `yaml:"day_timezone"`
+	Public      string `yaml:"public"`
 	Advertise   string `yaml:"advertise"`
 }
 
@@ -55,6 +58,11 @@ type Log struct {
 }
 
 type Postgres struct {
+	DSN string `yaml:"dsn"`
+}
+
+// ClickHouse — склад статы. Пустой dsn: процесс стартует, ingest no-op.
+type ClickHouse struct {
 	DSN string `yaml:"dsn"`
 }
 
@@ -96,6 +104,7 @@ func Load(path string) (Config, error) {
 	if err := fillNATS(&cfg.NATS); err != nil {
 		return Config{}, err
 	}
+	cfg.ClickHouse.DSN = strings.TrimSpace(cfg.ClickHouse.DSN)
 	origins, err := pageOrigins(cfg.CORS.Origins)
 	if err != nil {
 		return Config{}, err
@@ -158,7 +167,32 @@ func fillBudget(b *Budget) error {
 	if _, err := time.LoadLocation(b.DayTimezone); err != nil {
 		return fmt.Errorf("config: budget.day_timezone: %w", err)
 	}
+	public, err := budgetOrigin(b.Public, "budget.public")
+	if err != nil {
+		return err
+	}
+	advertise, err := budgetOrigin(b.Advertise, "budget.advertise")
+	if err != nil {
+		return err
+	}
+	b.Public = public
+	b.Advertise = advertise
 	return nil
+}
+
+func budgetOrigin(raw, field string) (string, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "", errors.New("config: " + field + " is required")
+	}
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return "", fmt.Errorf("config: %s %q", field, raw)
+	}
+	if (u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.User != nil || u.Fragment != "" {
+		return "", fmt.Errorf("config: %s %q", field, raw)
+	}
+	return u.Scheme + "://" + u.Host, nil
 }
 
 func fillNATS(n *NATS) error {

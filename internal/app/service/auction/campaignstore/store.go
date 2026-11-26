@@ -11,6 +11,7 @@ var (
 	mu      sync.RWMutex
 	current = map[uint32]domain.Campaign{}
 	urls    = map[uuid.UUID]string{}
+	pays    = map[uuid.UUID]domain.Payment{}
 )
 
 // Replace подменяет всё хранилище кампаний в памяти, индексированное по bit_id.
@@ -37,23 +38,40 @@ func Set(campaign domain.Campaign) {
 	mu.Unlock()
 }
 
+func firstNonEmpty(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
+}
+
 func indexCreativesLocked() {
 	next := make(map[uuid.UUID]string)
+	nextPay := make(map[uuid.UUID]domain.Payment)
+	put := func(id uuid.UUID, landing string, pay domain.Payment) {
+		if landing != "" {
+			next[id] = landing
+		}
+		if pay != 0 {
+			nextPay[id] = pay
+		}
+	}
 	for _, c := range current {
 		for _, cr := range c.Display {
-			next[cr.ID] = cr.TargetURL
+			put(cr.ID, firstNonEmpty(cr.RedirectURL, cr.TargetURL), c.Payment)
 		}
 		for _, cr := range c.Video {
-			next[cr.ID] = cr.TargetURL
+			put(cr.ID, firstNonEmpty(cr.RedirectURL, cr.TargetURL), c.Payment)
 		}
 		for _, cr := range c.Native {
-			next[cr.ID] = cr.TargetURL
+			put(cr.ID, firstNonEmpty(cr.LinkURL, cr.TargetURL), c.Payment)
 		}
 		for _, cr := range c.URL {
-			next[cr.ID] = cr.TargetURL
+			put(cr.ID, firstNonEmpty(cr.RedirectURL, cr.TargetURL), c.Payment)
 		}
 	}
 	urls = next
+	pays = nextPay
 }
 
 // Get возвращает DTO кампании, сохранённый для bitID.
@@ -93,4 +111,12 @@ func TargetURL(id uuid.UUID) (string, bool) {
 	u, ok := urls[id]
 	mu.RUnlock()
 	return u, ok && u != ""
+}
+
+// PaymentOf — модель оплаты кампании креатива.
+func PaymentOf(id uuid.UUID) domain.Payment {
+	mu.RLock()
+	p := pays[id]
+	mu.RUnlock()
+	return p
 }

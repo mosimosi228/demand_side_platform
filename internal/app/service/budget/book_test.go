@@ -59,7 +59,7 @@ func TestShardThinnerThanBid(t *testing.T) {
 		t.Fatalf("live %d", n)
 	}
 	q := QuoteOf(c, 6)
-	if b.Take(Key{RequestID: "r", ImpID: "i"}, q) {
+	if b.Take(Key{ID: "r"}, q) {
 		t.Fatal("take")
 	}
 	if !b.Stopped(1) {
@@ -74,13 +74,13 @@ func TestRollback(t *testing.T) {
 	c.Limits.Set |= domain.LimitShowDay
 	b.PutFree(c, 12_000, 0, 0)
 	q := QuoteOf(c, 3)
-	if b.Take(Key{RequestID: "r", ImpID: "i"}, q) {
+	if b.Take(Key{ID: "r"}, q) {
 		t.Fatal("take")
 	}
 	if b.Free(1).Money != 12_000 {
 		t.Fatalf("money %d", b.Free(1).Money)
 	}
-	if b.OpenHold(Key{RequestID: "r", ImpID: "i"}).Money != 0 {
+	if b.OpenHold(Key{ID: "r"}).Money != 0 {
 		t.Fatal("hold")
 	}
 }
@@ -114,7 +114,7 @@ func TestBothMoney(t *testing.T) {
 	b.PutFree(c, 12_000, 0, 0)
 	b.SetMoneyAll(1, 0)
 	q := QuoteOf(c, 3)
-	if b.Take(Key{RequestID: "r", ImpID: "i"}, q) {
+	if b.Take(Key{ID: "r"}, q) {
 		t.Fatal("take")
 	}
 	if b.Free(1).Money != 12_000 {
@@ -128,7 +128,7 @@ func TestEventsPerShow(t *testing.T) {
 	c.Limits.ShowDay = 100
 	c.Limits.Set |= domain.LimitShowDay
 	b.PutFree(c, 12_000, 10, 0)
-	key := Key{RequestID: "r", ImpID: "i"}
+	key := Key{ID: "r"}
 	if !b.Take(key, QuoteOf(c, 3)) {
 		t.Fatal("take")
 	}
@@ -163,7 +163,7 @@ func TestLURLReturns(t *testing.T) {
 	c.Limits.ClickDay = 100
 	c.Limits.Set |= domain.LimitShowDay | domain.LimitClickDay
 	b.PutFree(c, 12_000, 10, 10)
-	key := Key{RequestID: "r", ImpID: "i"}
+	key := Key{ID: "r"}
 	if !b.Take(key, QuoteOf(c, 3)) {
 		t.Fatal("take")
 	}
@@ -184,7 +184,7 @@ func TestClickDoesNotSpendShowPay(t *testing.T) {
 	c.Limits.ClickDay = 100
 	c.Limits.Set |= domain.LimitClickDay
 	b.PutFree(c, 12_000, 0, 10)
-	key := Key{RequestID: "r", ImpID: "i"}
+	key := Key{ID: "r"}
 	if !b.Take(key, QuoteOf(c, 3)) {
 		t.Fatal("take")
 	}
@@ -201,7 +201,7 @@ func TestShowDoesNotSpendClickPay(t *testing.T) {
 	c.Limits.ShowDay = 100
 	c.Limits.Set |= domain.LimitShowDay
 	b.PutFree(c, 12_000, 10, 0)
-	key := Key{RequestID: "r", ImpID: "i"}
+	key := Key{ID: "r"}
 	if !b.Take(key, QuoteOf(c, 3)) {
 		t.Fatal("take")
 	}
@@ -215,7 +215,7 @@ func TestNurlThenLossTTL(t *testing.T) {
 	b := testBook(8, NewMemory())
 	c := moneyCamp(1, 3, 100)
 	b.PutFree(c, 12_000, 0, 0)
-	key := Key{RequestID: "r", ImpID: "i"}
+	key := Key{ID: "r"}
 	if !b.Take(key, QuoteOf(c, 3)) {
 		t.Fatal("take")
 	}
@@ -239,7 +239,7 @@ func TestLateClick(t *testing.T) {
 	c.Limits.ClickDay = 100
 	c.Limits.Set |= domain.LimitClickDay
 	b.PutFree(c, 12_000, 0, 10)
-	key := Key{RequestID: "r", ImpID: "i"}
+	key := Key{ID: "r"}
 	if !b.Take(key, QuoteOf(c, 3)) {
 		t.Fatal("take")
 	}
@@ -265,7 +265,7 @@ func TestMidnightIgnoresYesterday(t *testing.T) {
 	b := testBook(8, mem)
 	c := moneyCamp(1, 3, 100)
 	b.PutFree(c, 12_000, 0, 0)
-	key := Key{RequestID: "r", ImpID: "i"}
+	key := Key{ID: "r"}
 	if !b.Take(key, QuoteOf(c, 3)) {
 		t.Fatal("take")
 	}
@@ -329,10 +329,10 @@ func TestShutdownReturnsHolds(t *testing.T) {
 	c.Limits.Set = domain.LimitClickDay
 	mem.Put(Row{CampaignID: c.ID, ClickDay: ptr(0), Day: b.today()})
 	b.PutFree(c, 0, 0, 2)
-	if !b.Take(Key{RequestID: "r1", ImpID: "i"}, QuoteOf(c, 3)) {
+	if !b.Take(Key{ID: "r1"}, QuoteOf(c, 3)) {
 		t.Fatal("take")
 	}
-	if !b.Take(Key{RequestID: "r2", ImpID: "i"}, QuoteOf(c, 3)) {
+	if !b.Take(Key{ID: "r2"}, QuoteOf(c, 3)) {
 		t.Fatal("take 2")
 	}
 	s := b.Snapshot(context.Background(), c)
@@ -364,7 +364,7 @@ func TestLeaseReleaseDoesNotDoubleGrant(t *testing.T) {
 	b.Apply(c)
 	b.PutFree(c, 12_000, 0, 0)
 	for i := 0; i < 4; i++ {
-		key := Key{RequestID: string(rune('a' + i)), ImpID: "i"}
+		key := Key{ID: string(rune('a' + i))}
 		if !b.Take(key, QuoteOf(c, 3)) {
 			t.Fatalf("take %d", i)
 		}
@@ -374,7 +374,7 @@ func TestLeaseReleaseDoesNotDoubleGrant(t *testing.T) {
 	}
 	b.Tick(context.Background())
 	for i := 0; i < 4; i++ {
-		b.Release(Key{RequestID: string(rune('a' + i)), ImpID: "i"})
+		b.Release(Key{ID: string(rune('a' + i))})
 	}
 	b.Tick(context.Background())
 	left := mem.Left(c.ID).MoneyDay
@@ -416,7 +416,7 @@ func TestMineAndForward(t *testing.T) {
 	c := moneyCamp(1, 3, 100)
 	a.PutFree(c, 12_000, 0, 0)
 	b.PutFree(c, 12_000, 0, 0)
-	key := Key{RequestID: "r", ImpID: "i"}
+	key := Key{ID: "r"}
 	if !a.Take(key, QuoteOf(c, 3)) {
 		t.Fatal("take")
 	}
@@ -467,7 +467,7 @@ func TestSnapshotUsedClicks(t *testing.T) {
 	c.Limits.Set = domain.LimitClickDay
 	mem.Put(Row{CampaignID: c.ID, ClickDay: ptr(0), Day: b.today()})
 	b.PutFree(c, 0, 0, 2)
-	key := Key{RequestID: "r", ImpID: "i"}
+	key := Key{ID: "r"}
 	if !b.Take(key, QuoteOf(c, 3)) {
 		t.Fatal("take")
 	}
@@ -491,10 +491,10 @@ func TestSnapshotHoldIsNotSpent(t *testing.T) {
 	c.Limits.Set = domain.LimitClickDay
 	mem.Put(Row{CampaignID: c.ID, ClickDay: ptr(0), Day: b.today()})
 	b.PutFree(c, 0, 0, 2)
-	if !b.Take(Key{RequestID: "r1", ImpID: "i"}, QuoteOf(c, 3)) {
+	if !b.Take(Key{ID: "r1"}, QuoteOf(c, 3)) {
 		t.Fatal("take 1")
 	}
-	if !b.Take(Key{RequestID: "r2", ImpID: "i"}, QuoteOf(c, 3)) {
+	if !b.Take(Key{ID: "r2"}, QuoteOf(c, 3)) {
 		t.Fatal("take 2")
 	}
 	s := b.Snapshot(context.Background(), c)
@@ -522,16 +522,16 @@ func TestSnapshotSpentAndHeld(t *testing.T) {
 	c.Limits.Set = domain.LimitClickDay
 	mem.Put(Row{CampaignID: c.ID, ClickDay: ptr(0), Day: b.today()})
 	b.PutFree(c, 0, 0, 4)
-	paid := Key{RequestID: "paid", ImpID: "i"}
-	open := Key{RequestID: "open", ImpID: "i"}
-	if !b.Take(paid, QuoteOf(c, 3)) || !b.Take(Key{RequestID: "paid2", ImpID: "i"}, QuoteOf(c, 3)) {
+	paid := Key{ID: "paid"}
+	open := Key{ID: "open"}
+	if !b.Take(paid, QuoteOf(c, 3)) || !b.Take(Key{ID: "paid2"}, QuoteOf(c, 3)) {
 		t.Fatal("paid take")
 	}
 	b.CommitShow(paid)
 	b.CommitClick(paid)
-	b.CommitShow(Key{RequestID: "paid2", ImpID: "i"})
-	b.CommitClick(Key{RequestID: "paid2", ImpID: "i"})
-	if !b.Take(open, QuoteOf(c, 3)) || !b.Take(Key{RequestID: "open2", ImpID: "i"}, QuoteOf(c, 3)) {
+	b.CommitShow(Key{ID: "paid2"})
+	b.CommitClick(Key{ID: "paid2"})
+	if !b.Take(open, QuoteOf(c, 3)) || !b.Take(Key{ID: "open2"}, QuoteOf(c, 3)) {
 		t.Fatal("hold take")
 	}
 	s := b.Snapshot(context.Background(), c)
@@ -552,7 +552,7 @@ func TestBothEventsCloseOwnPart(t *testing.T) {
 	c.Limits.ClickDay = 100
 	c.Limits.Set |= domain.LimitShowDay | domain.LimitClickDay
 	b.PutFree(c, 12_000, 10, 10)
-	key := Key{RequestID: "r", ImpID: "i"}
+	key := Key{ID: "r"}
 	if !b.Take(key, QuoteOf(c, 3)) {
 		t.Fatal("take")
 	}
@@ -609,7 +609,7 @@ func TestApplyFillsNilLeftoverThenSixLimitsHold(t *testing.T) {
 	if err := b.Open(context.Background(), []domain.Campaign{c}); err != nil {
 		t.Fatal(err)
 	}
-	if !b.Take(Key{RequestID: "r", ImpID: "i"}, QuoteOf(c, 0.1)) {
+	if !b.Take(Key{ID: "r"}, QuoteOf(c, 0.1)) {
 		t.Fatal("take")
 	}
 	s := b.Snapshot(context.Background(), c)

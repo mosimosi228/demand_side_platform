@@ -9,10 +9,7 @@
         <p class="text-sm text-white/45">{{ dim.hint }}</p>
       </div>
       <Field label="Кому показывать">
-        <select v-model="mode[dim.key]" class="input" :disabled="busy">
-          <option value="include">Только выбранным</option>
-          <option value="exclude">Всем, кроме выбранных</option>
-        </select>
+        <SelectField v-model="mode[dim.key]" :options="modeOptions" :allow-empty="false" :disabled="busy" />
       </Field>
       <Field :label="mode[dim.key] === 'exclude' ? 'Кого исключить' : 'Кого оставить'">
         <TargetSelect
@@ -37,7 +34,13 @@ import { demand } from '@/api/demand'
 import type { CampaignTarget, Format, TargetLists } from '@/api/types'
 import { targetDimensions, type TargetDimension, type TargetOption } from '@/catalog'
 import Field from '@/components/Field.vue'
+import SelectField from '@/components/SelectField.vue'
 import TargetSelect from '@/components/TargetSelect.vue'
+
+const modeOptions = [
+  { value: 'include', title: 'Только выбранным' },
+  { value: 'exclude', title: 'Всем, кроме выбранных' },
+]
 
 const props = defineProps<{ campaignId: string; format: Format; targets: CampaignTarget[] }>()
 const emit = defineEmits<{ changed: [] }>()

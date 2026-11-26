@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"ad-network/demand/internal/app/service/budget"
 	"ad-network/demand/internal/domain"
 	"github.com/google/uuid"
 )
@@ -16,7 +17,7 @@ func TestBuildVideoVASTFileIsInline(t *testing.T) {
 		Duration: 15,
 		Width:    640,
 		Height:   360,
-	})
+	}, "", budget.Notices{})
 	if !strings.Contains(xml, "<InLine>") || strings.Contains(xml, "<Wrapper>") {
 		t.Fatalf("file should be InLine: %s", xml)
 	}
@@ -29,7 +30,7 @@ func TestBuildVideoVASTLinkIsWrapper(t *testing.T) {
 	xml := buildVideoVAST(domain.VideoCreative{
 		Creative: domain.Creative{ID: uuid.MustParse("11111111-1111-1111-1111-111111111111")},
 		VastURL:  "https://ssp.example/vast.xml",
-	})
+	}, "", budget.Notices{})
 	if !strings.Contains(xml, "<Wrapper>") || !strings.Contains(xml, "https://ssp.example/vast.xml") {
 		t.Fatalf("tag should be Wrapper: %s", xml)
 	}

@@ -9,29 +9,19 @@
       </Field>
       <div class="grid items-end gap-4 sm:grid-cols-2">
         <Field label="Формат">
-          <select v-model="form.format" class="input" required>
-            <option v-for="item in FORMATS" :key="item" :value="item">{{ FORMAT_LABEL[item] }}</option>
-          </select>
+          <SelectField v-model="form.format" :options="formatOptions" :allow-empty="false" />
         </Field>
         <Field label="Статус" :hint="statusHint">
-          <select v-model="form.status" class="input" required :disabled="statusLocked">
-            <option v-for="item in statusOptions" :key="item" :value="item">{{ STATUS_LABEL[item] }}</option>
-          </select>
+          <SelectField v-model="form.status" :options="statusFieldOptions" :allow-empty="false" :disabled="statusLocked" />
         </Field>
         <Field v-if="canAssign" label="Владелец" hint="Кому принадлежит кампания.">
-          <select v-model="form.owner_id" class="input" required>
-            <option v-for="person in people" :key="person.id" :value="person.id">{{ person.email || person.username }}</option>
-          </select>
+          <SelectField v-model="form.owner_id" :options="ownerOptions" :allow-empty="false" />
         </Field>
         <Field label="Оплата">
-          <select v-model="form.payment_model" class="input" required>
-            <option v-for="item in PAYMENTS" :key="item" :value="item">{{ PAYMENT_LABEL[item] }}</option>
-          </select>
+          <SelectField v-model="form.payment_model" :options="paymentOptions" :allow-empty="false" />
         </Field>
         <Field label="Ротация креативов">
-          <select v-model="form.creative_rotation_type" class="input" required>
-            <option v-for="item in ROTATIONS" :key="item" :value="item">{{ ROTATION_LABEL[item] }}</option>
-          </select>
+          <SelectField v-model="form.creative_rotation_type" :options="rotationOptions" :allow-empty="false" />
         </Field>
         <Field label="Ставка (CPM, $)" hint="Кампании ниже max(floor аукциона, bidfloor) не участвуют. Побеждает максимальный CPM.">
           <input v-model.number="form.cpm" class="input" type="number" min="0" step="0.001" required />
@@ -58,6 +48,7 @@ import { FORMAT_LABEL, FORMATS, PAYMENT_LABEL, PAYMENTS, ROTATION_LABEL, ROTATIO
 import CategorySelect from '@/components/CategorySelect.vue'
 import Field from '@/components/Field.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import SelectField from '@/components/SelectField.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -69,6 +60,11 @@ const editing = computed(() => route.name == null && Boolean(route.params.id) &&
 const canAssign = computed(() => allowed('campaign.update_all'))
 const canModerate = computed(() => allowed('campaign.moderate_status'))
 const statusOptions = computed(() => statusChoices(editing.value ? savedStatus.value : '', canModerate.value, !editing.value))
+const statusFieldOptions = computed(() => statusOptions.value.map((item) => ({ value: item, title: STATUS_LABEL[item] })))
+const formatOptions = FORMATS.map((item) => ({ value: item, title: FORMAT_LABEL[item] }))
+const paymentOptions = PAYMENTS.map((item) => ({ value: item, title: PAYMENT_LABEL[item] }))
+const rotationOptions = ROTATIONS.map((item) => ({ value: item, title: ROTATION_LABEL[item] }))
+const ownerOptions = computed(() => people.value.map((person) => ({ value: person.id, title: person.email || person.username })))
 const statusLocked = computed(() => statusFieldLocked(editing.value ? savedStatus.value : '', canModerate.value, !editing.value))
 const statusHint = computed(() => {
   if (!editing.value) return 'Новая кампания уходит на модерацию.'

@@ -8,7 +8,7 @@
     >
       <div class="mb-8 flex items-center justify-between gap-2 px-2">
         <BrandLockup to="/" @click="menuOpen = false" />
-        <button type="button" class="btn btn-ghost btn-icon lg:hidden" aria-label="Закрыть меню" @click="menuOpen = false">
+        <button type="button" class="btn btn-ghost btn-icon nav-close" aria-label="Закрыть меню" @click="menuOpen = false">
           <XMarkIcon class="h-5 w-5" />
         </button>
       </div>
@@ -51,7 +51,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Bars3Icon, BeakerIcon, GlobeAltIcon, MegaphoneIcon, RectangleStackIcon, XMarkIcon } from '@heroicons/vue/24/outline'
+import { Bars3Icon, BeakerIcon, ChartBarIcon, GlobeAltIcon, MegaphoneIcon, RectangleStackIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import BrandLockup from '@/components/BrandLockup.vue'
 import { allowed, allowedAny, currentMe, forgetMe } from '@/api/access'
 import { api } from '@/api/client'
@@ -76,6 +76,7 @@ const items = computed(() => {
   const list = [
     { to: '/', label: 'Аукционы', icon: RectangleStackIcon },
     { to: '/campaigns', label: 'Кампании', icon: MegaphoneIcon },
+    { to: '/stats', label: 'Статистика', icon: ChartBarIcon },
   ]
   if (allowedAny('source.create', 'source.update', 'source.delete')) {
     list.push({ to: '/sources', label: 'Источники', icon: GlobeAltIcon })
@@ -98,3 +99,11 @@ function isActive(to: string) {
   return route.path === to || route.path.startsWith(`${to}/`)
 }
 </script>
+
+<style>
+@media (min-width: 1024px) {
+  .nav-close {
+    display: none !important;
+  }
+}
+</style>

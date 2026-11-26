@@ -26,12 +26,7 @@
           <form class="card mb-3 grid gap-3" @submit.prevent="addAsset">
             <div class="grid items-end gap-3 sm:grid-cols-3">
               <Field label="Код">
-                <select v-model="asset.asset_type_id" class="input" required>
-                  <option disabled value="">Выберите</option>
-                  <option v-for="item in types" :key="item.id" :value="item.id">
-                    {{ item.code }} · {{ item.name }} · {{ item.kind }}{{ item.auction_id ? '' : ' · IAB' }}
-                  </option>
-                </select>
+                <SelectField v-model="asset.asset_type_id" :options="assetTypeOptions" placeholder="Выберите" />
               </Field>
               <Field label="Позиция">
                 <input v-model.number="asset.position" class="input" type="number" min="0" />
@@ -92,15 +87,10 @@
           <h2 class="mb-3 font-display text-xl">Трекеры показа</h2>
           <form class="card mb-3 grid items-end gap-3 sm:grid-cols-4" @submit.prevent="addTracker">
             <Field label="Событие">
-              <select v-model.number="tracker.event" class="input">
-                <option v-for="code in [1, 2, 3, 4]" :key="code" :value="code">{{ EVENT_LABEL[code] }}</option>
-              </select>
+              <SelectField v-model="tracker.event" :options="eventOptions" :allow-empty="false" />
             </Field>
             <Field label="Метод">
-              <select v-model.number="tracker.method" class="input">
-                <option :value="1">{{ METHOD_LABEL[1] }}</option>
-                <option :value="2">{{ METHOD_LABEL[2] }}</option>
-              </select>
+              <SelectField v-model="tracker.method" :options="methodOptions" :allow-empty="false" />
             </Field>
             <Field label="URL">
               <input v-model="tracker.url" class="input" type="url" required />
@@ -140,6 +130,7 @@ import EmptyNote from '@/components/EmptyNote.vue'
 import Field from '@/components/Field.vue'
 import Meta from '@/components/Meta.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import SelectField from '@/components/SelectField.vue'
 import StatusPill from '@/components/StatusPill.vue'
 
 const route = useRoute()
@@ -166,6 +157,17 @@ const asset = reactive({
   vast_url: '',
 })
 const tracker = reactive({ event: 1, method: 1, url: '' })
+const assetTypeOptions = computed(() =>
+  types.value.map((item) => ({
+    value: item.id,
+    title: `${item.code} · ${item.name} · ${item.kind}${item.auction_id ? '' : ' · IAB'}`,
+  })),
+)
+const eventOptions = [1, 2, 3, 4].map((code) => ({ value: code, title: EVENT_LABEL[code] }))
+const methodOptions = [
+  { value: 1, title: METHOD_LABEL[1] },
+  { value: 2, title: METHOD_LABEL[2] },
+]
 
 const campaignId = computed(() => String(route.params.campaignId))
 const creativeId = computed(() => String(route.params.id))

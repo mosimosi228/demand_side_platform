@@ -20,6 +20,7 @@ import type {
   Page,
   Person,
   Source,
+  StatsPage,
   URLSettings,
   VideoSettings,
   VideoVastInspect,
@@ -198,6 +199,10 @@ export const demand = {
     create: (body: { creative_id: string; event: number; method: number; url: string }) =>
       api.post<NativeEventtracker>('/native-eventtrackers', body).then((r) => r.data),
     remove: (id: string) => api.delete(`/native-eventtrackers/${id}`),
+  },
+  stats: {
+    list: (params: Record<string, string | number | undefined> = {}) =>
+      api.get<StatsPage>('/stats', { params }).then((r) => r.data),
   },
 }
 

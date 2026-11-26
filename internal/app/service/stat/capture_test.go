@@ -1,0 +1,86 @@
+package stat
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"ad-network/demand/internal/app/bus"
+	"ad-network/demand/internal/app/service/auction/trace"
+	"ad-network/demand/internal/app/service/budget"
+	"ad-network/demand/internal/domain"
+	"github.com/google/uuid"
+	"github.com/mosimosi228/kit/eventbuslocal"
+	"github.com/prebid/openrtb/v20/openrtb2"
+)
+
+func withRuntime(t *testing.T, look *Lookup, buf Buffer) {
+	t.Helper()
+	Set(&Runtime{Look: look, Buf: buf, Loc: time.UTC})
+	t.Cleanup(func() { Set(nil) })
+}
+
+func TestOnBidSkipsAuctionTest(t *testing.T) {
+	sink := &recSink{}
+	mem := NewMemory(time.Minute)
+	buf := NewBuffer(sink, 10, 10)
+	withRuntime(t, &Lookup{Local: mem}, buf)
+	ctx := trace.With(context.Background(), trace.New(0, uuid.Nil))
+	OnBid(ctx, domain.Auction{ID: uuid.New(), Format: domain.FormatDisplay}, &openrtb2.BidRequest{
+		ID:  "r1",
+		Imp: []openrtb2.Imp{{ID: "i1"}},
+	}, &openrtb2.BidResponse{SeatBid: []openrtb2.SeatBid{{Bid: []openrtb2.Bid{{ID: "b1", ImpID: "i1", CID: uuid.NewString()}}}}})
+	if _, ok := mem.Get("b1"); ok {
+		t.Fatal("test wrote snapshot")
+	}
+	buf.Flush()
+	if len(sink.items) != 0 {
+		t.Fatal("test wrote event")
+	}
+}
+
+func TestOnBidPutsAndEmits(t *testing.T) {
+	local := eventbuslocal.Open(eventbuslocal.Options{})
+	t.Cleanup(func() { _ = local.Close() })
+	bus.Set(local)
+	t.Cleanup(func() { bus.Set(nil) })
+	sink := &recSink{}
+	mem := NewMemory(time.Minute)
+	buf := NewBuffer(sink, 10, 10)
+	look := &Lookup{Local: mem}
+	local.RegisterFanout(domain.EntityStat, Handler(look, buf))
+	withRuntime(t, look, buf)
+	camp := uuid.MustParse("11111111-1111-1111-1111-111111111111")
+	cr := uuid.MustParse("22222222-2222-2222-2222-222222222222")
+	OnBid(context.Background(), domain.Auction{ID: uuid.New(), Format: domain.FormatDisplay, Payment: domain.PaymentPerShow}, &openrtb2.BidRequest{
+		ID:   "r1",
+		Imp:  []openrtb2.Imp{{ID: "i1"}},
+		User: &openrtb2.User{ID: "u-1"},
+	}, &openrtb2.BidResponse{SeatBid: []openrtb2.SeatBid{{Bid: []openrtb2.Bid{{ID: "b1", ImpID: "i1", CID: camp.String(), CrID: cr.String(), Price: 2}}}}})
+	snap, ok := mem.Get("b1")
+	if !ok || snap.UserID != "u-1" || snap.CampaignID != camp {
+		t.Fatalf("%+v ok %v", snap, ok)
+	}
+	buf.Flush()
+	if len(sink.items) != 1 || sink.items[0].Kind != KindBid || sink.items[0].SpendMicros != 0 {
+		t.Fatalf("%+v", sink.items)
+	}
+}
+
+func TestNoticeNurl(t *testing.T) {
+	local := eventbuslocal.Open(eventbuslocal.Options{})
+	t.Cleanup(func() { _ = local.Close() })
+	bus.Set(local)
+	t.Cleanup(func() { bus.Set(nil) })
+	sink := &recSink{}
+	mem := NewMemory(time.Minute)
+	mem.Put(sample(t))
+	buf := NewBuffer(sink, 10, 10)
+	look := &Lookup{Local: mem}
+	local.RegisterFanout(domain.EntityStat, Handler(look, buf))
+	Notice(KindNurl, budget.Key{ID: "r1"})
+	buf.Flush()
+	if len(sink.items) != 1 || sink.items[0].Kind != KindNurl {
+		t.Fatalf("%+v", sink.items)
+	}
+}

@@ -11,6 +11,7 @@ import (
 	"ad-network/demand/internal/app/service/auction/pipeline/url"
 	"ad-network/demand/internal/app/service/auction/pipeline/video"
 	"ad-network/demand/internal/app/service/auction/trace"
+	"ad-network/demand/internal/app/service/stat"
 	"ad-network/demand/internal/domain"
 	"ad-network/demand/internal/infra/cache"
 	"ad-network/demand/utils/bidrequest"
@@ -84,9 +85,10 @@ func Run(ctx context.Context, id uuid.UUID, bidRequest *openrtb2.BidRequest) (*o
 		})
 	}
 
+	var resp *openrtb2.BidResponse
 	switch auction.Format {
 	case domain.FormatURL:
-		return url.Run(ctx, auction, bidRequest)
+		resp, err = url.Run(ctx, auction, bidRequest)
 	case domain.FormatVideo:
 		if bidRequest.Imp[0].Video == nil {
 			if tr != nil {
@@ -94,8 +96,7 @@ func Run(ctx context.Context, id uuid.UUID, bidRequest *openrtb2.BidRequest) (*o
 			}
 			return nil, nil
 		}
-
-		return video.Run(ctx, auction, bidRequest)
+		resp, err = video.Run(ctx, auction, bidRequest)
 	case domain.FormatNative:
 		if bidRequest.Imp[0].Native == nil {
 			if tr != nil {
@@ -103,8 +104,7 @@ func Run(ctx context.Context, id uuid.UUID, bidRequest *openrtb2.BidRequest) (*o
 			}
 			return nil, nil
 		}
-
-		return native.Run(ctx, auction, bidRequest)
+		resp, err = native.Run(ctx, auction, bidRequest)
 	case domain.FormatDisplay:
 		if bidRequest.Imp[0].Banner == nil {
 			if tr != nil {
@@ -112,11 +112,15 @@ func Run(ctx context.Context, id uuid.UUID, bidRequest *openrtb2.BidRequest) (*o
 			}
 			return nil, nil
 		}
-
-		return display.Run(ctx, auction, bidRequest)
+		resp, err = display.Run(ctx, auction, bidRequest)
 	default:
 		return nil, nil
 	}
+	if err != nil {
+		return nil, err
+	}
+	stat.OnBid(ctx, auction, bidRequest, resp)
+	return resp, nil
 }
 
 func recordMissingImpFormat(tr *trace.Collector, auction domain.Auction, field string) {

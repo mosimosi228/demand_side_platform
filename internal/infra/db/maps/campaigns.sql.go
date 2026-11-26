@@ -210,6 +210,31 @@ func (q *Queries) ListAllCampaigns(ctx context.Context) ([]*Campaign, error) {
 	return items, nil
 }
 
+const listCampaignIDs = `-- name: ListCampaignIDs :many
+SELECT id FROM campaigns
+WHERE $1::uuid IS NULL OR owner_id = $1
+`
+
+func (q *Queries) ListCampaignIDs(ctx context.Context, ownerID *uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listCampaignIDs, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCampaigns = `-- name: ListCampaigns :many
 SELECT id, bit_id, title, format, status, payment_model, creative_rotation_type, categories, created_at, updated_at, owner_id, cpm FROM campaigns
 WHERE ($1::uuid IS NULL OR owner_id = $1)

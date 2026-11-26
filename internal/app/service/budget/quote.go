@@ -5,19 +5,18 @@ import (
 	"github.com/google/uuid"
 )
 
-// Key — пара из OpenRTB, по которой ищут удержание.
+// Key — uuid одной ставки: холд, callback и снимок статы.
 type Key struct {
-	RequestID string
-	ImpID     string
+	ID string
 }
 
 // Ok сообщает, что ключ можно класть в nurl и в кольцо.
 func (k Key) Ok() bool {
-	return k.RequestID != "" && k.ImpID != ""
+	return k.ID != ""
 }
 
 func (k Key) String() string {
-	return k.RequestID + "\x00" + k.ImpID
+	return k.ID
 }
 
 // Quote — что занять на этой ставке. Нулевое поле лимит не трогает.

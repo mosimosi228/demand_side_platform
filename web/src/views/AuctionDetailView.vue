@@ -24,24 +24,16 @@
         </Field>
         <div class="grid items-end gap-4 sm:grid-cols-2">
           <Field label="Формат">
-            <select v-model="form.format" class="input" required>
-              <option v-for="item in FORMATS" :key="item" :value="item">{{ FORMAT_LABEL[item] }}</option>
-            </select>
+            <SelectField v-model="form.format" :options="formatOptions" :allow-empty="false" />
           </Field>
           <Field label="Тип">
-            <select v-model="form.type" class="input" required>
-              <option v-for="item in AUCTION_TYPES" :key="item" :value="item">{{ TYPE_LABEL[item] }}</option>
-            </select>
+            <SelectField v-model="form.type" :options="typeOptions" :allow-empty="false" />
           </Field>
           <Field label="Статус">
-            <select v-model="form.status" class="input" required>
-              <option v-for="item in STATUSES" :key="item" :value="item">{{ STATUS_LABEL[item] }}</option>
-            </select>
+            <SelectField v-model="form.status" :options="statusFieldOptions" :allow-empty="false" />
           </Field>
           <Field label="Оплата">
-            <select v-model="form.payment_model" class="input" required>
-              <option v-for="item in PAYMENTS" :key="item" :value="item">{{ PAYMENT_LABEL[item] }}</option>
-            </select>
+            <SelectField v-model="form.payment_model" :options="paymentOptions" :allow-empty="false" />
           </Field>
           <Field label="Минимальная ставка">
             <input v-model.number="form.floor_price" class="input" type="number" min="0" step="0.0001" required />
@@ -78,10 +70,7 @@
         <form class="card grid items-end gap-3 sm:grid-cols-3" @submit.prevent="addUser">
           <div class="sm:col-span-2">
             <Field label="Пользователь">
-              <select v-model="userForm.user_id" class="input" required>
-                <option value="">Выберите человека</option>
-                <option v-for="person in people" :key="person.id" :value="person.id">{{ person.email || person.username }}</option>
-              </select>
+              <SelectField v-model="userForm.user_id" :options="userOptions" placeholder="Выберите человека" />
             </Field>
           </div>
           <button class="btn btn-primary" :disabled="busy || !userForm.user_id">Привязать</button>
@@ -137,9 +126,7 @@
             <input v-model.number="typeForm.code" class="input" type="number" min="500" step="1" required />
           </Field>
           <Field label="Kind">
-            <select v-model="typeForm.kind" class="input" required>
-              <option v-for="kind in ASSET_KINDS" :key="kind" :value="kind">{{ kind }}</option>
-            </select>
+            <SelectField v-model="typeForm.kind" :options="kindOptions" :allow-empty="false" />
           </Field>
           <Field label="Имя">
             <input v-model="typeForm.name" class="input" required />
@@ -185,10 +172,11 @@ import { useToast } from 'vue-toast-notification'
 import { allowed, isAdmin } from '@/api/access'
 import { api } from '@/api/client'
 import { demand, findAuction } from '@/api/demand'
-import type { Auction, AuctionKind, AuctionUser, Campaign, Format, NativeAssetType, PaymentModel, Person, Status } from '@/api/types'
+import type { AssetKind, Auction, AuctionKind, AuctionUser, Campaign, Format, NativeAssetType, PaymentModel, Person, Status } from '@/api/types'
 import { ASSET_KINDS, AUCTION_TYPES, FORMAT_LABEL, FORMATS, PAYMENT_LABEL, PAYMENTS, STATUS_LABEL, STATUSES, TYPE_LABEL, categoryList, titleOf } from '@/catalog'
 import CategorySelect from '@/components/CategorySelect.vue'
 import DataTable, { type Action, type Column, type FilterConfig } from '@/components/DataTable.vue'
+import SelectField from '@/components/SelectField.vue'
 import EmptyNote from '@/components/EmptyNote.vue'
 import Field from '@/components/Field.vue'
 import PageHeader from '@/components/PageHeader.vue'
@@ -200,6 +188,11 @@ const router = useRouter()
 const canDelete = computed(() => allowed('auction.delete'))
 const canUpdate = computed(() => allowed('auction.update'))
 const admin = computed(() => isAdmin())
+const formatOptions = FORMATS.map((item) => ({ value: item, title: FORMAT_LABEL[item] }))
+const typeOptions = AUCTION_TYPES.map((item) => ({ value: item, title: TYPE_LABEL[item] }))
+const statusFieldOptions = STATUSES.map((item) => ({ value: item, title: STATUS_LABEL[item] }))
+const paymentOptions = PAYMENTS.map((item) => ({ value: item, title: PAYMENT_LABEL[item] }))
+const kindOptions = ASSET_KINDS.map((kind) => ({ value: kind, title: kind }))
 const form = reactive({
   title: '',
   external_id: '',
@@ -228,10 +221,11 @@ const loading = ref(true)
 const error = ref('')
 const busy = ref(false)
 const people = ref<Person[]>([])
+const userOptions = computed(() => people.value.map((person) => ({ value: person.id, title: person.email || person.username })))
 const seeAll = computed(() => allowed('campaign.see_all'))
 const types = ref<NativeAssetType[]>([])
 const table = ref<{ refresh: () => Promise<void> } | null>(null)
-const typeForm = reactive({ code: 500, kind: 'title' as const, name: '' })
+const typeForm = reactive({ code: 500, kind: 'title' as AssetKind, name: '' })
 
 const id = computed(() => String(route.params.id))
 const linkedParams = computed(() => ({ auction_id: auction.value?.id, format: auction.value?.format }))

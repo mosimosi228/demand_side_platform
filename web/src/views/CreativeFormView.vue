@@ -11,9 +11,7 @@
     <form v-else class="card grid gap-4" @submit.prevent="submit">
       <div class="grid items-end gap-4 sm:grid-cols-2">
         <Field label="Статус" :hint="statusHint">
-          <select v-model="form.status" class="input" :disabled="statusLocked">
-            <option v-for="item in statusOptions" :key="item" :value="item">{{ STATUS_LABEL[item] }}</option>
-          </select>
+          <SelectField v-model="form.status" :options="statusFieldOptions" :allow-empty="false" :disabled="statusLocked" />
         </Field>
         <Field label="Вес" hint="Доля в ротации кампании. Больше — чаще.">
           <input v-model.number="form.weight" class="input" type="number" min="1" step="1" required />
@@ -39,9 +37,7 @@
             <input v-model="url.redirect_url" class="input" type="url" required placeholder="https://" />
           </Field>
           <Field label="Открытие" hint="Сразу 302 или промежуточная страница.">
-            <select v-model="url.tab_behavior" class="input">
-              <option v-for="item in TABS" :key="item" :value="item">{{ TAB_LABEL[item] }}</option>
-            </select>
+            <SelectField v-model="url.tab_behavior" :options="tabOptions" :allow-empty="false" />
           </Field>
         </div>
       </template>
@@ -49,10 +45,7 @@
       <template v-else-if="format === 'video'">
         <h2 class="font-display text-xl">Видео</h2>
         <Field label="Источник" hint="Файл ролика или VAST link.">
-          <select v-model="video.source" class="input" @change="onVideoSource">
-            <option value="file">Файл</option>
-            <option value="vast">VAST link</option>
-          </select>
+          <SelectField v-model="video.source" :options="videoSourceOptions" :allow-empty="false" @change="onVideoSource" />
         </Field>
         <template v-if="video.source === 'file'">
           <MediaUpload
@@ -85,14 +78,10 @@
         </template>
         <div class="grid items-end gap-4 sm:grid-cols-2">
           <Field label="Placement" hint="Где стоит видеореклама.">
-            <select v-model.number="video.placement" class="input" required>
-              <option v-for="item in VIDEO_PLACEMENTS" :key="item.id" :value="item.id">{{ targetOptionLabel(item) }}</option>
-            </select>
+            <SelectField v-model="video.placement" :options="videoPlacementOptions" :allow-empty="false" />
           </Field>
           <Field label="Linear" hint="В потоке видео или поверх него.">
-            <select v-model.number="video.linearity" class="input" required>
-              <option v-for="item in VIDEO_LINEAR" :key="item.id" :value="item.id">{{ targetOptionLabel(item) }}</option>
-            </select>
+            <SelectField v-model="video.linearity" :options="videoLinearOptions" :allow-empty="false" />
           </Field>
           <Field label="Start delay" hint="Секунды. 0 — до ролика.">
             <input v-model.number="video.start_delay" class="input" type="number" step="1" required />
@@ -115,10 +104,7 @@
       <template v-else-if="format === 'display'">
         <h2 class="font-display text-xl">Баннер</h2>
         <Field label="Источник" hint="Картинка или iframe.">
-          <select v-model="display.source" class="input">
-            <option value="image">Картинка</option>
-            <option value="iframe">iframe</option>
-          </select>
+          <SelectField v-model="display.source" :options="displaySourceOptions" :allow-empty="false" />
         </Field>
         <template v-if="display.source === 'image'">
           <MediaUpload
@@ -142,9 +128,12 @@
         <template v-else>
           <div class="grid items-end gap-4 sm:grid-cols-2">
             <Field label="Размер" hint="Стандарт IAB.">
-              <select class="input" :value="`${display.width}x${display.height}`" @change="onBannerSize(($event.target as HTMLSelectElement).value)">
-                <option v-for="item in IAB_BANNER_SIZES" :key="adSizeKey(item)" :value="adSizeKey(item)">{{ item.w }}×{{ item.h }} · {{ item.name }}</option>
-              </select>
+              <SelectField
+                :model-value="`${display.width}x${display.height}`"
+                :options="bannerSizeOptions"
+                :allow-empty="false"
+                @update:model-value="(value) => onBannerSize(String(value))"
+              />
             </Field>
             <Field label="iframe URL">
               <input v-model="display.iframe_url" class="input" type="url" required placeholder="https://" />
@@ -194,6 +183,7 @@ import DateField from '@/components/DateField.vue'
 import Field from '@/components/Field.vue'
 import MediaUpload from '@/components/MediaUpload.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import SelectField from '@/components/SelectField.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -208,6 +198,22 @@ const editing = computed(() => route.path.endsWith('/edit') && Boolean(route.par
 const savedStatus = ref<Status>('moderated')
 const canModerate = computed(() => allowed('campaign.moderate_status'))
 const statusOptions = computed(() => statusChoices(editing.value ? savedStatus.value : '', canModerate.value, !editing.value))
+const statusFieldOptions = computed(() => statusOptions.value.map((item) => ({ value: item, title: STATUS_LABEL[item] })))
+const tabOptions = TABS.map((item) => ({ value: item, title: TAB_LABEL[item] }))
+const videoSourceOptions = [
+  { value: 'file', title: 'Файл' },
+  { value: 'vast', title: 'VAST link' },
+]
+const videoPlacementOptions = VIDEO_PLACEMENTS.map((item) => ({ value: item.id, title: targetOptionLabel(item) }))
+const videoLinearOptions = VIDEO_LINEAR.map((item) => ({ value: item.id, title: targetOptionLabel(item) }))
+const displaySourceOptions = [
+  { value: 'image', title: 'Картинка' },
+  { value: 'iframe', title: 'iframe' },
+]
+const bannerSizeOptions = IAB_BANNER_SIZES.map((item) => ({
+  value: adSizeKey(item),
+  title: `${item.w}×${item.h} · ${item.name}`,
+}))
 const statusLocked = computed(() => statusFieldLocked(editing.value ? savedStatus.value : '', canModerate.value, !editing.value))
 const statusHint = computed(() => {
   if (!editing.value) return 'Новое объявление уходит на модерацию.'

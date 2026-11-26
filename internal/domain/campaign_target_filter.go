@@ -33,6 +33,7 @@ type BidRequestFacts struct {
 	IsIPv6          bool
 	IsInApp         bool
 	ClientVersion   uint64
+	Site            uint64
 }
 
 // URLBidRequestFacts — факты url-показа.

@@ -43,9 +43,12 @@
         <video v-if="kind === 'video' && localPreview" :src="localPreview" class="max-h-64 w-full rounded-xl bg-black" controls preload="metadata" @loadedmetadata="onVideo" />
 
         <Field label="Размер" :hint="kind === 'image' ? 'Рамка крутится колёсиком. Картинка сохранится в размере IAB.' : 'Размер ролика приводится к стандарту IAB.'">
-          <select class="input" :value="sizeKey" @change="onSize(($event.target as HTMLSelectElement).value)">
-            <option v-for="item in sizes" :key="adSizeKey(item)" :value="adSizeKey(item)">{{ item.w }}×{{ item.h }} · {{ item.name }}</option>
-          </select>
+          <SelectField
+            :model-value="sizeKey"
+            :options="sizeOptions"
+            :allow-empty="false"
+            @update:model-value="(value) => onSize(String(value))"
+          />
         </Field>
         <p v-if="error" class="text-sm text-red-300">{{ error }}</p>
         <div class="flex justify-end gap-2">
@@ -61,6 +64,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { IAB_BANNER_SIZES, IAB_VIDEO_SIZES, adSizeKey, findAdSize, nearestAdSize, type AdSize } from '@/catalog'
 import Field from '@/components/Field.vue'
+import SelectField from '@/components/SelectField.vue'
 
 const props = defineProps<{
   kind: 'image' | 'video'
@@ -88,6 +92,9 @@ const source = ref<HTMLImageElement | null>(null)
 const mime = ref(props.url ? props.mime || '' : '')
 const duration = ref<number | null>(props.duration ?? null)
 const sizes = computed(() => (props.kind === 'image' ? IAB_BANNER_SIZES : IAB_VIDEO_SIZES))
+const sizeOptions = computed(() =>
+  sizes.value.map((item) => ({ value: adSizeKey(item), title: `${item.w}×${item.h} · ${item.name}` })),
+)
 const current = ref<AdSize>(initialSize())
 const sizeKey = computed(() => adSizeKey(current.value))
 const accept = computed(() => (props.kind === 'image' ? 'image/jpeg,image/png,image/gif,image/webp' : 'video/mp4,video/webm'))

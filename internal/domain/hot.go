@@ -143,6 +143,7 @@ type Auction struct {
 type Campaign struct {
 	BitID      uint32
 	ID         uuid.UUID
+	OwnerID    uuid.UUID
 	Title      string
 	Format     Format
 	Status     Status

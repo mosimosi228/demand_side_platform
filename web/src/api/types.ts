@@ -119,6 +119,7 @@ export interface TargetLists {
   device_model: TargetListItem[]
   device_lang: TargetListItem[]
   client_version: TargetListItem[]
+  site?: TargetListItem[]
 }
 
 export interface BuyCheckItem {
@@ -346,4 +347,19 @@ export interface OpenRTBBidResponse {
   id: string
   cur?: string
   seatbid?: OpenRTBSeatBid[]
+}
+
+export interface StatRow {
+  group_key: string
+  title?: string
+  bids: number
+  nurls: number
+  impressions: number
+  clicks: number
+  spend_micros: number
+}
+
+export interface StatsPage {
+  items: StatRow[]
+  total?: number
 }

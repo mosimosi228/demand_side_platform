@@ -278,6 +278,32 @@ func model(ctx context.Context, name string) (uint64, error) {
 	})
 }
 
+// Site возвращает id площадки (домен или bundle). write=false не создаёт строку.
+func Site(ctx context.Context, value string, write bool) (uint64, error) {
+	if !write {
+		return lookupOnly("site", value, func() (int64, error) {
+			row, err := db.Q.GetTargetSiteByValue(ctx, value)
+			if err != nil || row == nil {
+				return 0, err
+			}
+			return row.ID, nil
+		})
+	}
+	if db.Q == nil {
+		return 0, nil
+	}
+	return cached("site", value, func() (uint64, error) {
+		if err := ready(); err != nil {
+			return 0, err
+		}
+		row, err := db.Q.GetOrCreateTargetSite(ctx, value)
+		if err != nil || row == nil {
+			return 0, err
+		}
+		return flag(row.ID)
+	})
+}
+
 func language(ctx context.Context, code string) (uint64, error) {
 	return cached("device_lang", code, func() (uint64, error) {
 		if err := ready(); err != nil {

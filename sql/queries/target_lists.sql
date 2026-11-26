@@ -94,6 +94,21 @@ FROM target_browser_versions v
 JOIN target_browsers b ON b.id = v.browser_id
 ORDER BY b.name, v.version;
 
+-- name: GetOrCreateTargetSite :one
+INSERT INTO target_sites (value)
+VALUES ($1)
+ON CONFLICT (value) DO UPDATE
+    SET value = target_sites.value
+RETURNING *;
+
+-- name: GetTargetSiteByValue :one
+SELECT * FROM target_sites
+WHERE value = $1;
+
+-- name: ListTargetSites :many
+SELECT * FROM target_sites
+ORDER BY value;
+
 -- name: GetTargetCountryByCode :one
 SELECT * FROM target_countries
 WHERE code = $1;

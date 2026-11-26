@@ -23,29 +23,19 @@
           </Field>
           <div class="grid items-end gap-4 sm:grid-cols-2">
             <Field label="Формат">
-              <select v-model="form.format" class="input" required>
-                <option v-for="item in FORMATS" :key="item" :value="item">{{ FORMAT_LABEL[item] }}</option>
-              </select>
+              <SelectField v-model="form.format" :options="formatOptions" :allow-empty="false" />
             </Field>
             <Field label="Статус" :hint="statusHint">
-              <select v-model="form.status" class="input" required :disabled="statusLocked">
-                <option v-for="item in statusOptions" :key="item" :value="item">{{ STATUS_LABEL[item] }}</option>
-              </select>
+              <SelectField v-model="form.status" :options="statusFieldOptions" :allow-empty="false" :disabled="statusLocked" />
             </Field>
             <Field v-if="canAssign" label="Владелец" hint="Кому принадлежит кампания.">
-              <select v-model="form.owner_id" class="input" required>
-                <option v-for="person in people" :key="person.id" :value="person.id">{{ person.email || person.username }}</option>
-              </select>
+              <SelectField v-model="form.owner_id" :options="ownerOptions" :allow-empty="false" />
             </Field>
             <Field label="За что платим">
-              <select v-model="form.payment_model" class="input" required>
-                <option v-for="item in PAYMENTS" :key="item" :value="item">{{ PAYMENT_LABEL[item] }}</option>
-              </select>
+              <SelectField v-model="form.payment_model" :options="paymentOptions" :allow-empty="false" />
             </Field>
             <Field label="Как чередовать объявления">
-              <select v-model="form.creative_rotation_type" class="input" required>
-                <option v-for="item in ROTATIONS" :key="item" :value="item">{{ ROTATION_LABEL[item] }}</option>
-              </select>
+              <SelectField v-model="form.creative_rotation_type" :options="rotationOptions" :allow-empty="false" />
             </Field>
             <Field label="Ставка (CPM, $)" hint="Кампании ниже max(floor аукциона, bidfloor) не участвуют. Побеждает максимальный CPM.">
               <input v-model.number="form.cpm" class="input" type="number" min="0" step="0.001" required />
@@ -104,6 +94,7 @@
       <TargetBoard v-else-if="tab === 'targets'" :campaign-id="campaign.id" :format="campaign.format" :targets="targets" @changed="reloadTargets" />
       <LimitBoard v-else-if="tab === 'limits'" :campaign-id="campaign.id" :limits="limits" @changed="reloadLimits" />
       <ListBoard v-else-if="tab === 'lists'" :campaign-id="campaign.id" :rows="lists" :targets="targets" @changed="reloadLists" />
+      <StatsBoard v-else-if="tab === 'stats'" :campaign-id="campaign.id" />
 
       <DataTable
         v-else
@@ -152,12 +143,14 @@ import { allowed, currentMe } from '@/api/access'
 import { FORMAT_LABEL, FORMATS, PAYMENT_LABEL, PAYMENTS, ROTATION_LABEL, ROTATIONS, STATUS_LABEL, canPause, money, pauseLabel, pausedStatus, statusChoices, statusFieldLocked, titleOf, when } from '@/catalog'
 import CategorySelect from '@/components/CategorySelect.vue'
 import DataTable, { type Action, type Column } from '@/components/DataTable.vue'
+import SelectField from '@/components/SelectField.vue'
 import EmptyNote from '@/components/EmptyNote.vue'
 import Field from '@/components/Field.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import StatusPill from '@/components/StatusPill.vue'
 import LimitBoard from '@/components/campaign/LimitBoard.vue'
 import ListBoard from '@/components/campaign/ListBoard.vue'
+import StatsBoard from '@/components/campaign/StatsBoard.vue'
 import TargetBoard from '@/components/campaign/TargetBoard.vue'
 
 const route = useRoute()
@@ -167,13 +160,14 @@ const campaign = ref<Campaign | null>(null)
 const loading = ref(true)
 const error = ref('')
 const busy = ref(false)
-const tab = ref<'general' | 'targets' | 'limits' | 'lists' | 'creatives'>('general')
+const tab = ref<'general' | 'targets' | 'limits' | 'lists' | 'creatives' | 'stats'>('general')
 const tabs = [
   { id: 'general' as const, label: 'Общее' },
   { id: 'targets' as const, label: 'Таргеты' },
   { id: 'limits' as const, label: 'Лимиты' },
   { id: 'lists' as const, label: 'Списки' },
   { id: 'creatives' as const, label: 'Креативы' },
+  { id: 'stats' as const, label: 'Статистика' },
 ]
 const links = ref<CampaignAuction[]>([])
 const auctions = ref<Auction[]>([])
@@ -207,6 +201,11 @@ const canAssign = computed(() => allowed('campaign.update_all'))
 const canModerate = computed(() => allowed('campaign.moderate_status'))
 const canRemove = computed(() => allowed('campaign.delete_all') || (!!campaign.value?.owner_id && campaign.value.owner_id === currentMe().value?.id))
 const statusOptions = computed(() => statusChoices(savedStatus.value, canModerate.value, false))
+const statusFieldOptions = computed(() => statusOptions.value.map((item) => ({ value: item, title: STATUS_LABEL[item] })))
+const formatOptions = FORMATS.map((item) => ({ value: item, title: FORMAT_LABEL[item] }))
+const paymentOptions = PAYMENTS.map((item) => ({ value: item, title: PAYMENT_LABEL[item] }))
+const rotationOptions = ROTATIONS.map((item) => ({ value: item, title: ROTATION_LABEL[item] }))
+const ownerOptions = computed(() => people.value.map((person) => ({ value: person.id, title: person.email || person.username })))
 const statusLocked = computed(() => statusFieldLocked(savedStatus.value, canModerate.value, false))
 const statusHint = computed(() => {
   if (canModerate.value) return ''

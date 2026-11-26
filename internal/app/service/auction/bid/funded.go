@@ -4,6 +4,7 @@ import (
 	"ad-network/demand/internal/app/service/auction/trace"
 	"ad-network/demand/internal/app/service/budget"
 	"ad-network/demand/internal/domain"
+	"github.com/google/uuid"
 	"github.com/prebid/openrtb/v20/openrtb2"
 )
 
@@ -35,17 +36,10 @@ func PickFunded(cpms []float64, take func(i int) bool) int {
 	return -1
 }
 
-// PickFundedCampaign выбирает кампанию, которая заняла лимит. Нет id запроса — нет ставки.
-func PickFundedCampaign(tr *trace.Collector, req *openrtb2.BidRequest, auction domain.Auction, campaigns []domain.Campaign) int {
+// PickFundedCampaign выбирает кампанию, которая заняла лимит. Uuid ставки — на каждую попытку Take.
+func PickFundedCampaign(tr *trace.Collector, auction domain.Auction, campaigns []domain.Campaign) (int, string) {
 	if len(campaigns) == 0 {
-		return -1
-	}
-	key, ok := budget.KeyOf(req)
-	if !ok {
-		if tr != nil {
-			tr.SetReason("Нет id запроса или impression")
-		}
-		return -1
+		return -1, ""
 	}
 	cpms := make([]float64, len(campaigns))
 	bits := make([]uint32, len(campaigns))
@@ -53,18 +47,24 @@ func PickFundedCampaign(tr *trace.Collector, req *openrtb2.BidRequest, auction d
 		cpms[i] = c.CPM
 		bits[i] = c.BitID
 	}
+	bidID := ""
 	idx := PickFunded(cpms, func(i int) bool {
 		price := BidPriceOf(auction, campaigns[i].CPM)
 		if price <= 0 {
 			price = campaigns[i].CPM
 		}
-		return budget.Take(key, budget.QuoteOf(campaigns[i], price))
+		id := uuid.NewString()
+		if !budget.Take(budget.Key{ID: id}, budget.QuoteOf(campaigns[i], price)) {
+			return false
+		}
+		bidID = id
+		return true
 	})
 	if idx < 0 {
 		if tr != nil {
 			tr.SetReason("Ни у одной кампании не хватило лимита")
 		}
-		return -1
+		return -1, ""
 	}
 	if tr != nil {
 		live := make([]float64, 0, len(campaigns))
@@ -88,7 +88,7 @@ func PickFundedCampaign(tr *trace.Collector, req *openrtb2.BidRequest, auction d
 		}
 		RecordDraw(tr, liveBits, CPMShares(live), win)
 	}
-	return idx
+	return idx, bidID
 }
 
 // PassCampaign — статус, формат, пол и локальный бит лимита.
@@ -96,6 +96,16 @@ func PassCampaign(tr *trace.Collector, bitID uint32, c domain.Campaign, found bo
 	if !found || !CampaignOK(c, a, req) {
 		if tr != nil {
 			reason := ExplainCampaign(c, found, a, req)
+			tr.Drop(bitID, reason)
+			if bitID == tr.TargetBitID {
+				tr.SetReason(reason)
+			}
+		}
+		return false
+	}
+	if c.OwnerID == uuid.Nil {
+		if tr != nil {
+			reason := "У кампании нет владельца"
 			tr.Drop(bitID, reason)
 			if bitID == tr.TargetBitID {
 				tr.SetReason(reason)

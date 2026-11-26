@@ -46,8 +46,8 @@ sqlc-check: sqlc-clean sqlc ## SQLC: pre-commit check
 migrate: ## Apply SQL migrations
 	go run migrate.go
 
-db: ## Start Postgres in Docker
+db: ## Start Postgres and ClickHouse
 	docker compose up -d --wait
 
-db-down: ## Stop Postgres
+db-down: ## Stop Postgres and ClickHouse
 	docker compose down

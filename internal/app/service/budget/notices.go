@@ -10,50 +10,89 @@ import (
 
 // Notices — адреса, которые DSP кладёт в ставку.
 type Notices struct {
-	Win   string
-	Loss  string
-	Show  string
-	Click string
+	Win       string
+	Loss      string
+	Show      string
+	Click     string
+	ClickPing string
+	Open      string
 }
 
-// KeyOf читает id запроса и imp.id. Пустой id ставки не отдаём.
-func KeyOf(req *openrtb2.BidRequest) (Key, bool) {
-	if req == nil || req.ID == "" || len(req.Imp) == 0 || req.Imp[0].ID == "" {
-		return Key{}, false
+// PublicBase — origin абсолютных ссылок бида. Хост из конфига, схема из imp.secure.
+func PublicBase(host string, req *openrtb2.BidRequest) string {
+	if host == "" {
+		return ""
 	}
-	return Key{RequestID: req.ID, ImpID: req.Imp[0].ID}, true
+	scheme := "https"
+	if req != nil && len(req.Imp) > 0 && req.Imp[0].Secure != nil && *req.Imp[0].Secure != 1 {
+		scheme = "http"
+	}
+	return scheme + "://" + host
 }
 
-// BuildNotices собирает абсолютные URL, если задан advertise, иначе пути на этом процессе.
-func BuildNotices(advertise string, key Key, creativeID uuid.UUID) Notices {
+// AbsMedia переписывает путь /media на публичную базу бида. Чужой URL не трогает.
+func AbsMedia(base, raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" || base == "" {
+		return raw
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return raw
+	}
+	if u.Path == "" && strings.HasPrefix(raw, "/media") {
+		u, err = url.Parse(raw)
+		if err != nil {
+			return raw
+		}
+	}
+	if u.Path != "/media" && !strings.HasPrefix(u.Path, "/media/") {
+		return raw
+	}
+	b, err := url.Parse(base)
+	if err != nil || b.Host == "" {
+		return raw
+	}
+	u.Scheme = b.Scheme
+	u.Host = b.Host
+	u.User = nil
+	u.Fragment = ""
+	return u.String()
+}
+
+// BuildNotices собирает абсолютные URL на публичной базе. s всегда advertise этой ноды.
+func BuildNotices(publicBase, advertise string, key Key, creativeID uuid.UUID) Notices {
+	publicBase = strings.TrimRight(publicBase, "/")
+	advertise = strings.TrimRight(advertise, "/")
+	if publicBase == "" || !key.Ok() {
+		return Notices{}
+	}
 	q := url.Values{}
-	q.Set("id", key.RequestID)
-	q.Set("imp", key.ImpID)
+	q.Set("id", key.ID)
 	if advertise != "" {
 		q.Set("s", advertise)
 	}
-	loss := "/budget/loss?" + q.Encode()
-	win := "/budget/win?" + q.Encode()
-	show := "/budget/show?" + q.Encode()
-	q.Set("cr", creativeID.String())
-	click := "/budget/click?" + q.Encode()
-	base := strings.TrimRight(advertise, "/")
-	if base == "" {
-		return Notices{Win: win, Loss: loss, Show: show, Click: click}
+	join := func() string {
+		return "?" + q.Encode()
 	}
-	return Notices{
-		Win:   base + win,
-		Loss:  base + loss,
-		Show:  base + show,
-		Click: base + click,
+	win := publicBase + "/budget/win" + join()
+	loss := publicBase + "/budget/loss" + join()
+	show := publicBase + "/budget/show" + join()
+	if creativeID != uuid.Nil {
+		q.Set("cr", creativeID.String())
 	}
+	click := publicBase + "/budget/click" + join()
+	open := publicBase + "/budget/open" + join()
+	q.Set("ping", "1")
+	clickPing := publicBase + "/budget/click" + join()
+	return Notices{Win: win, Loss: loss, Show: show, Click: click, ClickPing: clickPing, Open: open}
 }
 
-func (b *Book) Notices(key Key, creativeID uuid.UUID) Notices {
+func (b *Book) Notices(req *openrtb2.BidRequest, key Key, creativeID uuid.UUID) Notices {
 	if b == nil {
 		return Notices{}
 	}
-	return BuildNotices(b.settings.Advertise, key, creativeID)
+	return BuildNotices(PublicBase(b.settings.PublicHost, req), b.settings.Advertise, key, creativeID)
 }
 
 // Mine — событие для этого процесса: пустой s или наш advertise.

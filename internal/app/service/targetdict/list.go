@@ -22,6 +22,7 @@ type Lists struct {
 	DeviceModel   []Item `json:"device_model"`
 	DeviceLang    []Item `json:"device_lang"`
 	ClientVersion []Item `json:"client_version"`
+	Site          []Item `json:"site"`
 }
 
 // List читает справочники из базы для консоли.
@@ -62,6 +63,10 @@ func List(ctx context.Context) (Lists, error) {
 	}
 
 	if lists.ClientVersion, err = versions(ctx); err != nil {
+		return lists, err
+	}
+
+	if lists.Site, err = sites(ctx); err != nil {
 		return lists, err
 	}
 
@@ -203,6 +208,26 @@ func languages(ctx context.Context) ([]Item, error) {
 		}
 
 		items = append(items, Item{ID: row.ID, Name: label(row.Code, row.Name)})
+	}
+
+	return items, nil
+}
+
+func sites(ctx context.Context) ([]Item, error) {
+	rows, err := db.Q.ListTargetSites(ctx)
+
+	if err != nil {
+		return nil, err
+	}
+
+	items := make([]Item, 0, len(rows))
+
+	for _, row := range rows {
+		if row == nil {
+			continue
+		}
+
+		items = append(items, Item{ID: row.ID, Name: row.Value})
 	}
 
 	return items, nil

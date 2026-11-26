@@ -12,12 +12,48 @@ import (
 	"github.com/prebid/openrtb/v20/openrtb2"
 )
 
+func bidImpID(req *openrtb2.BidRequest) string {
+	if req == nil || len(req.Imp) == 0 {
+		return ""
+	}
+	return req.Imp[0].ID
+}
+
+func reqID(req *openrtb2.BidRequest) string {
+	if req == nil {
+		return ""
+	}
+	return req.ID
+}
+
+func noticesOf(req *openrtb2.BidRequest, bidID string, creativeID uuid.UUID, preview bool) budget.Notices {
+	if preview || bidID == "" {
+		return budget.Notices{}
+	}
+	return budget.NoticesOf(req, budget.Key{ID: bidID}, creativeID)
+}
+
+func landingOf(redirect, target string) string {
+	if redirect != "" {
+		return redirect
+	}
+	return target
+}
+
+func pixel(src string) string {
+	if src == "" {
+		return ""
+	}
+	return fmt.Sprintf(`<img src="%s" width="1" height="1" alt="" style="display:none;border:0;"/>`, html.EscapeString(src))
+}
+
 // BuildDisplayResponse собирает OpenRTB 2.6 BidResponse для display-креатива.
-func BuildDisplayResponse(req *openrtb2.BidRequest, campaign domain.Campaign, creative domain.DisplayCreative, price float64) *openrtb2.BidResponse {
-	adm := buildDisplayAdM(creative)
-	return wrapResponse(req, campaign, creative.Creative, openrtb2.Bid{
-		ID:      uuid.NewString(),
-		ImpID:   req.Imp[0].ID,
+func BuildDisplayResponse(req *openrtb2.BidRequest, campaign domain.Campaign, creative domain.DisplayCreative, price float64, bidID string, preview bool) *openrtb2.BidResponse {
+	n := noticesOf(req, bidID, creative.ID, preview)
+	base := budget.PublicBaseOf(req)
+	adm := buildDisplayAdM(creative, base, n)
+	return wrapResponse(req, campaign, bidID, n, openrtb2.Bid{
+		ImpID:   bidImpID(req),
 		Price:   price,
 		AdM:     adm,
 		ADomain: creative.Adomain,
@@ -29,27 +65,28 @@ func BuildDisplayResponse(req *openrtb2.BidRequest, campaign domain.Campaign, cr
 	})
 }
 
-func buildDisplayAdM(c domain.DisplayCreative) string {
+func buildDisplayAdM(c domain.DisplayCreative, base string, n budget.Notices) string {
 	var b strings.Builder
 	if c.IframeURL != "" {
 		fmt.Fprintf(&b,
 			`<iframe src="%s" width="%d" height="%d" frameborder="0" scrolling="no" style="border:0;width:%dpx;height:%dpx;"></iframe>`,
-			html.EscapeString(c.IframeURL), c.Width, c.Height, c.Width, c.Height,
+			html.EscapeString(budget.AbsMedia(base, c.IframeURL)), c.Width, c.Height, c.Width, c.Height,
 		)
 	} else {
-		click := c.RedirectURL
+		click := n.Click
 		if click == "" {
-			click = c.TargetURL
+			click = landingOf(c.RedirectURL, c.TargetURL)
 		}
 		fmt.Fprintf(&b,
 			`<a href="%s" target="_blank" rel="noopener noreferrer"><img src="%s" width="%d" height="%d" alt="%s" style="display:block;border:0;width:%dpx;height:%dpx;"/></a>`,
 			html.EscapeString(click),
-			html.EscapeString(c.ImageURL),
+			html.EscapeString(budget.AbsMedia(base, c.ImageURL)),
 			c.Width, c.Height,
 			html.EscapeString(c.Alt),
 			c.Width, c.Height,
 		)
 	}
+	b.WriteString(pixel(n.Show))
 	for _, px := range parsePixels(c.Pixels) {
 		fmt.Fprintf(&b, `<img src="%s" width="1" height="1" alt="" style="display:none;border:0;"/>`, html.EscapeString(px))
 	}
@@ -57,11 +94,12 @@ func buildDisplayAdM(c domain.DisplayCreative) string {
 }
 
 // BuildVideoResponse собирает OpenRTB 2.6 BidResponse с VAST 3.0 XML для video-креатива.
-func BuildVideoResponse(req *openrtb2.BidRequest, campaign domain.Campaign, creative domain.VideoCreative, price float64) *openrtb2.BidResponse {
-	adm := buildVideoVAST(creative)
-	return wrapResponse(req, campaign, creative.Creative, openrtb2.Bid{
-		ID:      uuid.NewString(),
-		ImpID:   req.Imp[0].ID,
+func BuildVideoResponse(req *openrtb2.BidRequest, campaign domain.Campaign, creative domain.VideoCreative, price float64, bidID string, preview bool) *openrtb2.BidResponse {
+	n := noticesOf(req, bidID, creative.ID, preview)
+	base := budget.PublicBaseOf(req)
+	adm := buildVideoVAST(creative, base, n)
+	return wrapResponse(req, campaign, bidID, n, openrtb2.Bid{
+		ImpID:   bidImpID(req),
 		Price:   price,
 		AdM:     adm,
 		ADomain: creative.Adomain,
@@ -73,11 +111,8 @@ func BuildVideoResponse(req *openrtb2.BidRequest, campaign domain.Campaign, crea
 	})
 }
 
-func buildVideoVAST(c domain.VideoCreative) string {
-	click := c.RedirectURL
-	if click == "" {
-		click = c.TargetURL
-	}
+func buildVideoVAST(c domain.VideoCreative, base string, n budget.Notices) string {
+	land := landingOf(c.RedirectURL, c.TargetURL)
 	isVastWrapper := !isUploadVideo(c.VastURL)
 
 	var b strings.Builder
@@ -89,14 +124,25 @@ func buildVideoVAST(c domain.VideoCreative) string {
 		b.WriteString(`<Wrapper>`)
 		b.WriteString(`<AdSystem>DSP</AdSystem>`)
 		fmt.Fprintf(&b, `<VASTAdTagURI><![CDATA[%s]]></VASTAdTagURI>`, c.VastURL)
+		if n.Show != "" {
+			fmt.Fprintf(&b, `<Impression><![CDATA[%s]]></Impression>`, n.Show)
+		}
 		for _, px := range parsePixels(c.Pixels) {
 			fmt.Fprintf(&b, `<Impression><![CDATA[%s]]></Impression>`, px)
+		}
+		if n.ClickPing != "" {
+			b.WriteString(`<Creatives><Creative><Linear>`)
+			fmt.Fprintf(&b, `<VideoClicks><ClickTracking><![CDATA[%s]]></ClickTracking></VideoClicks>`, n.ClickPing)
+			b.WriteString(`</Linear></Creative></Creatives>`)
 		}
 		b.WriteString(`</Wrapper>`)
 	} else {
 		b.WriteString(`<InLine>`)
 		b.WriteString(`<AdSystem>DSP</AdSystem>`)
 		fmt.Fprintf(&b, `<AdTitle>%s</AdTitle>`, html.EscapeString(c.ID.String()))
+		if n.Show != "" {
+			fmt.Fprintf(&b, `<Impression><![CDATA[%s]]></Impression>`, n.Show)
+		}
 		for _, px := range parsePixels(c.Pixels) {
 			fmt.Fprintf(&b, `<Impression><![CDATA[%s]]></Impression>`, px)
 		}
@@ -111,6 +157,10 @@ func buildVideoVAST(c domain.VideoCreative) string {
 			dur = 15
 		}
 		fmt.Fprintf(&b, `<Duration>%s</Duration>`, formatVASTDuration(dur))
+		click := n.Click
+		if click == "" {
+			click = land
+		}
 		if click != "" {
 			fmt.Fprintf(&b, `<VideoClicks><ClickThrough><![CDATA[%s]]></ClickThrough></VideoClicks>`, click)
 		}
@@ -128,7 +178,7 @@ func buildVideoVAST(c domain.VideoCreative) string {
 		}
 		fmt.Fprintf(&b,
 			`<MediaFiles><MediaFile delivery="progressive" type="%s" width="%d" height="%d"><![CDATA[%s]]></MediaFile></MediaFiles>`,
-			html.EscapeString(mime), w, h, c.VastURL,
+			html.EscapeString(mime), w, h, budget.AbsMedia(base, c.VastURL),
 		)
 		b.WriteString(`</Linear></Creative></Creatives>`)
 		b.WriteString(`</InLine>`)
@@ -157,11 +207,12 @@ func formatVASTDuration(seconds int32) string {
 }
 
 // BuildNativeResponse собирает OpenRTB 2.6 BidResponse с OpenRTB Native 1.2 JSON в AdM.
-func BuildNativeResponse(req *openrtb2.BidRequest, campaign domain.Campaign, creative domain.NativeCreative, nativeReq *NativeRequest, price float64) *openrtb2.BidResponse {
-	adm := buildNativeAdM(creative, nativeReq)
-	return wrapResponse(req, campaign, creative.Creative, openrtb2.Bid{
-		ID:      uuid.NewString(),
-		ImpID:   req.Imp[0].ID,
+func BuildNativeResponse(req *openrtb2.BidRequest, campaign domain.Campaign, creative domain.NativeCreative, nativeReq *NativeRequest, price float64, bidID string, preview bool) *openrtb2.BidResponse {
+	n := noticesOf(req, bidID, creative.ID, preview)
+	base := budget.PublicBaseOf(req)
+	adm := buildNativeAdM(creative, nativeReq, base, n)
+	return wrapResponse(req, campaign, bidID, n, openrtb2.Bid{
+		ImpID:   bidImpID(req),
 		Price:   price,
 		AdM:     adm,
 		ADomain: creative.Adomain,
@@ -171,7 +222,7 @@ func BuildNativeResponse(req *openrtb2.BidRequest, campaign domain.Campaign, cre
 	})
 }
 
-func buildNativeAdM(c domain.NativeCreative, nativeReq *NativeRequest) string {
+func buildNativeAdM(c domain.NativeCreative, nativeReq *NativeRequest, base string, n budget.Notices) string {
 	type nativeRespAsset struct {
 		ID       int64 `json:"id"`
 		Required int8  `json:"required,omitempty"`
@@ -217,11 +268,11 @@ func buildNativeAdM(c domain.NativeCreative, nativeReq *NativeRequest) string {
 				URL  string `json:"url"`
 				W    int32  `json:"w,omitempty"`
 				H    int32  `json:"h,omitempty"`
-			}{Type: imgType, URL: a.ImageURL, W: a.Width, H: a.Height}
+			}{Type: imgType, URL: budget.AbsMedia(base, a.ImageURL), W: a.Width, H: a.Height}
 		case domain.NativeVideo:
 			node.Video = &struct {
 				VASTTag string `json:"vasttag"`
-			}{VASTTag: a.VastURL}
+			}{VASTTag: budget.AbsMedia(base, a.VastURL)}
 		default:
 			val := a.Text
 			if val == "" {
@@ -255,7 +306,6 @@ func buildNativeAdM(c domain.NativeCreative, nativeReq *NativeRequest) string {
 				}
 			}
 		}
-		// Добавить ассеты креатива с required (по F2), которые ещё не попали в ответ.
 		for i, a := range c.Assets {
 			if usedIdx[i] || !a.Required {
 				continue
@@ -270,9 +320,9 @@ func buildNativeAdM(c domain.NativeCreative, nativeReq *NativeRequest) string {
 		}
 	}
 
-	linkURL := c.LinkURL
+	linkURL := n.Click
 	if linkURL == "" {
-		linkURL = c.TargetURL
+		linkURL = landingOf(c.LinkURL, c.TargetURL)
 	}
 	ver := c.Version
 	if ver == "" {
@@ -288,15 +338,22 @@ func buildNativeAdM(c domain.NativeCreative, nativeReq *NativeRequest) string {
 		},
 	}
 
-	if len(c.Trackers) > 0 {
-		trackers := make([]map[string]any, 0, len(c.Trackers))
-		for _, t := range c.Trackers {
-			trackers = append(trackers, map[string]any{
-				"event":  t.Event,
-				"method": t.Method,
-				"url":    t.URL,
-			})
-		}
+	trackers := make([]map[string]any, 0, len(c.Trackers)+1)
+	if n.Show != "" {
+		trackers = append(trackers, map[string]any{
+			"event":  1,
+			"method": 1,
+			"url":    n.Show,
+		})
+	}
+	for _, t := range c.Trackers {
+		trackers = append(trackers, map[string]any{
+			"event":  t.Event,
+			"method": t.Method,
+			"url":    t.URL,
+		})
+	}
+	if len(trackers) > 0 {
 		body["eventtrackers"] = trackers
 	}
 
@@ -305,10 +362,11 @@ func buildNativeAdM(c domain.NativeCreative, nativeReq *NativeRequest) string {
 }
 
 // BuildURLResponse собирает OpenRTB 2.6 BidResponse для URL-креатива (pop/redirect).
-func BuildURLResponse(req *openrtb2.BidRequest, campaign domain.Campaign, creative domain.URLCreative, price float64) *openrtb2.BidResponse {
-	dest := creative.RedirectURL
+func BuildURLResponse(req *openrtb2.BidRequest, campaign domain.Campaign, creative domain.URLCreative, price float64, bidID string, preview bool) *openrtb2.BidResponse {
+	n := noticesOf(req, bidID, creative.ID, preview)
+	dest := n.Open
 	if dest == "" {
-		dest = creative.TargetURL
+		dest = landingOf(creative.RedirectURL, creative.TargetURL)
 	}
 	tab := "redirect_302"
 	if creative.Tab == domain.TabIntermediatePage {
@@ -318,9 +376,8 @@ func BuildURLResponse(req *openrtb2.BidRequest, campaign domain.Campaign, creati
 		"tab_behavior": tab,
 		"target_url":   creative.TargetURL,
 	})
-	return wrapResponse(req, campaign, creative.Creative, openrtb2.Bid{
-		ID:      uuid.NewString(),
-		ImpID:   req.Imp[0].ID,
+	return wrapResponse(req, campaign, bidID, n, openrtb2.Bid{
+		ImpID:   bidImpID(req),
 		Price:   price,
 		AdM:     dest,
 		ADomain: creative.Adomain,
@@ -330,18 +387,24 @@ func BuildURLResponse(req *openrtb2.BidRequest, campaign domain.Campaign, creati
 	})
 }
 
-func wrapResponse(req *openrtb2.BidRequest, campaign domain.Campaign, creative domain.Creative, bid openrtb2.Bid) *openrtb2.BidResponse {
-	if key, ok := budget.KeyOf(req); ok {
-		n := budget.NoticesOf(key, creative.ID)
+func wrapResponse(req *openrtb2.BidRequest, campaign domain.Campaign, bidID string, n budget.Notices, bid openrtb2.Bid) *openrtb2.BidResponse {
+	if bidID != "" {
+		bid.ID = bidID
+	}
+	if n.Win != "" {
 		bid.NURL = n.Win
 		bid.LURL = n.Loss
 	}
+	seat := ""
+	if campaign.OwnerID != uuid.Nil {
+		seat = campaign.OwnerID.String()
+	}
 	return &openrtb2.BidResponse{
-		ID:  req.ID,
+		ID:  reqID(req),
 		Cur: "USD",
 		SeatBid: []openrtb2.SeatBid{
 			{
-				Seat: campaign.ID.String(),
+				Seat: seat,
 				Bid:  []openrtb2.Bid{bid},
 			},
 		},

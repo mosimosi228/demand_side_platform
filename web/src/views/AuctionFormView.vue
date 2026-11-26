@@ -12,24 +12,16 @@
       </Field>
       <div class="grid items-end gap-4 sm:grid-cols-2">
         <Field label="Формат">
-          <select v-model="form.format" class="input" required>
-            <option v-for="item in FORMATS" :key="item" :value="item">{{ FORMAT_LABEL[item] }}</option>
-          </select>
+          <SelectField v-model="form.format" :options="formatOptions" :allow-empty="false" />
         </Field>
         <Field label="Тип">
-          <select v-model="form.type" class="input" required>
-            <option v-for="item in AUCTION_TYPES" :key="item" :value="item">{{ TYPE_LABEL[item] }}</option>
-          </select>
+          <SelectField v-model="form.type" :options="typeOptions" :allow-empty="false" />
         </Field>
         <Field label="Статус">
-          <select v-model="form.status" class="input" required>
-            <option v-for="item in STATUSES" :key="item" :value="item">{{ STATUS_LABEL[item] }}</option>
-          </select>
+          <SelectField v-model="form.status" :options="statusFieldOptions" :allow-empty="false" />
         </Field>
         <Field label="Оплата">
-          <select v-model="form.payment_model" class="input" required>
-            <option v-for="item in PAYMENTS" :key="item" :value="item">{{ PAYMENT_LABEL[item] }}</option>
-          </select>
+          <SelectField v-model="form.payment_model" :options="paymentOptions" :allow-empty="false" />
         </Field>
         <Field label="Минимальная ставка">
           <input v-model.number="form.floor_price" class="input" type="number" min="0" step="0.0001" required />
@@ -65,10 +57,17 @@ import { useRouter } from 'vue-router'
 import { useToast } from 'vue-toast-notification'
 import { isAdmin } from '@/api/access'
 import { demand } from '@/api/demand'
+import type { AuctionKind, Format, PaymentModel, Status } from '@/api/types'
 import { AUCTION_TYPES, FORMAT_LABEL, FORMATS, PAYMENT_LABEL, PAYMENTS, STATUS_LABEL, STATUSES, TYPE_LABEL } from '@/catalog'
 import CategorySelect from '@/components/CategorySelect.vue'
 import Field from '@/components/Field.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import SelectField from '@/components/SelectField.vue'
+
+const formatOptions = FORMATS.map((item) => ({ value: item, title: FORMAT_LABEL[item] }))
+const typeOptions = AUCTION_TYPES.map((item) => ({ value: item, title: TYPE_LABEL[item] }))
+const statusFieldOptions = STATUSES.map((item) => ({ value: item, title: STATUS_LABEL[item] }))
+const paymentOptions = PAYMENTS.map((item) => ({ value: item, title: PAYMENT_LABEL[item] }))
 
 const router = useRouter()
 const toast = useToast()
@@ -77,10 +76,10 @@ const busy = ref(false)
 const form = reactive({
   title: '',
   external_id: '',
-  format: 'display' as const,
-  type: 'oa' as const,
-  status: 'active' as const,
-  payment_model: 'per_show' as const,
+  format: 'display' as Format,
+  type: 'oa' as AuctionKind,
+  status: 'active' as Status,
+  payment_model: 'per_show' as PaymentModel,
   floor_price: 0,
   is_fixed_price: false,
   rate_window: 60,

@@ -20,5 +20,6 @@ type Auction struct {
 	Campaigns    []domain.Campaign
 	Candidates   []Candidate
 	Source       domain.Source
+	BidID        string
 	BidResponse  *openrtb2.BidResponse
 }

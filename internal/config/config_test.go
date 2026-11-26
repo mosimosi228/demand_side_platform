@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -15,18 +16,29 @@ func writeCfg(t *testing.T, body string) string {
 	return p
 }
 
+func origins() string {
+	return `
+budget:
+  public: https://dsp.example
+  advertise: http://127.0.0.1:2211
+`
+}
+
 func TestBudgetDefaults(t *testing.T) {
 	p := writeCfg(t, `
 listen: 127.0.0.1:1
 postgres:
   dsn: postgres://x
-`)
+`+origins())
 	cfg, err := Load(p)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if cfg.Budget.Shards != 0 || cfg.Budget.LossTTL != "5s" || cfg.Budget.WinTTL != "30m" || cfg.Budget.Tick != "1s" || cfg.Budget.DayTimezone != "Europe/Moscow" {
 		t.Fatalf("%+v", cfg.Budget)
+	}
+	if cfg.Budget.Public != "https://dsp.example" || cfg.Budget.Advertise != "http://127.0.0.1:2211" {
+		t.Fatalf("origins %+v", cfg.Budget)
 	}
 }
 
@@ -55,6 +67,67 @@ func TestDistFileLoads(t *testing.T) {
 	if cfg.Budget.Shards != 16 || cfg.Budget.LossTTL != "5s" || cfg.Budget.WinTTL != "30m" || cfg.Budget.Tick != "1s" || cfg.Budget.DayTimezone != "Europe/Moscow" {
 		t.Fatalf("budget %+v", cfg.Budget)
 	}
+	if cfg.Budget.Public != "https://dsp.example" || cfg.Budget.Advertise != "http://127.0.0.1:2211" {
+		t.Fatalf("origins %+v", cfg.Budget)
+	}
+}
+
+func TestBudgetPublicRequired(t *testing.T) {
+	p := writeCfg(t, `
+listen: 127.0.0.1:1
+postgres:
+  dsn: postgres://x
+budget:
+  advertise: http://127.0.0.1:2211
+`)
+	if _, err := Load(p); err == nil {
+		t.Fatal("public")
+	}
+}
+
+func TestBudgetAdvertiseRequired(t *testing.T) {
+	p := writeCfg(t, `
+listen: 127.0.0.1:1
+postgres:
+  dsn: postgres://x
+budget:
+  public: https://dsp.example
+`)
+	if _, err := Load(p); err == nil {
+		t.Fatal("advertise")
+	}
+}
+
+func TestBudgetOriginPathRejected(t *testing.T) {
+	p := writeCfg(t, `
+listen: 127.0.0.1:1
+postgres:
+  dsn: postgres://x
+budget:
+  public: https://dsp.example/ads
+  advertise: http://127.0.0.1:2211
+`)
+	if _, err := Load(p); err == nil {
+		t.Fatal("path")
+	}
+}
+
+func TestBudgetSameHostPortOK(t *testing.T) {
+	p := writeCfg(t, `
+listen: 127.0.0.1:1
+postgres:
+  dsn: postgres://x
+budget:
+  public: https://dsp.example:443
+  advertise: http://dsp.example:443
+`)
+	cfg, err := Load(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Budget.Public != "https://dsp.example:443" || cfg.Budget.Advertise != "http://dsp.example:443" {
+		t.Fatalf("%+v", cfg.Budget)
+	}
 }
 
 func TestNATSEmptyOK(t *testing.T) {
@@ -62,7 +135,7 @@ func TestNATSEmptyOK(t *testing.T) {
 listen: 127.0.0.1:1
 postgres:
   dsn: postgres://x
-`)
+`+origins())
 	cfg, err := Load(p)
 	if err != nil {
 		t.Fatal(err)
@@ -79,7 +152,7 @@ postgres:
   dsn: postgres://x
 nats:
   url: nats://127.0.0.1:4222
-`)
+`+origins())
 	if _, err := Load(p); err == nil {
 		t.Fatal("name")
 	}
@@ -93,13 +166,45 @@ postgres:
 nats:
   url: nats://127.0.0.1:4222
   name: node-1
-`)
+`+origins())
 	cfg, err := Load(p)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if cfg.NATS.URL != "nats://127.0.0.1:4222" || cfg.NATS.Name != "node-1" {
 		t.Fatalf("%+v", cfg.NATS)
+	}
+}
+
+func TestClickHouseEmptyOK(t *testing.T) {
+	p := writeCfg(t, `
+listen: 127.0.0.1:1
+postgres:
+  dsn: postgres://x
+`+origins())
+	cfg, err := Load(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.ClickHouse.DSN != "" {
+		t.Fatalf("%+v", cfg.ClickHouse)
+	}
+}
+
+func TestClickHouseDSN(t *testing.T) {
+	p := writeCfg(t, `
+listen: 127.0.0.1:1
+postgres:
+  dsn: postgres://x
+clickhouse:
+  dsn: clickhouse://default:@127.0.0.1:9000/dsp
+`+origins())
+	cfg, err := Load(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.ClickHouse.DSN != "clickhouse://default:@127.0.0.1:9000/dsp" {
+		t.Fatalf("%q", cfg.ClickHouse.DSN)
 	}
 }
 
@@ -110,8 +215,10 @@ postgres:
   dsn: postgres://x
 budget:
   loss_ttl: yesterday
+  public: https://dsp.example
+  advertise: http://127.0.0.1:2211
 `)
-	if _, err := Load(p); err == nil {
+	if _, err := Load(p); err == nil || !strings.Contains(err.Error(), "loss_ttl") {
 		t.Fatal("ttl")
 	}
 }

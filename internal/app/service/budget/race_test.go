@@ -14,7 +14,7 @@ func TestRaceTakeReleaseCommit(t *testing.T) {
 		wg.Add(1)
 		go func(n int) {
 			defer wg.Done()
-			key := Key{RequestID: string(rune('A' + n%26)), ImpID: string(rune('0' + n%10))}
+			key := Key{ID: string(rune('A'+n%26)) + string(rune('0'+n%10))}
 			q := QuoteOf(c, 3)
 			if b.Take(key, q) {
 				if n%2 == 0 {

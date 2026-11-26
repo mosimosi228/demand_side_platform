@@ -5,6 +5,10 @@ INSERT INTO campaigns (
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 RETURNING *;
 
+-- name: ListCampaignIDs :many
+SELECT id FROM campaigns
+WHERE sqlc.narg(owner_id)::uuid IS NULL OR owner_id = sqlc.narg(owner_id);
+
 -- name: GetCampaign :one
 SELECT * FROM campaigns
 WHERE id = $1;

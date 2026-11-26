@@ -22,7 +22,12 @@
   --color-cyan: #5ee7ff;
   --color-muted: #a898c4;
   --color-base-content: #f4eef8;
+  --color-base-100: #07061a;
+  --color-base-200: #12102a;
+  --color-base-300: #1a1636;
   --color-primary: #ff2d8a;
+  --color-error: #fb7185;
+  --color-success: #34d399;
 }
 
 html {
@@ -123,7 +128,9 @@ a,
   input,
   textarea,
   select,
-  .input {
+  .input,
+  .input-field,
+  .dsp-multiselect .multiselect__input {
     font-size: 16px;
   }
 }
@@ -138,19 +145,49 @@ a,
   @apply h-9 w-9 shrink-0 p-0;
 }
 
-.input {
-  @apply w-full rounded-xl border border-white/10 bg-[#0d0a1c] px-3 py-2.5 text-sm text-white outline-none placeholder:text-white/35;
+.input,
+.input-field,
+textarea.input {
+  width: 100%;
+  min-height: 42px;
+  border-radius: 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #0d0a1c;
+  color: #f4eef8;
+  padding: 0.55rem 0.75rem;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  outline: none;
   transition: border-color 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
 }
-.input:hover:not(:disabled):not(:focus) {
+.input::placeholder,
+.input-field::placeholder,
+textarea.input::placeholder {
+  color: rgba(255, 255, 255, 0.35);
+}
+textarea.input {
+  min-height: 5rem;
+  resize: vertical;
+}
+.input:hover:not(:disabled):not(:focus),
+.input-field:hover:not(:disabled):not(:focus),
+textarea.input:hover:not(:disabled):not(:focus) {
   border-color: rgba(255, 255, 255, 0.22);
 }
-.input:focus {
+.input:focus,
+.input-field:focus,
+textarea.input:focus {
   border-color: rgba(255, 110, 176, 0.7);
   box-shadow: 0 0 0 3px rgba(255, 45, 138, 0.18);
 }
-.input:disabled {
-  @apply cursor-not-allowed border-white/10 bg-[#0d0a1c] text-white/50 opacity-100;
+.input:disabled,
+.input-field:disabled,
+textarea.input:disabled {
+  cursor: not-allowed;
+  border-color: rgba(255, 255, 255, 0.1);
+  background: #0d0a1c;
+  color: rgba(255, 255, 255, 0.5);
+  opacity: 1;
 }
 
 .chk {
@@ -289,6 +326,14 @@ a,
   flex-wrap: wrap;
   align-items: center;
   gap: 4px;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+.dsp-multiselect:hover .multiselect__tags {
+  border-color: rgba(255, 255, 255, 0.22);
+}
+.dsp-multiselect.multiselect--active .multiselect__tags {
+  border-color: rgba(255, 110, 176, 0.7);
+  box-shadow: 0 0 0 3px rgba(255, 45, 138, 0.18);
 }
 .dsp-multiselect .multiselect__placeholder,
 .dsp-multiselect .multiselect__single {
@@ -311,6 +356,10 @@ a,
 }
 .dsp-multiselect .multiselect__select {
   height: 42px;
+  background: none;
+}
+.dsp-multiselect .multiselect__select::before {
+  border-color: rgba(255, 255, 255, 0.45) transparent transparent;
 }
 .dsp-multiselect.multiselect--disabled {
   opacity: 1;
@@ -330,26 +379,42 @@ a,
   gap: 6px;
 }
 .dsp-multiselect .multiselect__tag {
-  background: rgba(255, 45, 138, 0.85);
-  color: #fff;
-  border-radius: 0.5rem;
+  background: rgba(255, 45, 138, 0.22);
+  color: #f4eef8;
+  border: 1px solid rgba(255, 45, 138, 0.35);
+  border-radius: 9999px;
   margin: 0;
+  padding: 3px 22px 3px 10px;
+  font-size: 11px;
+  line-height: 1.2;
 }
 .dsp-multiselect .multiselect__tag-icon {
   margin-left: 0.35rem;
   cursor: pointer;
   font-style: normal;
+  background: transparent;
+  border-radius: 9999px;
 }
 .dsp-multiselect .multiselect__tag-icon::after {
   content: '×';
-  color: #fff;
-  font-size: 14px;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 13px;
+}
+.dsp-multiselect .multiselect__tag-icon:hover {
+  background: rgba(239, 68, 68, 0.3);
 }
 .dsp-multiselect .multiselect__option {
   display: flex;
   align-items: center;
   min-height: 2.4rem;
   padding: 0.45rem 0.75rem;
+  font-size: 13px;
+  background: #16132c;
+  color: #f4eef8;
+}
+.dsp-multiselect .multiselect__option::after {
+  content: none !important;
+  display: none !important;
 }
 .dsp-multiselect .multiselect__content-wrapper {
   z-index: 300;
@@ -360,55 +425,26 @@ a,
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
 }
 .dsp-multiselect .multiselect__content,
-.dsp-multiselect .multiselect__element,
-.dsp-multiselect .multiselect__option {
+.dsp-multiselect .multiselect__element {
   background: #16132c;
   color: #f4eef8;
 }
-.dsp-multiselect .multiselect__option--highlight,
-.dsp-multiselect .multiselect__option--highlight::after {
-  background: rgba(255, 45, 138, 0.55) !important;
+.dsp-multiselect .multiselect__option--highlight {
+  background: rgba(255, 45, 138, 0.18) !important;
   color: #fff !important;
 }
 .dsp-multiselect .multiselect__option--selected {
-  background: rgba(255, 45, 138, 0.22) !important;
-  color: #ffd0e6 !important;
+  background: rgba(255, 45, 138, 0.28) !important;
+  color: #fff !important;
   font-weight: 600;
 }
-.dsp-multiselect .multiselect__option--selected.multiselect__option--highlight,
-.dsp-multiselect .multiselect__option--selected.multiselect__option--highlight::after {
+.dsp-multiselect .multiselect__option--selected.multiselect__option--highlight {
   background: #ff2d8a !important;
   color: #fff !important;
 }
-.dsp-ms-dropdown.multiselect__content-wrapper {
-  z-index: 300;
-  overflow-y: auto !important;
-  background: #16132c;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 0.75rem;
-  margin-top: 4px;
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+.dsp-multiselect .multiselect__spinner {
+  background: transparent;
 }
-.dsp-ms-dropdown .multiselect__content,
-.dsp-ms-dropdown .multiselect__option {
-  background: #16132c;
-  color: #f4eef8;
-}
-.dsp-ms-dropdown .multiselect__option--highlight {
-  background: rgba(255, 45, 138, 0.35);
-  color: #fff;
-}
-.dsp-ms-dropdown .multiselect__option--selected {
-  background: rgba(255, 45, 138, 0.18);
-  color: #ffb3d4;
-  font-weight: 600;
-}
-.dsp-ms-dropdown .multiselect__option--highlight::after,
-.dsp-ms-dropdown .multiselect__option--selected::after {
-  background: transparent !important;
-  font-size: 11px;
-}
-
 .dsp-datepicker {
   --dp-font-family: inherit;
   --dp-background-color: #16132c;
@@ -422,16 +458,29 @@ a,
   --dp-secondary-color: rgba(255, 255, 255, 0.45);
   --dp-border-color-hover: rgba(255, 45, 138, 0.5);
   --dp-icon-color: rgba(255, 255, 255, 0.7);
+  width: 100%;
 }
 .dsp-datepicker .dp__input {
-  background: rgba(255, 255, 255, 0.04);
-  color: #fff;
+  min-height: 42px;
+  background: #0d0a1c;
+  color: #f4eef8;
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 0.75rem;
+  font-size: 0.875rem;
+  --dp-input-padding: 0.55rem 2rem 0.55rem 0.75rem;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+.dsp-datepicker .dp__input:hover {
+  border-color: rgba(255, 255, 255, 0.22);
+}
+.dsp-datepicker .dp__input:focus {
+  border-color: rgba(255, 110, 176, 0.7);
+  box-shadow: 0 0 0 3px rgba(255, 45, 138, 0.18);
 }
 .dsp-datepicker .dp__menu {
   background: #16132c;
   border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 0.75rem;
 }
 .dsp-datepicker-inline .dp__main,
 .dsp-datepicker-inline .dp__outer_menu_wrap {

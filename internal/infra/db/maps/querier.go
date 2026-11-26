@@ -77,6 +77,7 @@ type Querier interface {
 	GetOrCreateTargetDeviceModel(ctx context.Context, name string) (*TargetDeviceModel, error)
 	GetOrCreateTargetISP(ctx context.Context, name string) (*TargetIsp, error)
 	GetOrCreateTargetOperatingSystem(ctx context.Context, name string) (*TargetOperatingSystem, error)
+	GetOrCreateTargetSite(ctx context.Context, value string) (*TargetSite, error)
 	GetSource(ctx context.Context, id uuid.UUID) (*Source, error)
 	GetSourceBySourceID(ctx context.Context, sourceID string) (*Source, error)
 	GetTargetBrowserByName(ctx context.Context, name string) (*TargetBrowser, error)
@@ -87,6 +88,7 @@ type Querier interface {
 	GetTargetDeviceModelByName(ctx context.Context, name string) (*TargetDeviceModel, error)
 	GetTargetISPByName(ctx context.Context, name string) (*TargetIsp, error)
 	GetTargetOperatingSystemByName(ctx context.Context, name string) (*TargetOperatingSystem, error)
+	GetTargetSiteByValue(ctx context.Context, value string) (*TargetSite, error)
 	GetURLCreativeSettings(ctx context.Context, creativeID uuid.UUID) (*UrlCreativeSetting, error)
 	GetVideoCreativeSettings(ctx context.Context, creativeID uuid.UUID) (*VideoCreativeSetting, error)
 	GrantClickAll(ctx context.Context, arg GrantClickAllParams) ([]*GrantClickAllRow, error)
@@ -112,6 +114,7 @@ type Querier interface {
 	ListCampaignAuctionsByAuction(ctx context.Context, auctionID uuid.UUID) ([]*CampaignsAuction, error)
 	ListCampaignAuctionsByCampaign(ctx context.Context, campaignID uuid.UUID) ([]*CampaignsAuction, error)
 	ListCampaignBudgets(ctx context.Context) ([]*CampaignBudget, error)
+	ListCampaignIDs(ctx context.Context, ownerID *uuid.UUID) ([]uuid.UUID, error)
 	ListCampaignLimits(ctx context.Context, campaignID uuid.UUID) ([]*CampaignLimit, error)
 	ListCampaignLists(ctx context.Context) ([]*ListCampaignListsRow, error)
 	ListCampaignListsByCampaign(ctx context.Context, campaignID uuid.UUID) ([]*CampaignList, error)
@@ -136,6 +139,7 @@ type Querier interface {
 	ListTargetDeviceModels(ctx context.Context) ([]*TargetDeviceModel, error)
 	ListTargetISPs(ctx context.Context) ([]*TargetIsp, error)
 	ListTargetOperatingSystems(ctx context.Context) ([]*TargetOperatingSystem, error)
+	ListTargetSites(ctx context.Context) ([]*TargetSite, error)
 	ReturnClickAll(ctx context.Context, arg ReturnClickAllParams) error
 	ReturnClickDay(ctx context.Context, arg ReturnClickDayParams) error
 	ReturnMoneyAll(ctx context.Context, arg ReturnMoneyAllParams) error

@@ -2,6 +2,7 @@ package budget
 
 import (
 	"fmt"
+	"net/url"
 	"strings"
 	"time"
 )
@@ -20,6 +21,7 @@ type Settings struct {
 	Tick        time.Duration
 	DayLocation *time.Location
 	Advertise   string
+	PublicHost  string
 }
 
 // Defaults — стартовые значения, если в YAML секции нет.
@@ -37,8 +39,8 @@ func Defaults() Settings {
 	}
 }
 
-// ParseSettings читает поля YAML. Пустые строки оставляют дефолты.
-func ParseSettings(shards int, lossTTL, winTTL, tick, timezone, advertise string) (Settings, error) {
+// ParseSettings читает поля YAML. Пустые TTL оставляют дефолты. public и advertise обязательны.
+func ParseSettings(shards int, lossTTL, winTTL, tick, timezone, advertise, public string) (Settings, error) {
 	s := Defaults()
 	if shards != 0 {
 		s.Shards = shards
@@ -71,8 +73,36 @@ func ParseSettings(shards int, lossTTL, winTTL, tick, timezone, advertise string
 		}
 		s.DayLocation = loc
 	}
-	s.Advertise = strings.TrimRight(advertise, "/")
+	adv, err := parseOrigin(advertise, "budget.advertise")
+	if err != nil {
+		return Settings{}, err
+	}
+	pub, err := parseOrigin(public, "budget.public")
+	if err != nil {
+		return Settings{}, err
+	}
+	s.Advertise = adv
+	u, err := url.Parse(pub)
+	if err != nil || u.Host == "" {
+		return Settings{}, fmt.Errorf("budget.public %q", public)
+	}
+	s.PublicHost = u.Host
 	return s.withDefaults(), nil
+}
+
+func parseOrigin(raw, field string) (string, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "", fmt.Errorf("%s is required", field)
+	}
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return "", fmt.Errorf("%s %q", field, raw)
+	}
+	if (u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.User != nil || u.Fragment != "" {
+		return "", fmt.Errorf("%s %q", field, raw)
+	}
+	return u.Scheme + "://" + u.Host, nil
 }
 
 func (s Settings) withDefaults() Settings {

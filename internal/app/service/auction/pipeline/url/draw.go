@@ -22,12 +22,13 @@ func Draw(ctx context.Context, urlAuction *Auction) error {
 	for i, item := range urlAuction.Candidates {
 		camps[i] = item.Campaign
 	}
-	idx := bid.PickFundedCampaign(tr, urlAuction.BidRequest, urlAuction.Auction, camps)
+	idx, bidID := bid.PickFundedCampaign(tr, urlAuction.Auction, camps)
 	if idx < 0 {
 		return domain.ErrNoBid
 	}
 	winner := urlAuction.Candidates[idx]
 	urlAuction.Candidates = []Candidate{winner}
 	urlAuction.CampaignBits = []uint32{winner.Campaign.BitID}
+	urlAuction.BidID = bidID
 	return nil
 }

@@ -63,6 +63,7 @@ const (
 	EntityCampaignTarget             = "campaign_target"
 	EntityCampaignList               = "campaign_list"
 	EntitySource                     = "source"
+	EntityStat                       = "stat"
 
 	MetaOp     = "op"
 	MetaInput  = "input"

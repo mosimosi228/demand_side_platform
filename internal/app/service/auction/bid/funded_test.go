@@ -2,7 +2,6 @@ package bid
 
 import (
 	"context"
-	"fmt"
 	"testing"
 	"time"
 
@@ -33,11 +32,11 @@ func TestPickFundedEmpty(t *testing.T) {
 	}
 }
 
-func TestPickFundedCampaignEmptyID(t *testing.T) {
+func TestPickFundedCampaignEmptyRequestStillBids(t *testing.T) {
 	camps := []domain.Campaign{{BitID: 1, CPM: 3, Status: domain.StatusActive}}
-	idx := PickFundedCampaign(nil, &openrtb2.BidRequest{Imp: []openrtb2.Imp{{ID: "1"}}}, domain.Auction{}, camps)
-	if idx != -1 {
-		t.Fatal("id")
+	idx, bidID := PickFundedCampaign(nil, domain.Auction{}, camps)
+	if idx != 0 || bidID == "" {
+		t.Fatalf("idx %d id %s", idx, bidID)
 	}
 }
 
@@ -47,6 +46,7 @@ func TestPassCampaignStopped(t *testing.T) {
 	c := domain.Campaign{
 		BitID:   7,
 		ID:      uuid.New(),
+		OwnerID: uuid.New(),
 		Status:  domain.StatusActive,
 		Format:  domain.FormatDisplay,
 		Payment: domain.PaymentPerShow,
@@ -59,6 +59,21 @@ func TestPassCampaignStopped(t *testing.T) {
 	a := domain.Auction{Status: domain.StatusActive, Format: domain.FormatDisplay, Payment: domain.PaymentPerShow}
 	if PassCampaign(nil, 7, c, true, a, &openrtb2.BidRequest{}) {
 		t.Fatal("stopped")
+	}
+}
+
+func TestPassCampaignNoOwner(t *testing.T) {
+	c := domain.Campaign{
+		BitID:   7,
+		ID:      uuid.New(),
+		Status:  domain.StatusActive,
+		Format:  domain.FormatDisplay,
+		Payment: domain.PaymentPerShow,
+		CPM:     3,
+	}
+	a := domain.Auction{Status: domain.StatusActive, Format: domain.FormatDisplay, Payment: domain.PaymentPerShow}
+	if PassCampaign(nil, 7, c, true, a, &openrtb2.BidRequest{}) {
+		t.Fatal("owner")
 	}
 }
 
@@ -78,11 +93,11 @@ func TestPickFundedClickDayTwoWithoutNurlReleases(t *testing.T) {
 	budget.Set(book)
 	t.Cleanup(func() { budget.Set(nil) })
 	a := domain.Auction{Status: domain.StatusActive, Format: domain.FormatDisplay, Payment: domain.PaymentPerClick}
-	pick := func(n int) int {
-		req := &openrtb2.BidRequest{ID: fmt.Sprintf("r%d", n), Imp: []openrtb2.Imp{{ID: "1"}}}
-		return PickFundedCampaign(nil, req, a, []domain.Campaign{c})
+	pick := func() int {
+		idx, _ := PickFundedCampaign(nil, a, []domain.Campaign{c})
+		return idx
 	}
-	if pick(1) != 0 || pick(2) != 0 {
+	if pick() != 0 || pick() != 0 {
 		t.Fatal("first two")
 	}
 	s := book.Snapshot(context.Background(), c)
@@ -95,7 +110,7 @@ func TestPickFundedClickDayTwoWithoutNurlReleases(t *testing.T) {
 	if s.Counters[0].Held != 0 {
 		t.Fatalf("loss ttl should release %+v", s.Counters[0])
 	}
-	if pick(3) != 0 {
+	if pick() != 0 {
 		t.Fatal("third after release")
 	}
 }
@@ -116,16 +131,14 @@ func TestPickFundedClickDayTwoAfterNurlKeepsHold(t *testing.T) {
 	budget.Set(book)
 	t.Cleanup(func() { budget.Set(nil) })
 	a := domain.Auction{Status: domain.StatusActive, Format: domain.FormatDisplay, Payment: domain.PaymentPerClick}
-	pick := func(n int) int {
-		req := &openrtb2.BidRequest{ID: fmt.Sprintf("r%d", n), Imp: []openrtb2.Imp{{ID: "1"}}}
-		idx := PickFundedCampaign(nil, req, a, []domain.Campaign{c})
+	pick := func() int {
+		idx, bidID := PickFundedCampaign(nil, a, []domain.Campaign{c})
 		if idx >= 0 {
-			key, _ := budget.KeyOf(req)
-			book.ExtendWin(key)
+			book.ExtendWin(budget.Key{ID: bidID})
 		}
 		return idx
 	}
-	if pick(1) != 0 || pick(2) != 0 {
+	if pick() != 0 || pick() != 0 {
 		t.Fatal("first two")
 	}
 	book.Advance(6 * time.Second)
@@ -134,7 +147,7 @@ func TestPickFundedClickDayTwoAfterNurlKeepsHold(t *testing.T) {
 	if s.Counters[0].Held != 2 || s.Counters[0].Used != 0 {
 		t.Fatalf("nurl keeps hold %+v", s.Counters[0])
 	}
-	if pick(3) != -1 {
+	if pick() != -1 {
 		t.Fatal("third while nurl hold")
 	}
 }
@@ -169,8 +182,7 @@ func TestPickFundedHoldsAllSixLimits(t *testing.T) {
 	budget.Set(book)
 	t.Cleanup(func() { budget.Set(nil) })
 	a := domain.Auction{Status: domain.StatusActive, Format: domain.FormatDisplay, Payment: domain.PaymentPerClick}
-	req := &openrtb2.BidRequest{ID: "all", Imp: []openrtb2.Imp{{ID: "1"}}}
-	if PickFundedCampaign(nil, req, a, []domain.Campaign{c}) != 0 {
+	if idx, _ := PickFundedCampaign(nil, a, []domain.Campaign{c}); idx != 0 {
 		t.Fatal("pick")
 	}
 	s := book.Snapshot(context.Background(), c)
@@ -217,8 +229,7 @@ func TestApplyAllGrantsNewMoneyLimit(t *testing.T) {
 	budget.Set(book)
 	t.Cleanup(func() { budget.Set(nil) })
 	a := domain.Auction{Status: domain.StatusActive, Format: domain.FormatDisplay, Payment: domain.PaymentPerClick}
-	req := &openrtb2.BidRequest{ID: "m", Imp: []openrtb2.Imp{{ID: "1"}}}
-	if PickFundedCampaign(nil, req, a, []domain.Campaign{c}) != 0 {
+	if idx, _ := PickFundedCampaign(nil, a, []domain.Campaign{c}); idx != 0 {
 		t.Fatal("pick after applyall tick")
 	}
 	s := book.Snapshot(context.Background(), c)
@@ -257,8 +268,7 @@ func TestPickFundedSmallCPMHoldsMoneyAndClick(t *testing.T) {
 	budget.Set(book)
 	t.Cleanup(func() { budget.Set(nil) })
 	a := domain.Auction{Status: domain.StatusActive, Format: domain.FormatURL, Payment: domain.PaymentPerClick}
-	req := &openrtb2.BidRequest{ID: "small", Imp: []openrtb2.Imp{{ID: "1"}}}
-	if PickFundedCampaign(nil, req, a, []domain.Campaign{c}) != 0 {
+	if idx, _ := PickFundedCampaign(nil, a, []domain.Campaign{c}); idx != 0 {
 		t.Fatal("pick")
 	}
 	s := book.Snapshot(context.Background(), c)

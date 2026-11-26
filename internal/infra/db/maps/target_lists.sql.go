@@ -144,6 +144,21 @@ func (q *Queries) GetOrCreateTargetOperatingSystem(ctx context.Context, name str
 	return &i, err
 }
 
+const getOrCreateTargetSite = `-- name: GetOrCreateTargetSite :one
+INSERT INTO target_sites (value)
+VALUES ($1)
+ON CONFLICT (value) DO UPDATE
+    SET value = target_sites.value
+RETURNING id, value
+`
+
+func (q *Queries) GetOrCreateTargetSite(ctx context.Context, value string) (*TargetSite, error) {
+	row := q.db.QueryRow(ctx, getOrCreateTargetSite, value)
+	var i TargetSite
+	err := row.Scan(&i.ID, &i.Value)
+	return &i, err
+}
+
 const getTargetBrowserByName = `-- name: GetTargetBrowserByName :one
 SELECT id, name FROM target_browsers
 WHERE name = $1
@@ -242,6 +257,18 @@ func (q *Queries) GetTargetOperatingSystemByName(ctx context.Context, name strin
 	row := q.db.QueryRow(ctx, getTargetOperatingSystemByName, name)
 	var i TargetOperatingSystem
 	err := row.Scan(&i.ID, &i.Name)
+	return &i, err
+}
+
+const getTargetSiteByValue = `-- name: GetTargetSiteByValue :one
+SELECT id, value FROM target_sites
+WHERE value = $1
+`
+
+func (q *Queries) GetTargetSiteByValue(ctx context.Context, value string) (*TargetSite, error) {
+	row := q.db.QueryRow(ctx, getTargetSiteByValue, value)
+	var i TargetSite
+	err := row.Scan(&i.ID, &i.Value)
 	return &i, err
 }
 
@@ -481,6 +508,31 @@ func (q *Queries) ListTargetOperatingSystems(ctx context.Context) ([]*TargetOper
 	for rows.Next() {
 		var i TargetOperatingSystem
 		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, &i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTargetSites = `-- name: ListTargetSites :many
+SELECT id, value FROM target_sites
+ORDER BY value
+`
+
+func (q *Queries) ListTargetSites(ctx context.Context) ([]*TargetSite, error) {
+	rows, err := q.db.Query(ctx, listTargetSites)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []*TargetSite{}
+	for rows.Next() {
+		var i TargetSite
+		if err := rows.Scan(&i.ID, &i.Value); err != nil {
 			return nil, err
 		}
 		items = append(items, &i)

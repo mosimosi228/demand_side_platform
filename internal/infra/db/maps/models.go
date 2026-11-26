@@ -977,6 +977,11 @@ type TargetOperatingSystem struct {
 	Name string `json:"name"`
 }
 
+type TargetSite struct {
+	ID    int64  `json:"id"`
+	Value string `json:"value"`
+}
+
 type UrlCreativeSetting struct {
 	CreativeID  uuid.UUID       `json:"creative_id"`
 	RedirectUrl string          `json:"redirect_url"`

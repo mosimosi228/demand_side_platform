@@ -116,6 +116,7 @@ func TestDisplayFullPipelineAndTrace(t *testing.T) {
 		10: {
 			BitID:      10,
 			ID:         camp1ID,
+			OwnerID:    uuid.New(),
 			Title:      "Camp 1",
 			Format:     domain.FormatDisplay,
 			Status:     domain.StatusActive,
@@ -144,6 +145,7 @@ func TestDisplayFullPipelineAndTrace(t *testing.T) {
 		20: {
 			BitID:      20,
 			ID:         camp2ID,
+			OwnerID:    uuid.New(),
 			Title:      "Camp 2",
 			Format:     domain.FormatDisplay,
 			Status:     domain.StatusActive,
@@ -296,7 +298,7 @@ func TestVideoNativeURLFullPipelines(t *testing.T) {
 
 	campaignstore.Replace(map[uint32]domain.Campaign{
 		31: {
-			BitID: 31, ID: vidCamp, Format: domain.FormatVideo, Status: domain.StatusActive, Payment: domain.PaymentPerShow, CPM: 2,
+			BitID: 31, ID: vidCamp, OwnerID: uuid.New(), Format: domain.FormatVideo, Status: domain.StatusActive, Payment: domain.PaymentPerShow, CPM: 2,
 
 			Video: []domain.VideoCreative{{
 				Creative:    domain.Creative{ID: vidCr, Status: domain.StatusActive, Weight: 1, Start: now - 60, TargetURL: "https://vid.example"},
@@ -313,7 +315,7 @@ func TestVideoNativeURLFullPipelines(t *testing.T) {
 			}},
 		},
 		32: {
-			BitID: 32, ID: natCamp, Format: domain.FormatNative, Status: domain.StatusActive, Payment: domain.PaymentPerClick, CPM: 1,
+			BitID: 32, ID: natCamp, OwnerID: uuid.New(), Format: domain.FormatNative, Status: domain.StatusActive, Payment: domain.PaymentPerClick, CPM: 1,
 
 			Native: []domain.NativeCreative{{
 				Creative: domain.Creative{ID: natCr, Status: domain.StatusActive, Weight: 1, Start: now - 60, TargetURL: "https://nat.example"},
@@ -326,7 +328,7 @@ func TestVideoNativeURLFullPipelines(t *testing.T) {
 			}},
 		},
 		33: {
-			BitID: 33, ID: urlCamp, Format: domain.FormatURL, Status: domain.StatusActive, Payment: domain.PaymentPerShow, CPM: 0.5,
+			BitID: 33, ID: urlCamp, OwnerID: uuid.New(), Format: domain.FormatURL, Status: domain.StatusActive, Payment: domain.PaymentPerShow, CPM: 0.5,
 			URL: []domain.URLCreative{{
 				Creative:    domain.Creative{ID: urlCr, Status: domain.StatusActive, Weight: 1, Start: now - 60, TargetURL: "https://pop.example"},
 				RedirectURL: "https://pop.example/go",
@@ -405,8 +407,8 @@ func TestCPMHighestWinsFixedPriceAndFloorDrop(t *testing.T) {
 	filter.SetCampaignTargetFilter(tf)
 
 	campaignstore.Replace(map[uint32]domain.Campaign{
-		41: {BitID: 41, ID: lowID, Title: "Low", Format: domain.FormatDisplay, Status: domain.StatusActive, Payment: domain.PaymentPerShow, CPM: 0.1, Display: creative(lowCr)},
-		42: {BitID: 42, ID: highID, Title: "High", Format: domain.FormatDisplay, Status: domain.StatusActive, Payment: domain.PaymentPerShow, CPM: 2.4, Display: creative(highCr)},
+		41: {BitID: 41, ID: lowID, OwnerID: uuid.New(), Title: "Low", Format: domain.FormatDisplay, Status: domain.StatusActive, Payment: domain.PaymentPerShow, CPM: 0.1, Display: creative(lowCr)},
+		42: {BitID: 42, ID: highID, OwnerID: uuid.New(), Title: "High", Format: domain.FormatDisplay, Status: domain.StatusActive, Payment: domain.PaymentPerShow, CPM: 2.4, Display: creative(highCr)},
 	})
 
 	w, h := int64(300), int64(250)
@@ -481,8 +483,8 @@ func TestDrawChancesFollowCPM(t *testing.T) {
 	tf.Init([]domain.CampaignBit{{BitID: 51, Format: "display"}, {BitID: 52, Format: "display"}}, nil)
 	filter.SetCampaignTargetFilter(tf)
 	campaignstore.Replace(map[uint32]domain.Campaign{
-		51: {BitID: 51, ID: lowID, Title: "Low", Format: domain.FormatDisplay, Status: domain.StatusActive, Payment: domain.PaymentPerShow, CPM: 1, Display: creative(lowCr)},
-		52: {BitID: 52, ID: highID, Title: "High", Format: domain.FormatDisplay, Status: domain.StatusActive, Payment: domain.PaymentPerShow, CPM: 3, Display: creative(highCr)},
+		51: {BitID: 51, ID: lowID, OwnerID: uuid.New(), Title: "Low", Format: domain.FormatDisplay, Status: domain.StatusActive, Payment: domain.PaymentPerShow, CPM: 1, Display: creative(lowCr)},
+		52: {BitID: 52, ID: highID, OwnerID: uuid.New(), Title: "High", Format: domain.FormatDisplay, Status: domain.StatusActive, Payment: domain.PaymentPerShow, CPM: 3, Display: creative(highCr)},
 	})
 
 	w, h := int64(300), int64(250)

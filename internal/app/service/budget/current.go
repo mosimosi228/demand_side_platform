@@ -4,6 +4,7 @@ import (
 	"sync/atomic"
 
 	"github.com/google/uuid"
+	"github.com/prebid/openrtb/v20/openrtb2"
 )
 
 var live atomic.Pointer[Book]
@@ -61,10 +62,18 @@ func CommitClick(key Key) {
 	}
 }
 
-// NoticesOf берёт advertise этого процесса, чтобы s указывал на владельца удержания.
-func NoticesOf(key Key, creativeID uuid.UUID) Notices {
+// NoticesOf берёт public host и advertise этого процесса.
+func NoticesOf(req *openrtb2.BidRequest, key Key, creativeID uuid.UUID) Notices {
 	if b := Current(); b != nil {
-		return b.Notices(key, creativeID)
+		return b.Notices(req, key, creativeID)
 	}
-	return BuildNotices("", key, creativeID)
+	return Notices{}
+}
+
+// PublicBaseOf — origin ссылок бида из настроек этого процесса.
+func PublicBaseOf(req *openrtb2.BidRequest) string {
+	if b := Current(); b != nil {
+		return PublicBase(b.settings.PublicHost, req)
+	}
+	return ""
 }

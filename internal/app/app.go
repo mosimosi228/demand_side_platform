@@ -19,11 +19,14 @@ import (
 	nativeassettypehandler "ad-network/demand/internal/app/service/nativeassettype/handler"
 	nativeeventtrackerhandler "ad-network/demand/internal/app/service/nativeeventtracker/handler"
 	nativesettingshandler "ad-network/demand/internal/app/service/nativesettings/handler"
+	"ad-network/demand/internal/app/service/stat"
 	"ad-network/demand/internal/app/service/targetfilter/bitmap"
 	urlsettingshandler "ad-network/demand/internal/app/service/urlsettings/handler"
 	videosettingshandler "ad-network/demand/internal/app/service/videosettings/handler"
 	"ad-network/demand/internal/config"
+	"ad-network/demand/internal/domain"
 	infracache "ad-network/demand/internal/infra/cache"
+	"ad-network/demand/internal/infra/clickhouse"
 	"ad-network/demand/internal/infra/db"
 	nsevent "ad-network/demand/internal/infra/eventbus"
 	"context"
@@ -82,6 +85,7 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		cfg.Budget.Tick,
 		cfg.Budget.DayTimezone,
 		cfg.Budget.Advertise,
+		cfg.Budget.Public,
 	)
 
 	if err != nil {
@@ -97,6 +101,12 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	budget.Set(book)
 
 	go book.Loop(ctx)
+
+	chdb, err := clickhouse.Open(ctx, cfg.ClickHouse.DSN)
+	if err != nil {
+		return err
+	}
+	defer chdb.Close()
 
 	b := eventbuslocal.Open(eventbuslocal.Options{})
 	defer b.Close()
@@ -117,12 +127,26 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	urlsettingshandler.Register(b)
 	videosettingshandler.Register(b)
 
+	look := &stat.Lookup{
+		Local: stat.NewMemory(settings.WinTTL),
+		Peer:  &stat.HTTPPeer{Self: settings.Advertise, List: cluster.PeerURLs},
+	}
+	buf := stat.NewBuffer(chdb, 500, 2000)
+	stat.Set(&stat.Runtime{Look: look, Buf: buf, Read: chdb, Loc: settings.DayLocation})
+	defer stat.Set(nil)
+	go stat.Current().Loop(ctx)
+	b.RegisterFanout(domain.EntityStat, stat.Handler(look, buf))
+
 	remote := nsevent.Nop()
 	if cfg.NATS.URL != "" {
-		opened, err := nsevent.Open(nsevent.Options{
-			URL:         cfg.NATS.URL,
-			Name:        cfg.NATS.Name,
-			OnReconnect: cluster.ReloadAll,
+		var opened nsevent.Bus
+		opened, err = nsevent.Open(nsevent.Options{
+			URL:  cfg.NATS.URL,
+			Name: cfg.NATS.Name,
+			OnReconnect: func() {
+				cluster.ReloadAll()
+				cluster.Announce(opened, cfg.NATS.Name, settings.Advertise, "join")
+			},
 		})
 		if err != nil {
 			return err
@@ -131,6 +155,8 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		remote = opened
 	}
 	cluster.Bind(b, remote, cfg.NATS.Name)
+	cluster.BindPeers(remote, cfg.NATS.Name, settings.Advertise)
+	go cluster.KeepPeers(ctx, remote, cfg.NATS.Name, settings.Advertise)
 
 	srv := &http.Server{
 		Addr:              cfg.Listen,
@@ -149,6 +175,9 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		shutCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		err := srv.Shutdown(shutCtx)
+		if rt := stat.Current(); rt != nil && rt.Buf != nil {
+			rt.Buf.Flush()
+		}
 		if e := book.Shutdown(shutCtx); e != nil && err == nil {
 			err = e
 		}

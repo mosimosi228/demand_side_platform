@@ -96,6 +96,32 @@ func TestBindFanoutReachesPeer(t *testing.T) {
 	}
 }
 
+func TestCatalogOmitsStat(t *testing.T) {
+	for _, entity := range catalogEntities {
+		if entity == domain.EntityStat {
+			t.Fatal("stat on nats")
+		}
+		if entity == entityNode {
+			t.Fatal("node in catalog")
+		}
+	}
+}
+
+func TestBindDoesNotForwardStat(t *testing.T) {
+	mesh := nsevent.NewMesh()
+	writer := mesh.Node("w")
+	peer := mesh.Node("p")
+	localW := eventbuslocal.Open(eventbuslocal.Options{})
+	t.Cleanup(func() { _ = localW.Close() })
+	Bind(localW, writer, "w")
+	var got int
+	peer.RegisterHandler(domain.EntityStat, func(kitevent.Message) { got++ })
+	localW.Fanout(kitevent.Message{Entity: domain.EntityStat, EntityID: "r1", Meta: map[string]any{"event": "bid"}})
+	if got != 0 {
+		t.Fatal("stat went to nats")
+	}
+}
+
 func TestNopPublish(t *testing.T) {
 	if err := nsevent.Nop().Publish(context.Background(), kitevent.Message{Entity: domain.EntityAuction}); err != nil {
 		t.Fatal(err)

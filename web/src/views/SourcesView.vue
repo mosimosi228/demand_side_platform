@@ -78,11 +78,7 @@
           </Field>
 
           <Field label="Статус модерации" hint="Для прохождения вайтлиста кампании источник должен иметь статус «Активен».">
-            <select v-model="form.status" class="input" required>
-              <option v-for="status in SOURCE_STATUSES" :key="status" :value="status">
-                {{ STATUS_LABEL[status] || status }}
-              </option>
-            </select>
+            <SelectField v-model="form.status" :options="statusFieldOptions" :allow-empty="false" />
           </Field>
 
           <div class="flex justify-end gap-2 pt-2">
@@ -108,9 +104,11 @@ import { STATUS_LABEL } from '@/catalog'
 import DataTable, { type Action, type Column, type FilterConfig } from '@/components/DataTable.vue'
 import Field from '@/components/Field.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import SelectField from '@/components/SelectField.vue'
 import StatusPill from '@/components/StatusPill.vue'
 
 const SOURCE_STATUSES: Status[] = ['active', 'moderated', 'inactive', 'blocked']
+const statusFieldOptions = SOURCE_STATUSES.map((status) => ({ value: status, title: STATUS_LABEL[status] || status }))
 
 const toast = useToast()
 const sources = ref<Source[]>([])

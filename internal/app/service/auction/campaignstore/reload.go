@@ -146,9 +146,14 @@ func Reload(ctx context.Context) error {
 		if row == nil || row.BitID < 0 {
 			continue
 		}
+		owner := uuid.Nil
+		if row.OwnerID != nil {
+			owner = *row.OwnerID
+		}
 		c := domain.Campaign{
 			BitID:      uint32(row.BitID),
 			ID:         row.ID,
+			OwnerID:    owner,
 			Title:      row.Title.String,
 			Format:     formatOf(row.Format),
 			Status:     statusOf(row.Status),

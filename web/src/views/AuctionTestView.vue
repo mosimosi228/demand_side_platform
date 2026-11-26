@@ -10,12 +10,7 @@
     <section class="card space-y-4">
       <div class="grid items-end gap-4 md:grid-cols-2 xl:grid-cols-3">
         <Field label="Аукцион">
-          <select v-model="form.auction_id" class="input">
-            <option value="">Выберите аукцион</option>
-            <option v-for="item in auctions" :key="item.id" :value="item.id">
-              {{ titleOf(item.title) }} · {{ FORMAT_LABEL[item.format] }} · {{ STATUS_LABEL[item.status] }} · floor {{ money(item.floor_price) }}
-            </option>
-          </select>
+          <SelectField v-model="form.auction_id" :options="auctionOptions" placeholder="Выберите аукцион" />
         </Field>
         <Field v-if="selectedAuction" label="Формат">
           <input class="input" disabled :value="FORMAT_LABEL[selectedAuction.format]" />
@@ -27,10 +22,7 @@
           <input v-model="form.bidfloor" class="input" type="number" min="0" step="0.001" placeholder="Любой / floor аукциона" />
         </Field>
         <Field label="Источник">
-          <select v-model="form.source_id" class="input">
-            <option value="">Любой из списка</option>
-            <option v-for="item in sources" :key="item.id" :value="item.id">{{ item.name }} · {{ item.source_id }}</option>
-          </select>
+          <SelectField v-model="form.source_id" :options="sourceOptions" placeholder="Любой из списка" />
         </Field>
         <Field label="IP">
           <input v-model="form.ip" class="input" placeholder="Любой из списка" />
@@ -45,11 +37,7 @@
           <input v-model="form.domain" class="input" placeholder="Любой из списка" />
         </Field>
         <Field label="In-app / In-web" hint="Пусто — случайно одно из двух. В запросе будет только site или только app.">
-          <select v-model="form.is_in_app" class="input">
-            <option value="">Любой из списка</option>
-            <option value="1">{{ targetOptionLabel({ id: 1, name: 'In-app' }) }}</option>
-            <option value="0">{{ targetOptionLabel({ id: 0, name: 'In-web' }) }}</option>
-          </select>
+          <SelectField v-model="form.is_in_app" :options="inAppOptions" placeholder="Любой из списка" />
         </Field>
         <Field v-if="form.is_in_app === '1'" label="Bundle" hint="Пусто — случайный из списка.">
           <input v-model="form.bundle" class="input" placeholder="com.example.app" />
@@ -58,10 +46,7 @@
 
       <div class="grid items-end gap-4 md:grid-cols-2 xl:grid-cols-3">
         <Field v-for="dim in dictFields" :key="dim.key" :label="dim.label">
-          <select v-model="form[dim.key]" class="input">
-            <option value="">Любой из списка</option>
-            <option v-for="opt in dim.options" :key="opt.id" :value="String(opt.id)">{{ targetOptionLabel(opt) }}</option>
-          </select>
+          <SelectField v-model="form[dim.key]" :options="labeledIds(dim.options)" placeholder="Любой из списка" />
         </Field>
       </div>
 
@@ -81,23 +66,13 @@
         <h2 class="font-display text-lg">Display</h2>
         <div class="grid items-end gap-4 md:grid-cols-3">
           <Field label="Размер баннера">
-            <select v-model="form.banner_size" class="input">
-              <option value="">Любой из списка</option>
-              <option v-for="size in IAB_BANNER_SIZES" :key="adSizeKey(size)" :value="adSizeKey(size)">{{ size.w }}×{{ size.h }} · {{ size.name }}</option>
-            </select>
+            <SelectField v-model="form.banner_size" :options="bannerSizeOptions" placeholder="Любой из списка" />
           </Field>
           <Field label="MIME">
-            <select v-model="form.banner_mime" class="input">
-              <option value="">Любой из списка</option>
-              <option v-for="mime in DISPLAY_MIMES" :key="mime" :value="mime">{{ mime }}</option>
-            </select>
+            <SelectField v-model="form.banner_mime" :options="displayMimeOptions" placeholder="Любой из списка" />
           </Field>
           <Field label="Запрет iframe">
-            <select v-model="form.banner_no_iframe" class="input">
-              <option value="">Любой из списка</option>
-              <option value="true">Запретить iframe</option>
-              <option value="false">Разрешить iframe</option>
-            </select>
+            <SelectField v-model="form.banner_no_iframe" :options="iframeOptions" placeholder="Любой из списка" />
           </Field>
         </div>
       </template>
@@ -106,10 +81,7 @@
         <h2 class="font-display text-lg">Video</h2>
         <div class="grid items-end gap-4 md:grid-cols-3">
           <Field label="MIME">
-            <select v-model="form.video_mime" class="input">
-              <option value="">Любой из списка</option>
-              <option v-for="mime in VIDEO_MIMES" :key="mime" :value="mime">{{ mime }}</option>
-            </select>
+            <SelectField v-model="form.video_mime" :options="videoMimeOptions" placeholder="Любой из списка" />
           </Field>
           <Field label="Мин. длительность, с">
             <input v-model="form.video_minduration" class="input" type="number" min="0" placeholder="Любой из списка" />
@@ -118,26 +90,16 @@
             <input v-model="form.video_maxduration" class="input" type="number" min="0" placeholder="Любой из списка" />
           </Field>
           <Field label="Placement">
-            <select v-model="form.video_placement" class="input">
-              <option value="">Любой из списка</option>
-              <option v-for="item in VIDEO_PLACEMENTS" :key="item.id" :value="String(item.id)">{{ targetOptionLabel(item) }}</option>
-            </select>
+            <SelectField v-model="form.video_placement" :options="videoPlacementOptions" placeholder="Любой из списка" />
           </Field>
           <Field label="Linearity">
-            <select v-model="form.video_linearity" class="input">
-              <option value="">Любой из списка</option>
-              <option v-for="item in VIDEO_LINEAR" :key="item.id" :value="String(item.id)">{{ targetOptionLabel(item) }}</option>
-            </select>
+            <SelectField v-model="form.video_linearity" :options="videoLinearOptions" placeholder="Любой из списка" />
           </Field>
           <Field label="Start delay">
             <input v-model="form.video_startdelay" class="input" placeholder="Любой из списка" />
           </Field>
           <Field label="Skip">
-            <select v-model="form.video_skip" class="input">
-              <option value="">Любой из списка</option>
-              <option value="1">Разрешён</option>
-              <option value="0">Запрещён</option>
-            </select>
+            <SelectField v-model="form.video_skip" :options="videoSkipOptions" placeholder="Любой из списка" />
           </Field>
         </div>
       </template>
@@ -146,16 +108,10 @@
         <h2 class="font-display text-lg">Native</h2>
         <div class="grid items-end gap-4 md:grid-cols-2">
           <Field label="Context">
-            <select v-model="form.native_context" class="input">
-              <option value="">Любой из списка</option>
-              <option v-for="item in nativeContext" :key="item.id" :value="String(item.id)">{{ targetOptionLabel(item) }}</option>
-            </select>
+            <SelectField v-model="form.native_context" :options="nativeContextOptions" placeholder="Любой из списка" />
           </Field>
           <Field label="Placement type">
-            <select v-model="form.native_plcmttype" class="input">
-              <option value="">Любой из списка</option>
-              <option v-for="item in nativePlcmt" :key="item.id" :value="String(item.id)">{{ targetOptionLabel(item) }}</option>
-            </select>
+            <SelectField v-model="form.native_plcmttype" :options="nativePlcmtOptions" placeholder="Любой из списка" />
           </Field>
         </div>
       </template>
@@ -312,6 +268,7 @@ import CategorySelect from '@/components/CategorySelect.vue'
 import EmptyNote from '@/components/EmptyNote.vue'
 import Field from '@/components/Field.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import SelectField from '@/components/SelectField.vue'
 
 const DISPLAY_MIMES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
 const VIDEO_MIMES = ['video/mp4', 'video/webm']
@@ -405,12 +362,59 @@ function emptyForm(): FormState {
 const form = reactive<FormState>(emptyForm())
 
 const selectedAuction = computed(() => auctions.value.find((item) => item.id === form.auction_id) || null)
+function labeledIds(items: { id: number; name: string }[]) {
+  return items.map((item) => ({ value: String(item.id), title: targetOptionLabel(item) }))
+}
+
+const auctionOptions = computed(() =>
+  auctions.value.map((item) => ({
+    value: item.id,
+    title: `${titleOf(item.title)} · ${FORMAT_LABEL[item.format]} · ${STATUS_LABEL[item.status]} · floor ${money(item.floor_price)}`,
+  })),
+)
+const sourceOptions = computed(() =>
+  sources.value.map((item) => ({ value: item.id, title: `${item.name} · ${item.source_id}` })),
+)
+const inAppOptions = [
+  { value: '1', title: targetOptionLabel({ id: 1, name: 'In-app' }) },
+  { value: '0', title: targetOptionLabel({ id: 0, name: 'In-web' }) },
+]
+const bannerSizeOptions = IAB_BANNER_SIZES.map((size) => ({
+  value: adSizeKey(size),
+  title: `${size.w}×${size.h} · ${size.name}`,
+}))
+const displayMimeOptions = DISPLAY_MIMES.map((mime) => ({ value: mime, title: mime }))
+const iframeOptions = [
+  { value: 'true', title: 'Запретить iframe' },
+  { value: 'false', title: 'Разрешить iframe' },
+]
+const videoMimeOptions = VIDEO_MIMES.map((mime) => ({ value: mime, title: mime }))
+const videoPlacementOptions = labeledIds(VIDEO_PLACEMENTS)
+const videoLinearOptions = labeledIds(VIDEO_LINEAR)
+const videoSkipOptions = [
+  { value: '1', title: 'Разрешён' },
+  { value: '0', title: 'Запрещён' },
+]
 const nativeContext = computed(() => TARGET_DIMENSIONS.find((item) => item.key === 'context')?.options || [])
 const nativePlcmt = computed(() => TARGET_DIMENSIONS.find((item) => item.key === 'plcmttype')?.options || [])
+const nativeContextOptions = computed(() => labeledIds(nativeContext.value))
+const nativePlcmtOptions = computed(() => labeledIds(nativePlcmt.value))
 const dictFields = computed(() => {
   const dict = lists.value
   const from = (rows: TargetListItem[] | undefined) => rows || []
-  const dim = (key: keyof FormState, label: string, options: { id: number; name: string }[]) => ({ key, label, options })
+  type DictKey =
+    | 'country_id'
+    | 'isp_id'
+    | 'carrier_id'
+    | 'os_id'
+    | 'client_id'
+    | 'client_version_id'
+    | 'device_model_id'
+    | 'device_lang_id'
+    | 'device_type'
+    | 'is_mobile_network'
+    | 'is_ipv6'
+  const dim = (key: DictKey, label: string, options: { id: number; name: string }[]) => ({ key, label, options })
   return [
     dim('country_id', 'Страна', from(dict?.country)),
     dim('isp_id', 'ISP', from(dict?.isp)),
