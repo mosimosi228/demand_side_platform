@@ -163,12 +163,16 @@ type Campaign struct {
 // Adomain сверяется с badv после битмапа кампаний.
 type Creative struct {
 	ID        uuid.UUID
+	Name      string
 	Status    Status
 	Weight    int32
 	Start     int64
 	End       int64
 	TargetURL string
 	Adomain   []string
+	Positions []int32
+	// CTR — сглаженный CTR фонового пересчёта. Ротация ctr_based берёт его как вес.
+	CTR float64
 }
 
 // URLCreative — URL-креатив.

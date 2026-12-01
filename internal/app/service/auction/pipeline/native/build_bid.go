@@ -20,10 +20,12 @@ func BuildBid(ctx context.Context, nativeAuction *Auction) error {
 
 	winner := nativeAuction.Candidates[0]
 	weights := make([]int32, len(winner.Creatives))
+	ctrs := make([]float64, len(winner.Creatives))
 	for i, cr := range winner.Creatives {
 		weights[i] = cr.Weight
+		ctrs[i] = cr.CTR
 	}
-	creative := winner.Creatives[bid.PickCreativeIndex(winner.Campaign.Rotation, weights)]
+	creative := winner.Creatives[bid.PickCreativeIndex(winner.Campaign.Rotation, weights, ctrs)]
 	price := bid.BidPriceOf(nativeAuction.Auction, winner.Campaign.CPM)
 
 	nativeAuction.BidResponse = bid.BuildNativeResponse(nativeAuction.BidRequest, winner.Campaign, creative, nativeAuction.NativeReq, price, nativeAuction.BidID, tr != nil)

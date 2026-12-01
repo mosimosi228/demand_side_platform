@@ -28,7 +28,7 @@
           <input v-model="form.ip" class="input" placeholder="Любой из списка" />
         </Field>
         <Field label="Площадка">
-          <input v-model="form.site_id" class="input" placeholder="Любой из списка" />
+          <input v-model="form.site_id" class="input" placeholder="site.id или app.id" />
         </Field>
         <Field label="Спот">
           <input v-model="form.spot_id" class="input" placeholder="Любой из списка" />
@@ -140,7 +140,7 @@
               <span v-if="result.winner.creative_id" class="font-mono">креатив {{ result.winner.creative_id }}</span>
             </div>
             <p v-if="result.auction.is_fixed_price" class="text-xs text-white/45">
-              У аукциона включена фиксированная цена: в OpenRTB Bid.Price уходит floor, а не CPM кампании.
+              У аукциона включена фиксированная цена: в OpenRTB Bid.Price уходит floor, а не CPM кампании. У кампаний, прошедших порог, шансы равные.
             </p>
             <AdPreview :format="result.auction.format" :bid="winningBid" />
           </template>
@@ -171,7 +171,8 @@
 
       <section class="card space-y-4">
         <h2 class="font-display text-xl">Шансы кампаний</h2>
-        <p class="text-sm text-white/45">Вес — доля CPM среди тех, кто прошёл floor. Кто платит больше, выпадает чаще.</p>
+        <p v-if="result.auction.is_fixed_price" class="text-sm text-white/45">На фиксированной цене шансы равные среди тех, кто прошёл floor.</p>
+        <p v-else class="text-sm text-white/45">Вес — доля CPM среди тех, кто прошёл floor. Кто платит больше, выпадает чаще.</p>
         <ul v-if="chanceRows.length" class="space-y-3">
           <li v-for="item in chanceRows" :key="item.bit_id" class="space-y-1">
             <div class="flex flex-wrap items-baseline justify-between gap-2 text-sm">
@@ -184,7 +185,7 @@
             </div>
           </li>
         </ul>
-        <EmptyNote v-else>До шага «Выпадение по CPM» никто не дошёл — процентов нет.</EmptyNote>
+        <EmptyNote v-else>До шага «Выпадение кампании» никто не дошёл — процентов нет.</EmptyNote>
       </section>
 
       <section class="card space-y-4">

@@ -119,7 +119,19 @@ export interface TargetLists {
   device_model: TargetListItem[]
   device_lang: TargetListItem[]
   client_version: TargetListItem[]
+  os_version?: TargetListItem[]
   site?: TargetListItem[]
+}
+
+export interface TargetDictionaryRow {
+  id: number
+  code?: string
+  name?: string
+  value?: string
+  browser?: string
+  os?: string
+  version?: string
+  status?: string
 }
 
 export interface BuyCheckItem {
@@ -136,8 +148,11 @@ export interface BuyCheck {
 export interface Creative {
   id: string
   campaign_id: string
+  name: string
+  positions: number[] | null
   status: Status
   weight: number
+  ctr: number
   start_at: string
   end_at: string | null
   target_url: string

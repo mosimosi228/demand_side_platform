@@ -275,7 +275,7 @@ func filterWhere(q stat.Query, campaignIDs []uuid.UUID) (string, []any) {
 	addUUID("creative_id", q.CreativeIDs)
 	addUUID("auction_id", q.AuctionIDs)
 	addUUID("source_id", q.SourceIDs)
-	addUint("site_id", q.SiteIDs)
+	addStr("site_id", q.SiteIDs)
 	addUint("country_id", q.CountryIDs)
 	addUint("os_id", q.OSIDs)
 	addUint("device_model_id", q.DeviceModelIDs)
@@ -300,6 +300,44 @@ func filterWhere(q stat.Query, campaignIDs []uuid.UUID) (string, []any) {
 	addStr("auction_format", q.AuctionFormats)
 	addStr("payment", q.Payments)
 	return strings.Join(cond, " AND "), args
+}
+
+// CreativeCount — сумма показов и кликов одного креатива в stat_daily.
+type CreativeCount struct {
+	Impressions uint64
+	Clicks      uint64
+}
+
+// CreativeTotals читает суммы по creative_id. Нет соединения — live false, без ошибки.
+func (d *DB) CreativeTotals(ctx context.Context) (map[uuid.UUID]CreativeCount, bool, error) {
+	if d == nil || d.conn == nil {
+		return nil, false, nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	rows, err := d.conn.Query(ctx, `
+SELECT creative_id,
+	sum(impressions) AS impressions,
+	sum(clicks) AS clicks
+FROM stat_daily
+GROUP BY creative_id`)
+	if err != nil {
+		return nil, true, err
+	}
+	defer rows.Close()
+	out := map[uuid.UUID]CreativeCount{}
+	for rows.Next() {
+		var id uuid.UUID
+		var impressions, clicks uint64
+		if err := rows.Scan(&id, &impressions, &clicks); err != nil {
+			return nil, true, err
+		}
+		out[id] = CreativeCount{Impressions: impressions, Clicks: clicks}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, true, err
+	}
+	return out, true, nil
 }
 
 func kindName(k stat.Kind) (string, bool) {

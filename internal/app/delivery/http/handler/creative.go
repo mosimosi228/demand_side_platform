@@ -59,6 +59,8 @@ func CreateCreative(w http.ResponseWriter, r *http.Request) {
 		EndAt:      endAt,
 		TargetURL:  req.TargetURL,
 		Adomain:    req.Adomain,
+		Name:       req.Name,
+		Positions:  req.Positions,
 	})
 	answer.SendCreated(w, r, row, err)
 }
@@ -167,6 +169,8 @@ func UpdateCreative(w http.ResponseWriter, r *http.Request) {
 			EndAt:      endAt,
 			TargetURL:  req.TargetURL,
 			Adomain:    req.Adomain,
+			Name:       req.Name,
+			Positions:  req.Positions,
 		},
 	})
 	if err != nil {

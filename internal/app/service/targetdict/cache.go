@@ -40,3 +40,12 @@ func cached(dimension, key string, load func() (uint64, error)) (uint64, error) 
 
 	return actual.(uint64), nil
 }
+
+// Forget снимает ключ, чтобы следующий запрос прочитал статус из базы.
+func Forget(dimension, key string) {
+	if key == "" {
+		return
+	}
+
+	items.Delete(dimension + "\x00" + key)
+}

@@ -10,6 +10,7 @@ import type {
   CampaignList,
   CampaignTarget,
   AuctionTestResult,
+  TargetDictionaryRow,
   TargetLists,
   Creative,
   DisplaySettings,
@@ -114,6 +115,10 @@ export const demand = {
   },
   targetLists: {
     list: () => api.get<TargetLists>('/target-lists').then((r) => r.data),
+  },
+  targetDictionaries: {
+    update: (dimension: string, id: number, body: { name?: string; status?: string }) =>
+      api.put<TargetDictionaryRow>(`/target-dictionaries/${dimension}/${id}`, body).then((r) => r.data),
   },
   lists: {
     list: (campaignId: string) =>

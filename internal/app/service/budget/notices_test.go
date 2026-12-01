@@ -1,10 +1,10 @@
 package budget
 
 import (
+	"net/url"
 	"strings"
 	"testing"
 
-	"github.com/google/uuid"
 	"github.com/prebid/openrtb/v20/openrtb2"
 )
 
@@ -33,25 +33,71 @@ func TestPublicBaseSecure(t *testing.T) {
 	}
 }
 
-func TestBuildNotices(t *testing.T) {
-	cr := uuid.MustParse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
-	n := BuildNotices("https://dsp.example", "http://a:9", Key{ID: "bid-1"}, cr)
-	if !strings.HasPrefix(n.Win, "https://dsp.example/budget/win?") || !strings.Contains(n.Win, "id=bid-1") || strings.Contains(n.Win, "imp=") {
-		t.Fatalf("win %s", n.Win)
+func TestBuildNoticesPaths(t *testing.T) {
+	n := BuildNotices("https://dsp.example", Key{ID: "bid-1"})
+	for _, pair := range []struct {
+		got  string
+		want string
+	}{
+		{n.Win, "/bid/win"},
+		{n.Loss, "/bid/loss"},
+		{n.Show, "/bid/show"},
+		{n.Click, "/bid/click"},
+		{n.Direct, "/bid/direct"},
+	} {
+		if !strings.Contains(pair.got, pair.want) || strings.Contains(pair.got, "/budget/") {
+			t.Fatalf("%s %s", pair.want, pair.got)
+		}
 	}
-	if !strings.Contains(n.Win, "s=") || !strings.Contains(n.Loss, "/budget/loss") {
-		t.Fatalf("s %s", n.Win)
+}
+
+func TestBuildNoticesQuery(t *testing.T) {
+	n := BuildNotices("https://dsp.example", Key{ID: "bid-1"})
+	for _, raw := range []string{n.Win, n.Loss, n.Show, n.Click, n.Direct} {
+		u, err := url.Parse(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		q := u.Query()
+		if q.Get("id") != "bid-1" {
+			t.Fatalf("id %s", raw)
+		}
+		if q.Get("s") != "" || q.Get("cr") != "" || q.Get("hop") != "" {
+			t.Fatalf("extra %s", raw)
+		}
+		if len(q) != 1 {
+			t.Fatalf("keys %s %v", raw, q)
+		}
 	}
-	if n.Click == n.Win || !strings.Contains(n.Click, "cr=") || !strings.Contains(n.Open, "/budget/open") {
-		t.Fatalf("click %+v", n)
-	}
-	if !strings.Contains(n.ClickPing, "ping=1") {
+}
+
+func TestBuildNoticesClickPing(t *testing.T) {
+	n := BuildNotices("https://dsp.example", Key{ID: "bid-1"})
+	if !strings.Contains(n.ClickPing, "ping=1") || !strings.Contains(n.ClickPing, "/bid/click") {
 		t.Fatalf("ping %s", n.ClickPing)
+	}
+	if strings.Contains(n.Click, "ping=") || strings.Contains(n.Win, "ping=") {
+		t.Fatal("ping on other")
+	}
+}
+
+func TestBuildNoticesDirect(t *testing.T) {
+	n := BuildNotices("https://dsp.example", Key{ID: "bid-1"})
+	if !strings.Contains(n.Direct, "/bid/direct?") || n.Direct == "" {
+		t.Fatalf("direct %s", n.Direct)
+	}
+}
+
+func TestBuildNoticesNoHop(t *testing.T) {
+	n := BuildNotices("https://dsp.example", Key{ID: "bid-1"})
+	blob := n.Win + n.Loss + n.Show + n.Click + n.ClickPing + n.Direct
+	if strings.Contains(blob, "hop=") {
+		t.Fatalf("hop %s", blob)
 	}
 }
 
 func TestBuildNoticesEmpty(t *testing.T) {
-	n := BuildNotices("", "http://a:9", Key{ID: "x"}, uuid.New())
+	n := BuildNotices("", Key{ID: "x"})
 	if n.Win != "" {
 		t.Fatalf("%+v", n)
 	}
@@ -72,18 +118,5 @@ func TestAbsMedia(t *testing.T) {
 	}
 	if AbsMedia("", "/media/x") != "/media/x" {
 		t.Fatal("empty base")
-	}
-}
-
-func TestForwardURLHop(t *testing.T) {
-	u, ok := ForwardURL("http://owner:8", "/budget/loss", "id=r&s=http://owner:8")
-	if !ok || u == "" {
-		t.Fatal("fwd")
-	}
-	if _, ok := ForwardURL("http://owner:8", "/budget/loss", "id=r&hop=1"); ok {
-		t.Fatal("second")
-	}
-	if _, ok := ForwardURL("", "/budget/loss", "id=r"); ok {
-		t.Fatal("empty")
 	}
 }

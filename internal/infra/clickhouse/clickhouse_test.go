@@ -78,6 +78,12 @@ func TestFilterWhereDims(t *testing.T) {
 	}
 }
 
+func TestEventInsertOmitsAdvertise(t *testing.T) {
+	if strings.Contains(strings.ToLower(insertSQL), "advertise") {
+		t.Fatal(insertSQL)
+	}
+}
+
 func TestGroupExprFormat(t *testing.T) {
 	expr, ok := groupExpr("format")
 	if !ok || expr != "toString(format)" {

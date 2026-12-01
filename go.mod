@@ -14,6 +14,7 @@ require (
 	github.com/mosimosi228/kit v1.1.6
 	github.com/nats-io/nats.go v1.48.0
 	github.com/prebid/openrtb/v20 v20.3.0
+	golang.org/x/net v0.56.0
 	gopkg.in/yaml.v3 v3.0.1
 )
 

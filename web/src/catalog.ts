@@ -179,6 +179,27 @@ const INVENTORY: TargetOption[] = [
 ]
 const ALL: Format[] = ['url', 'video', 'native', 'display']
 
+export const AD_POSITIONS: TargetOption[] = [
+  { id: 0, name: 'Неизвестно' },
+  { id: 1, name: 'В верхней части страницы' },
+  { id: 2, name: 'Закреплена на месте' },
+  { id: 3, name: 'Ниже первого экрана' },
+  { id: 4, name: 'В шапке страницы' },
+  { id: 5, name: 'В подвале страницы' },
+  { id: 6, name: 'В боковой колонке' },
+  { id: 7, name: 'На весь экран' },
+  { id: 8, name: 'На часть экрана' },
+  { id: 9, name: 'В левом верхнем углу' },
+  { id: 10, name: 'В правом верхнем углу' },
+  { id: 11, name: 'Рамка вокруг содержимого' },
+  { id: 12, name: 'Два блока рядом' },
+  { id: 13, name: 'Два блока на фоне' },
+  { id: 14, name: 'В левом нижнем углу' },
+  { id: 15, name: 'В правом нижнем углу' },
+  { id: 16, name: 'Буквой Г' },
+  { id: 17, name: 'Перевёрнутой буквой Г' },
+]
+
 export const VIDEO_PLACEMENTS: TargetOption[] = [
   { id: 1, name: 'Внутри видео' },
   { id: 2, name: 'В баннере' },
@@ -199,6 +220,7 @@ export const TARGET_DIMENSIONS: TargetDimension[] = [
   { key: 'carrier', label: 'Оператор', hint: 'Мобильный оператор', formats: ALL, options: NONE },
   { key: 'is_mobile_network', label: 'Тип сети', hint: 'Мобильная сеть или Wi‑Fi / провод', formats: ALL, options: NET },
   { key: 'os', label: 'ОС', hint: 'Операционная система', formats: ALL, options: NONE },
+  { key: 'os_version', label: 'Версия ОС', hint: 'Версия операционной системы', formats: ALL, options: NONE },
   { key: 'client', label: 'Браузер', hint: 'Браузер или приложение', formats: ALL, options: NONE },
   {
     key: 'device_type',
@@ -294,6 +316,12 @@ export const LIST_TYPES: { key: string; label: string; hint: string; placeholder
     hint: 'Идентификатор приложения (app.bundle), каждый с новой строки. Только для in-app.',
     placeholder: 'com.example.app',
   },
+  {
+    key: 'keyword',
+    label: 'Ключевые слова',
+    hint: 'Слово целиком, каждое с новой строки. Достаточно одного совпадения с keywords или kwarray запроса.',
+    placeholder: 'sport',
+  },
 ]
 
 export const LIMIT_LABEL: Record<string, string> = {
@@ -326,6 +354,12 @@ export const METHOD_LABEL: Record<number, string> = {
   2: '2 · js',
 }
 
+export function ctrPercent(value: number | null | undefined): string {
+  const amount = Number(value)
+  const ratio = Number.isFinite(amount) ? amount : 0
+  return `${(ratio * 100).toFixed(2)}%`
+}
+
 export function money(value: number | null | undefined): string {
   const amount = Number(value)
   const n = Number.isFinite(amount) ? amount : 0
@@ -341,6 +375,27 @@ export function money(value: number | null | undefined): string {
 
 export function titleOf(title: string | null | undefined, fallback = 'Без названия'): string {
   return title?.trim() ? title : fallback
+}
+
+export function campaignKind(format: Format): string {
+  if (format === 'display') return 'Banner'
+  if (format === 'video') return 'Video'
+  if (format === 'native') return 'Native'
+  if (format === 'url') return 'URL'
+  return 'Campaign'
+}
+
+export function auctionDefaultTitle(format: Format, n: number): string {
+  return `${campaignKind(format)} Auction #${n}`
+}
+
+export function placeByCreated<T extends { id: string; created_at: string }>(rows: T[], self?: { id: string; created_at: string }): number {
+  const list = self ? rows.filter((row) => row.id !== self.id) : rows
+  if (!self) return list.length + 1
+  const all = [...list, self]
+  all.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id.localeCompare(b.id))
+  const index = all.findIndex((row) => row.id === self.id)
+  return index >= 0 ? index + 1 : all.length
 }
 
 export function when(iso: string | null | undefined): string {

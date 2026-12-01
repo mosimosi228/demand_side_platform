@@ -32,7 +32,7 @@ func TestBuildDisplayAbsoluteMediaAndClick(t *testing.T) {
 	if !strings.Contains(b.AdM, "https://dsp.example/media/banner.jpg") {
 		t.Fatalf("media %s", b.AdM)
 	}
-	if !strings.Contains(b.AdM, "/budget/click") || !strings.Contains(b.AdM, "/budget/show") {
+	if !strings.Contains(b.AdM, "/bid/click") || !strings.Contains(b.AdM, "/bid/show") {
 		t.Fatalf("notices %s", b.AdM)
 	}
 	if !strings.Contains(b.AdM, "https://advertiser.example/px") {
@@ -56,7 +56,7 @@ func TestBuildDisplayIframeKeepsForeignClick(t *testing.T) {
 	if !strings.Contains(adm, `src="https://cdn.example/frame.html"`) {
 		t.Fatalf("iframe %s", adm)
 	}
-	if !strings.Contains(adm, "/budget/show") {
+	if !strings.Contains(adm, "/bid/show") {
 		t.Fatal("show")
 	}
 }
@@ -75,7 +75,7 @@ func TestBuildVideoInlineRewritesMedia(t *testing.T) {
 	if !strings.Contains(adm, "https://dsp.example/media/clip.mp4") || !strings.Contains(adm, "<InLine>") {
 		t.Fatalf("%s", adm)
 	}
-	if !strings.Contains(adm, "/budget/click") || !strings.Contains(adm, "/budget/show") {
+	if !strings.Contains(adm, "/bid/click") || !strings.Contains(adm, "/bid/show") {
 		t.Fatal("notices")
 	}
 }
@@ -112,7 +112,7 @@ func TestBuildNativeAbsolute(t *testing.T) {
 	if !strings.Contains(adm, "https://dsp.example/media/nat.jpg") {
 		t.Fatalf("media %s", adm)
 	}
-	if !strings.Contains(adm, "/budget/click") || !strings.Contains(adm, "https://advertiser.example/clk") {
+	if !strings.Contains(adm, "/bid/click") || !strings.Contains(adm, "https://advertiser.example/clk") {
 		t.Fatal("link")
 	}
 	var body map[string]any
@@ -121,7 +121,7 @@ func TestBuildNativeAbsolute(t *testing.T) {
 	}
 }
 
-func TestBuildURLOpen(t *testing.T) {
+func TestBuildURLDirect(t *testing.T) {
 	withPublicBook(t)
 	req := &openrtb2.BidRequest{ID: "r", Imp: []openrtb2.Imp{{ID: "i"}}}
 	resp := BuildURLResponse(req, domain.Campaign{OwnerID: uuid.New()}, domain.URLCreative{
@@ -129,7 +129,7 @@ func TestBuildURLOpen(t *testing.T) {
 		RedirectURL: "https://pop.example/go",
 	}, 1, "bid-1", false)
 	b := resp.SeatBid[0].Bid[0]
-	if !strings.Contains(b.AdM, "https://dsp.example/budget/open?") {
+	if !strings.Contains(b.AdM, "https://dsp.example/bid/direct?") {
 		t.Fatalf("adm %s", b.AdM)
 	}
 	var ext map[string]string
@@ -155,13 +155,48 @@ func TestBuildPreviewKeepsLanding(t *testing.T) {
 	if !strings.Contains(adm, "https://offer.example/go") {
 		t.Fatal("landing")
 	}
-	if strings.Contains(adm, "/budget/") {
+	if strings.Contains(adm, "/bid/win") || strings.Contains(adm, "/bid/click") || strings.Contains(adm, "/budget/") {
 		t.Fatalf("live %s", adm)
 	}
 	if !strings.Contains(adm, "https://dsp.example/media/banner.jpg") {
 		t.Fatalf("media %s", adm)
 	}
 	if resp.SeatBid[0].Bid[0].NURL != "" {
+		t.Fatal("nurl")
+	}
+}
+
+func TestBuildDisplayBidPaths(t *testing.T) {
+	withPublicBook(t)
+	req := &openrtb2.BidRequest{ID: "r", Imp: []openrtb2.Imp{{ID: "i"}}}
+	resp := BuildDisplayResponse(req, domain.Campaign{OwnerID: uuid.New()}, domain.DisplayCreative{
+		Creative: domain.Creative{ID: uuid.New(), TargetURL: "https://offer.example/go"},
+		Width:    300,
+		Height:   250,
+		ImageURL: "http://localhost/media/banner.jpg",
+	}, 1, "bid-1", false)
+	adm := resp.SeatBid[0].Bid[0].AdM
+	if !strings.Contains(adm, "/bid/click") || !strings.Contains(adm, "/bid/show") {
+		t.Fatalf("%s", adm)
+	}
+}
+
+func TestPreviewStripsBidCallbacks(t *testing.T) {
+	withPublicBook(t)
+	req := &openrtb2.BidRequest{ID: "r", Imp: []openrtb2.Imp{{ID: "i"}}}
+	resp := BuildDisplayResponse(req, domain.Campaign{OwnerID: uuid.New()}, domain.DisplayCreative{
+		Creative: domain.Creative{ID: uuid.New(), TargetURL: "https://offer.example/go"},
+		Width:    300,
+		Height:   250,
+		ImageURL: "/media/banner.jpg",
+	}, 1, "bid-1", true)
+	adm := resp.SeatBid[0].Bid[0].AdM
+	for _, p := range []string{"/bid/win", "/bid/loss", "/bid/show", "/bid/click", "/bid/direct"} {
+		if strings.Contains(adm, p) {
+			t.Fatalf("%s in %s", p, adm)
+		}
+	}
+	if resp.SeatBid[0].Bid[0].NURL != "" || resp.SeatBid[0].Bid[0].LURL != "" {
 		t.Fatal("nurl")
 	}
 }

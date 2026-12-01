@@ -589,6 +589,82 @@ func TestRaiseAndLower(t *testing.T) {
 	}
 }
 
+func TestOpenCatchesMissedMidnight(t *testing.T) {
+	mem := NewMemory()
+	b := testBook(8, mem)
+	c := moneyCamp(1, 3, 100)
+	c.Limits.MoneyAll = 500
+	c.Limits.Set |= domain.LimitMoneyAll
+	spent := int64(0)
+	allLeft := DollarsToMicros(40)
+	mem.Put(Row{
+		CampaignID: c.ID,
+		MoneyDay:   &spent,
+		MoneyAll:   &allLeft,
+		Day:        b.today().AddDate(0, 0, -1),
+	})
+	if err := b.Open(context.Background(), []domain.Campaign{c}); err != nil {
+		t.Fatal(err)
+	}
+	if b.Free(1).Money != Micros(3) {
+		t.Fatalf("today free %d", b.Free(1).Money)
+	}
+	row := mem.Left(c.ID)
+	wantDay := DollarsToMicros(100) - Micros(3)
+	if row.MoneyDay == nil || *row.MoneyDay != wantDay {
+		t.Fatalf("day left %+v want %d", row.MoneyDay, wantDay)
+	}
+	wantAll := allLeft - Micros(3)
+	if row.MoneyAll == nil || *row.MoneyAll != wantAll {
+		t.Fatalf("all left %+v want %d", row.MoneyAll, wantAll)
+	}
+	if !truncateDay(row.Day).Equal(b.today()) {
+		t.Fatalf("budget day %v", row.Day)
+	}
+}
+
+func TestOpenSameDayKeepsSpent(t *testing.T) {
+	mem := NewMemory()
+	b := testBook(8, mem)
+	c := moneyCamp(1, 3, 100)
+	spent := int64(0)
+	mem.Put(Row{CampaignID: c.ID, MoneyDay: &spent, Day: b.today()})
+	if err := b.Open(context.Background(), []domain.Campaign{c}); err != nil {
+		t.Fatal(err)
+	}
+	row := mem.Left(c.ID)
+	if row.MoneyDay == nil || *row.MoneyDay != 0 {
+		t.Fatalf("same day refilled %+v", row.MoneyDay)
+	}
+	if b.Free(1).Money != 0 {
+		t.Fatalf("free %d", b.Free(1).Money)
+	}
+}
+
+func TestMidnightResetsSpentDay(t *testing.T) {
+	mem := NewMemory()
+	b := testBook(8, mem)
+	c := moneyCamp(1, 3, 100)
+	day := int64(1_000)
+	mem.Put(Row{CampaignID: c.ID, MoneyDay: &day, Day: b.today()})
+	b.Apply(c)
+	b.PutFree(c, 12_000, 0, 0)
+	next := b.today().AddDate(0, 0, 1)
+	b.SetTime(next)
+	b.Tick(context.Background())
+	if b.Free(1).Money != Micros(3) {
+		t.Fatalf("free %d", b.Free(1).Money)
+	}
+	row := mem.Left(c.ID)
+	want := DollarsToMicros(100) - Micros(3)
+	if row.MoneyDay == nil || *row.MoneyDay != want {
+		t.Fatalf("day left %+v want %d", row.MoneyDay, want)
+	}
+	if !truncateDay(row.Day).Equal(next) {
+		t.Fatalf("budget day %v", row.Day)
+	}
+}
+
 func TestApplyFillsNilLeftoverThenSixLimitsHold(t *testing.T) {
 	mem := NewMemory()
 	b := testBook(16, mem)

@@ -4,14 +4,18 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
+	"time"
 
 	"ad-network/demand/internal/app/service/auction/command"
+	"ad-network/demand/internal/app/service/auction/query"
 	"ad-network/demand/internal/app/service/auctionuser"
 	"ad-network/demand/internal/domain"
 	"ad-network/demand/internal/infra/cache"
 	"ad-network/demand/internal/infra/db"
 	"ad-network/demand/internal/infra/db/maps"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/mosimosi228/kit/eventbus"
 	"github.com/mosimosi228/kit/eventbuslocal"
 )
@@ -48,9 +52,12 @@ func create(ctx context.Context, b *eventbuslocal.Bus, msg eventbus.Message) (an
 
 		return nil, errors.New("auction: bad input")
 	}
-
+	title, err := ensureTitle(ctx, in.Format, in.Title, uuid.Nil, time.Time{}, true)
+	if err != nil {
+		return nil, err
+	}
 	row, err := db.Q.CreateAuction(ctx, mapping.CreateAuctionParams{
-		Title:        in.Title,
+		Title:        title,
 		Format:       in.Format,
 		Type:         in.Type,
 		Status:       in.Status,
@@ -86,10 +93,13 @@ func update(ctx context.Context, b *eventbuslocal.Bus, msg eventbus.Message) (an
 	if err != nil {
 		return nil, db.MapRead(err)
 	}
-
+	title, err := ensureTitle(ctx, in.Format, in.Title, old.ID, old.CreatedAt, false)
+	if err != nil {
+		return nil, err
+	}
 	row, err := db.Q.UpdateAuction(ctx, mapping.UpdateAuctionParams{
 		ID:           in.ID,
-		Title:        in.Title,
+		Title:        title,
 		Format:       in.Format,
 		Type:         in.Type,
 		Status:       in.Status,
@@ -142,4 +152,15 @@ func remove(ctx context.Context, b *eventbuslocal.Bus, msg eventbus.Message) (an
 	b.Fanout(eventbus.Message{Entity: domain.EntityAuction, EntityID: in.ID})
 
 	return true, nil
+}
+
+func ensureTitle(ctx context.Context, format mapping.FormatType, title pgtype.Text, selfID uuid.UUID, created time.Time, fresh bool) (pgtype.Text, error) {
+	if title.Valid && strings.TrimSpace(title.String) != "" {
+		return pgtype.Text{String: strings.TrimSpace(title.String), Valid: true}, nil
+	}
+	rows, err := query.Stamps(ctx)
+	if err != nil {
+		return pgtype.Text{}, err
+	}
+	return pgtype.Text{String: command.TitleFor(format, rows, selfID, created, fresh), Valid: true}, nil
 }

@@ -20,6 +20,7 @@ const (
 	ListDomain
 	ListSource
 	ListBundle
+	ListKeyword
 )
 
 // Source — один источник трафика для bid path.

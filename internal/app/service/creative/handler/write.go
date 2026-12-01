@@ -43,6 +43,8 @@ func create(ctx context.Context, b *eventbuslocal.Bus, msg eventbus.Message) (an
 		EndAt:      in.EndAt,
 		TargetUrl:  in.TargetURL,
 		Adomain:    in.Adomain,
+		Name:       in.Name,
+		Positions:  in.Positions,
 	})
 	if err != nil {
 		return nil, db.MapWrite(err)
@@ -67,6 +69,8 @@ func update(ctx context.Context, b *eventbuslocal.Bus, msg eventbus.Message) (an
 		EndAt:     in.EndAt,
 		TargetUrl: in.TargetURL,
 		Adomain:   in.Adomain,
+		Name:      in.Name,
+		Positions: in.Positions,
 	})
 	if err != nil {
 		return nil, db.MapRead(db.MapWrite(err))

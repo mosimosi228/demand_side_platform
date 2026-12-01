@@ -15,6 +15,7 @@ type Signals struct {
 	ISP            string
 	Carrier        string
 	OS             string
+	OSV            string
 	Browser        string
 	BrowserVersion string
 	Model          string
@@ -42,6 +43,7 @@ func SignalsOf(bidRequest *openrtb2.BidRequest) Signals {
 		signals.ISP = ispOf(device)
 		signals.Carrier = trim(device.Carrier)
 		signals.OS = trim(device.OS)
+		signals.OSV = trim(device.OSV)
 		signals.Model = modelOf(device.Make, device.Model)
 		signals.Language = lower(device.Language)
 

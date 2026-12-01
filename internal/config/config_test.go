@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func writeCfg(t *testing.T, body string) string {
@@ -69,6 +70,9 @@ func TestDistFileLoads(t *testing.T) {
 	}
 	if cfg.Budget.Public != "https://dsp.example" || cfg.Budget.Advertise != "http://127.0.0.1:2211" {
 		t.Fatalf("origins %+v", cfg.Budget)
+	}
+	if cfg.CTR.Enabled || cfg.CTR.Every != "5m" || cfg.CTR.Interval != 5*time.Minute {
+		t.Fatalf("ctr %+v", cfg.CTR)
 	}
 }
 
@@ -205,6 +209,65 @@ clickhouse:
 	}
 	if cfg.ClickHouse.DSN != "clickhouse://default:@127.0.0.1:9000/dsp" {
 		t.Fatalf("%q", cfg.ClickHouse.DSN)
+	}
+}
+
+func TestCTRDefaults(t *testing.T) {
+	p := writeCfg(t, `
+listen: 127.0.0.1:1
+postgres:
+  dsn: postgres://x
+`+origins())
+	cfg, err := Load(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.CTR.Enabled || cfg.CTR.Every != "5m" || cfg.CTR.Interval != 5*time.Minute {
+		t.Fatalf("%+v", cfg.CTR)
+	}
+}
+
+func TestCTREvery(t *testing.T) {
+	p := writeCfg(t, `
+listen: 127.0.0.1:1
+postgres:
+  dsn: postgres://x
+ctr:
+  enabled: true
+  every: 10m
+`+origins())
+	cfg, err := Load(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.CTR.Enabled || cfg.CTR.Every != "10m" || cfg.CTR.Interval != 10*time.Minute {
+		t.Fatalf("%+v", cfg.CTR)
+	}
+}
+
+func TestCTREveryInvalid(t *testing.T) {
+	p := writeCfg(t, `
+listen: 127.0.0.1:1
+postgres:
+  dsn: postgres://x
+ctr:
+  every: yesterday
+`+origins())
+	if _, err := Load(p); err == nil || !strings.Contains(err.Error(), "ctr.every") {
+		t.Fatal("every")
+	}
+}
+
+func TestCTREveryZero(t *testing.T) {
+	p := writeCfg(t, `
+listen: 127.0.0.1:1
+postgres:
+  dsn: postgres://x
+ctr:
+  every: 0s
+`+origins())
+	if _, err := Load(p); err == nil || !strings.Contains(err.Error(), "ctr.every") {
+		t.Fatal("zero")
 	}
 }
 

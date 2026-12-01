@@ -10,7 +10,6 @@
   >
     <template #group_key="{ item }">
       <span class="font-medium text-white">{{ item.title || item.group_key }}</span>
-      <p v-if="item.title && item.title !== item.group_key" class="font-mono text-[11px] text-white/35">{{ item.group_key }}</p>
     </template>
     <template #bids="{ item }">{{ n(item.bids) }}</template>
     <template #nurls="{ item }">{{ n(item.nurls) }}</template>
@@ -153,7 +152,7 @@ const filters = computed<FilterConfig[]>(() => {
       groupLabel: inventory,
       options: sources.value.map((item) => ({ value: item.id, title: item.name || item.source_id })),
     },
-    { key: 'site_id', label: 'Площадка', type: 'multiselect', group: 'inventory', groupLabel: inventory, options: opts(lists.value?.site) },
+    { key: 'site_id', label: 'Площадка', type: 'text', group: 'inventory', groupLabel: inventory, placeholder: 'site.id или app.id' },
     { key: 'country', label: 'Страна', type: 'multiselect', group: 'targeting', groupLabel: targeting, options: opts(lists.value?.country) },
     { key: 'os', label: 'ОС', type: 'multiselect', group: 'targeting', groupLabel: targeting, options: opts(lists.value?.os) },
     { key: 'isp', label: 'ISP', type: 'multiselect', group: 'targeting', groupLabel: targeting, options: opts(lists.value?.isp) },

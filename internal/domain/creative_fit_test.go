@@ -15,6 +15,15 @@ func TestDisplayFitsReadsCreative(t *testing.T) {
 	if DisplayFits(image, BannerAsk{Sizes: [][2]int32{{728, 90}}}) {
 		t.Fatal("creative size is not in the request")
 	}
+	if DisplayFits(image, BannerAsk{Width: 300, Height: 250, Blocked: []int32{2, 4}}) || DisplayFits(iframe, BannerAsk{Width: 300, Height: 250, Blocked: []int32{2, 4}}) {
+		t.Fatal("both blocked banner types should reject image and iframe")
+	}
+	if !DisplayFits(iframe, BannerAsk{Width: 300, Height: 250, Blocked: []int32{2}}) {
+		t.Fatal("blocking image type should keep iframe")
+	}
+	if DisplayFits(image, BannerAsk{Width: 300, Height: 250, Blocked: []int32{2}}) {
+		t.Fatal("external image is banner type 2")
+	}
 }
 
 func TestNativeFitsReadsAssets(t *testing.T) {

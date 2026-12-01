@@ -67,6 +67,8 @@ func typeOf(listType mapping.CampaignListType) domain.ListType {
 		return domain.ListSource
 	case mapping.CampaignListTypeBundle:
 		return domain.ListBundle
+	case mapping.CampaignListTypeKeyword:
+		return domain.ListKeyword
 	default:
 		return 0
 	}

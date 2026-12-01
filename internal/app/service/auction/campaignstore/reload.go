@@ -178,11 +178,14 @@ func Reload(ctx context.Context) error {
 		}
 		base := domain.Creative{
 			ID:        cr.ID,
+			Name:      cr.Name,
 			Status:    statusOf(cr.Status),
 			Weight:    cr.Weight,
 			Start:     cr.StartAt.Unix(),
 			TargetURL: cr.TargetUrl,
 			Adomain:   append([]string(nil), cr.Adomain...),
+			Positions: append([]int32(nil), cr.Positions...),
+			CTR:       cr.Ctr,
 		}
 		if cr.EndAt != nil {
 			base.End = cr.EndAt.Unix()

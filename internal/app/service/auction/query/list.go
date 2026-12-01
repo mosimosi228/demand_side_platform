@@ -17,6 +17,7 @@ type Filter struct {
 	DealType string
 	SeeAll   bool
 	ViewerID uuid.UUID
+	SortDir  string
 }
 
 // List возвращает одну страницу аукционов, видимых вызывающему, и общее число.
@@ -39,6 +40,7 @@ func List(ctx context.Context, limit, offset int, filter Filter) ([]*mapping.Auc
 		DealType:  filter.DealType,
 		SeeAll:    filter.SeeAll,
 		ViewerID:  filter.ViewerID,
+		SortDir:   filter.SortDir,
 		RowLimit:  int32(limit),
 		RowOffset: int32(offset),
 	})

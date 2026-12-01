@@ -1,8 +1,10 @@
 package handler
 
 import (
+	"context"
 	"net/http"
 	"strings"
+	"time"
 
 	"ad-network/demand/internal/app/delivery/http/answer"
 	"ad-network/demand/internal/app/delivery/http/mws"
@@ -45,8 +47,13 @@ func CreateCampaign(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	name, err := campaignName(r.Context(), owner, mapping.FormatType(req.Format), req.Title, uuid.Nil, time.Time{}, true)
+	if err != nil {
+		answer.Err(w, r, err)
+		return
+	}
 	row, err := command.Create(r.Context(), command.CreateInput{
-		Title:                textOf(req.Title),
+		Title:                textOf(name),
 		Format:               mapping.FormatType(req.Format),
 		Status:               mapping.StatusType(status),
 		PaymentModel:         mapping.PaymentModelType(req.PaymentModel),
@@ -97,6 +104,7 @@ func ListCampaigns(w http.ResponseWriter, r *http.Request) {
 		Format:    strings.TrimSpace(q.Get("format")),
 		OwnerID:   owner,
 		AuctionID: auctionID,
+		SortDir:   request.SortDir(q.Get("sort")),
 	})
 	if err != nil {
 		answer.Err(w, r, err)
@@ -197,6 +205,12 @@ func UpdateCampaign(w http.ResponseWriter, r *http.Request) {
 		answer.Err(w, r, errValidation("owner_id"))
 		return
 	}
+	name, err := campaignName(r.Context(), owner, current.Format, req.Title, current.ID, current.CreatedAt, false)
+	if err != nil {
+		answer.Err(w, r, err)
+		return
+	}
+	req.Title = name
 	status, err := domain.NextStatus(string(current.Status), req.Status, moderate, false, campaignSame(current, req, cats, owner))
 	if err != nil {
 		answer.Err(w, r, err)
@@ -308,4 +322,16 @@ func chosenOwner(w http.ResponseWriter, r *http.Request, raw string, caller uuid
 		return uuid.Nil, false
 	}
 	return id, true
+}
+
+func campaignName(ctx context.Context, owner uuid.UUID, format mapping.FormatType, raw string, self uuid.UUID, created time.Time, fresh bool) (string, error) {
+	raw = strings.TrimSpace(raw)
+	if raw != "" {
+		return raw, nil
+	}
+	owned, err := query.OwnerCreated(ctx, owner)
+	if err != nil {
+		return "", err
+	}
+	return command.TitleFor(format, owned, self, created, fresh), nil
 }

@@ -19,11 +19,11 @@
       <section v-if="tab === 'general'" class="space-y-6">
         <form class="card grid gap-4" @submit.prevent="saveCampaign">
           <Field label="Название">
-            <input v-model="form.title" class="input" maxlength="255" />
+            <input v-model="form.title" class="input" maxlength="255" :placeholder="titlePlaceholder" />
           </Field>
           <div class="grid items-end gap-4 sm:grid-cols-2">
             <Field label="Формат">
-              <SelectField v-model="form.format" :options="formatOptions" :allow-empty="false" />
+              <SelectField v-model="form.format" :options="formatOptions" :allow-empty="false" disabled />
             </Field>
             <Field label="Статус" :hint="statusHint">
               <SelectField v-model="form.status" :options="statusFieldOptions" :allow-empty="false" :disabled="statusLocked" />
@@ -102,6 +102,7 @@
         row-key="id"
         :columns="creativeColumns"
         :actions="creativeActions"
+        :filters-config="creativeFilters"
         row-clickable
         empty-text="Креативов нет"
         @row-click="openCreative"
@@ -111,6 +112,9 @@
           <span v-else class="inline-flex h-12 w-16 items-center justify-center rounded-lg bg-white/5 text-white/55" title="Ссылка">
             <LinkIcon class="h-5 w-5" />
           </span>
+        </template>
+        <template #name="{ item }">
+          <span class="font-medium">{{ item.name || '—' }}</span>
         </template>
         <template #target_url="{ item }">
           <span class="break-all">{{ item.target_url }}</span>
@@ -124,8 +128,10 @@
             @change="setWeight(item, Number(($event.target as HTMLInputElement).value))"
           />
         </template>
+        <template #ctr="{ item }">{{ ctrPercent(item.ctr) }}</template>
         <template #start_at="{ item }">{{ when(item.start_at) }}</template>
         <template #end_at="{ item }">{{ when(item.end_at) }}</template>
+        <template #created_at="{ item }">{{ when(item.created_at) }}</template>
         <template #status="{ item }"><StatusPill :status="item.status" /></template>
       </DataTable>
     </template>
@@ -138,11 +144,13 @@ import { useRoute, useRouter } from 'vue-router'
 import { useToast } from 'vue-toast-notification'
 import { LinkIcon } from '@heroicons/vue/24/outline'
 import { allPages, demand } from '@/api/demand'
+import { previewURL } from '@/api/preview'
 import type { Auction, Campaign, CampaignAuction, CampaignLimit, CampaignList, CampaignTarget, Creative, Format, PaymentModel, Person, Rotation, Status } from '@/api/types'
 import { allowed, currentMe } from '@/api/access'
-import { FORMAT_LABEL, FORMATS, PAYMENT_LABEL, PAYMENTS, ROTATION_LABEL, ROTATIONS, STATUS_LABEL, canPause, money, pauseLabel, pausedStatus, statusChoices, statusFieldLocked, titleOf, when } from '@/catalog'
+import { FORMAT_LABEL, FORMATS, PAYMENT_LABEL, PAYMENTS, ROTATION_LABEL, ROTATIONS, STATUS_LABEL, campaignKind, canPause, ctrPercent, money, pauseLabel, pausedStatus, placeByCreated, statusChoices, statusFieldLocked, titleOf, when } from '@/catalog'
 import CategorySelect from '@/components/CategorySelect.vue'
-import DataTable, { type Action, type Column } from '@/components/DataTable.vue'
+import { createdSortFilter } from '@/components/createdSort'
+import DataTable, { type Action, type Column, type FilterConfig } from '@/components/DataTable.vue'
 import SelectField from '@/components/SelectField.vue'
 import EmptyNote from '@/components/EmptyNote.vue'
 import Field from '@/components/Field.vue'
@@ -178,12 +186,16 @@ const creatives = ref<Creative[]>([])
 const thumbs = ref<Record<string, string>>({})
 const creativeColumns: Column[] = [
   { key: 'preview', header: 'Вид', sortable: false },
+  { key: 'name', header: 'Название' },
   { key: 'target_url', header: 'Ссылка' },
   { key: 'weight', header: 'Вес', sortable: false },
+  { key: 'ctr', header: 'CTR', sortable: false },
   { key: 'start_at', header: 'Старт' },
   { key: 'end_at', header: 'Окончание' },
+  { key: 'created_at', header: 'Создан' },
   { key: 'status', header: 'Статус' },
 ]
+const creativeFilters: FilterConfig[] = [createdSortFilter()]
 const creativeActions: Action<Creative>[] = [
   { id: 'edit', label: 'Редактировать', handler: (item) => openCreative(item) },
   {
@@ -222,6 +234,11 @@ const form = reactive({
   categories: [] as string[],
   owner_id: '',
 })
+const owned = ref<Campaign[]>([])
+const titlePlaceholder = computed(() => {
+  const self = campaign.value ? { id: campaign.value.id, created_at: campaign.value.created_at } : undefined
+  return `${campaignKind(form.format)} #${placeByCreated(owned.value, self)}`
+})
 
 const id = computed(() => String(route.params.id))
 const linkedAuctionIds = computed(() => new Set(links.value.map((item) => item.auction_id)))
@@ -252,13 +269,26 @@ function fillForm(row: Campaign) {
   form.categories = [...(row.categories || [])]
 }
 
+async function loadOwned(ownerId: string) {
+  if (!ownerId) {
+    owned.value = []
+    return
+  }
+  const rows = await allPages((page) => demand.campaigns.list(page, 200, { owner_id: ownerId }))
+  owned.value = rows.filter((row) => row.owner_id === ownerId)
+}
+
+watch(() => form.owner_id, (ownerId) => {
+  void loadOwned(ownerId)
+})
+
 async function saveCampaign() {
   if (!campaign.value) return
   busy.value = true
   try {
     campaign.value = await demand.campaigns.update(campaign.value.id, {
       title: form.title.trim(),
-      format: form.format,
+      format: campaign.value.format,
       status: form.status,
       payment_model: form.payment_model,
       ...(canAssign.value ? { owner_id: form.owner_id } : {}),
@@ -350,7 +380,7 @@ async function loadThumbs() {
       try {
         if (format === 'display') {
           const row = await demand.displaySettings.get(item.id)
-          next[item.id] = row.image_url || ''
+          next[item.id] = row.image_url ? await previewURL(row.image_url) : ''
         } else if (format === 'native') {
           const assets = await demand.assets.list(item.id)
           next[item.id] = assets.find((asset) => asset.image_url)?.image_url || ''
@@ -378,6 +408,8 @@ async function pauseCreative(item: Creative) {
     weight: item.weight,
     start_at: item.start_at,
     end_at: item.end_at || '',
+    name: item.name || '',
+    positions: item.positions || [],
     target_url: item.target_url,
     adomain: item.adomain || [],
   })
@@ -394,6 +426,8 @@ async function setWeight(item: Creative, weight: number) {
     weight,
     start_at: item.start_at,
     end_at: item.end_at || '',
+    name: item.name || '',
+    positions: item.positions || [],
     target_url: item.target_url,
     adomain: item.adomain || [],
   })

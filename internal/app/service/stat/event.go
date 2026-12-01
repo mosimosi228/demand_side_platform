@@ -11,8 +11,8 @@ func FormatOf(inApp bool) Format {
 }
 
 // Build собирает строку события из снимка. Spend только на биллинг модели оплаты.
-func Build(snap Snapshot, kind Kind) Event {
-	out := Event{Snapshot: snap, Kind: kind}
+func Build(snap BidDto, kind Kind) Event {
+	out := Event{BidDto: snap, Kind: kind}
 	switch kind {
 	case KindShow:
 		if snap.Payment != domain.PaymentPerShow {

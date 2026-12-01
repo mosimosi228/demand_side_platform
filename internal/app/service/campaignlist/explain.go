@@ -16,6 +16,7 @@ var listTypeOrder = []domain.ListType{
 	domain.ListDomain,
 	domain.ListSource,
 	domain.ListBundle,
+	domain.ListKeyword,
 }
 
 func listTypeLabel(t domain.ListType) string {
@@ -32,6 +33,8 @@ func listTypeLabel(t domain.ListType) string {
 		return "Источник"
 	case domain.ListBundle:
 		return "Bundle (app.bundle)"
+	case domain.ListKeyword:
+		return "Ключевые слова"
 	default:
 		return "Список"
 	}
@@ -64,6 +67,11 @@ func requestValueLabel(t domain.ListType, traffic bidrequest.Traffic, src domain
 			return "не передан"
 		}
 		return traffic.Bundle
+	case domain.ListKeyword:
+		if len(traffic.Keywords) == 0 {
+			return "не переданы"
+		}
+		return strings.Join(traffic.Keywords, ", ")
 	case domain.ListSource:
 		if src.ID == uuid.Nil {
 			return "не определён"

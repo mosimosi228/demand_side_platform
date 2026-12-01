@@ -18,6 +18,20 @@ func FilterCreatives(ctx context.Context, displayAuction *Auction) error {
 	now := time.Now().Unix()
 	banner := displayAuction.BidRequest.Imp[0].Banner
 	badv := displayAuction.BidRequest.BAdv
+	if bannerBlocksImageAndIframe(banner) {
+		const reason = "banner.btype запрещает и XHTML-баннер, и iframe"
+		if tr != nil {
+			for _, campaign := range displayAuction.Campaigns {
+				tr.Drop(campaign.BitID, reason)
+				if campaign.BitID == tr.TargetBitID {
+					tr.SetReason(reason)
+				}
+			}
+		}
+		displayAuction.CampaignBits = nil
+		displayAuction.Candidates = nil
+		return nil
+	}
 
 	keptBits := make([]uint32, 0, len(displayAuction.Campaigns))
 	candidates := make([]Candidate, 0, len(displayAuction.Campaigns))
@@ -46,6 +60,22 @@ func FilterCreatives(ctx context.Context, displayAuction *Auction) error {
 	displayAuction.CampaignBits = keptBits
 	displayAuction.Candidates = candidates
 	return nil
+}
+
+func bannerBlocksImageAndIframe(banner *openrtb2.Banner) bool {
+	if banner == nil {
+		return false
+	}
+	image, iframe := false, false
+	for _, kind := range banner.BType {
+		switch kind {
+		case openrtb2.BannerAdTypeXHTMLBannerAd:
+			image = true
+		case openrtb2.BannerAdTypeIframe:
+			iframe = true
+		}
+	}
+	return image && iframe
 }
 
 func explainDisplayCreatives(creatives []domain.DisplayCreative, banner *openrtb2.Banner, now int64, badv []string) string {

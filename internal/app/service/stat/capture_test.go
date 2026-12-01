@@ -39,6 +39,24 @@ func TestOnBidSkipsAuctionTest(t *testing.T) {
 	}
 }
 
+func TestOnBidSetsAdvertise(t *testing.T) {
+	s := budget.Defaults()
+	s.Advertise = "http://dsp:8"
+	s.PublicHost = "dsp.example"
+	budget.Set(budget.New(s, budget.NewMemory()))
+	t.Cleanup(func() { budget.Set(nil) })
+	mem := NewMemory(time.Minute)
+	withRuntime(t, &Lookup{Local: mem}, NewBuffer(&recSink{}, 10, 10))
+	OnBid(context.Background(), domain.Auction{ID: uuid.New(), Format: domain.FormatDisplay}, &openrtb2.BidRequest{
+		ID:  "r1",
+		Imp: []openrtb2.Imp{{ID: "i1"}},
+	}, &openrtb2.BidResponse{SeatBid: []openrtb2.SeatBid{{Bid: []openrtb2.Bid{{ID: "b1", ImpID: "i1"}}}}})
+	snap, ok := mem.Get("b1")
+	if !ok || snap.Advertise != "http://dsp:8" {
+		t.Fatalf("%+v ok %v", snap, ok)
+	}
+}
+
 func TestOnBidPutsAndEmits(t *testing.T) {
 	local := eventbuslocal.Open(eventbuslocal.Options{})
 	t.Cleanup(func() { _ = local.Close() })

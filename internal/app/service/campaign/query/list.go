@@ -16,6 +16,7 @@ type Filter struct {
 	Format    string
 	OwnerID   *uuid.UUID
 	AuctionID *uuid.UUID
+	SortDir   string
 }
 
 // List возвращает одну страницу кампаний и общее число.
@@ -36,6 +37,7 @@ func List(ctx context.Context, limit, offset int, filter Filter) ([]*mapping.Cam
 		Status:    filter.Status,
 		Format:    filter.Format,
 		AuctionID: filter.AuctionID,
+		SortDir:   filter.SortDir,
 		RowLimit:  int32(limit),
 		RowOffset: int32(offset),
 	})

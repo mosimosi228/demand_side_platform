@@ -9,6 +9,7 @@ import (
 
 	"ad-network/demand/internal/app/service/auction/trace"
 	"ad-network/demand/internal/domain"
+	"github.com/prebid/openrtb/v20/adcom1"
 	"github.com/prebid/openrtb/v20/openrtb2"
 )
 
@@ -158,6 +159,45 @@ func normalizeHost(raw string) string {
 	return strings.TrimSuffix(h, ".")
 }
 
+// PosOK сверяет позиции креатива с OpenRTB pos.
+// Пустой список — это 0, «Неизвестно». Нет поля pos в запросе — позицию не режем.
+func PosOK(selected []int32, asked int32, present bool) bool {
+	if !present {
+		return true
+	}
+	if len(selected) == 0 {
+		return asked == 0
+	}
+	for _, item := range selected {
+		if item == asked {
+			return true
+		}
+	}
+	return false
+}
+
+// ExplainPos объясняет, почему позиция запроса не подошла.
+func ExplainPos(selected []int32, asked int32, present bool) string {
+	if PosOK(selected, asked, present) {
+		return ""
+	}
+	return fmt.Sprintf("позиция запроса (%d) не входит в позиции креатива", asked)
+}
+
+func placementAsked(pos *adcom1.PlacementPosition) (int32, bool) {
+	if pos == nil {
+		return 0, false
+	}
+	return int32(*pos), true
+}
+
+func nativeAsked(req *NativeRequest) (int32, bool) {
+	if req == nil || req.Pos == nil {
+		return 0, false
+	}
+	return *req.Pos, true
+}
+
 // URLCreativeOK сообщает, готов ли URL-креатив к ставке.
 func URLCreativeOK(c domain.URLCreative, now int64, badv []string) bool {
 	if !CreativeBaseOK(c.Creative, now, badv) {
@@ -188,10 +228,14 @@ func DisplayCreativeOK(c domain.DisplayCreative, banner *openrtb2.Banner, now in
 	if banner == nil {
 		return false
 	}
+	asked, present := placementAsked(banner.Pos)
+	if !PosOK(c.Positions, asked, present) {
+		return false
+	}
 	if !bannerSizeMatch(c.Width, c.Height, banner) {
 		return false
 	}
-	isIframe := c.IframeURL != ""
+	isIframe := c.ImageURL == "" && c.IframeURL != ""
 	for _, bt := range banner.BType {
 		if isIframe && bt == openrtb2.BannerAdTypeIframe {
 			return false
@@ -217,10 +261,13 @@ func ExplainDisplayCreative(c domain.DisplayCreative, banner *openrtb2.Banner, n
 	if banner == nil {
 		return "в запросе отсутствует imp.banner"
 	}
+	if asked, present := placementAsked(banner.Pos); ExplainPos(c.Positions, asked, present) != "" {
+		return ExplainPos(c.Positions, asked, present)
+	}
 	if !bannerSizeMatch(c.Width, c.Height, banner) {
 		return fmt.Sprintf("размер баннера %dx%d не подходит под размеры в запросе (%s)", c.Width, c.Height, bannerSizesLabel(banner))
 	}
-	isIframe := c.IframeURL != ""
+	isIframe := c.ImageURL == "" && c.IframeURL != ""
 	for _, bt := range banner.BType {
 		if isIframe && bt == openrtb2.BannerAdTypeIframe {
 			return "iframe-баннеры запрещены в banner.btype"
@@ -275,6 +322,10 @@ func VideoCreativeOK(c domain.VideoCreative, video *openrtb2.Video, now int64, b
 	if c.VastURL == "" || video == nil {
 		return false
 	}
+	asked, present := placementAsked(video.Pos)
+	if !PosOK(c.Positions, asked, present) {
+		return false
+	}
 	if len(video.MIMEs) > 0 && len(c.Mimes) > 0 && !anyIntersectFold(c.Mimes, video.MIMEs) {
 		return false
 	}
@@ -312,6 +363,9 @@ func ExplainVideoCreative(c domain.VideoCreative, video *openrtb2.Video, now int
 	if video == nil {
 		return "в запросе отсутствует imp.video"
 	}
+	if asked, present := placementAsked(video.Pos); ExplainPos(c.Positions, asked, present) != "" {
+		return ExplainPos(c.Positions, asked, present)
+	}
 	if len(video.MIMEs) > 0 && len(c.Mimes) > 0 && !anyIntersectFold(c.Mimes, video.MIMEs) {
 		return fmt.Sprintf("MIME видео (%s) не пересекается с video.mimes (%s)", strings.Join(c.Mimes, ", "), strings.Join(video.MIMEs, ", "))
 	}
@@ -343,6 +397,9 @@ func NativeCreativeOK(c domain.NativeCreative, nativeReq *NativeRequest, now int
 	if !CreativeBaseOK(c.Creative, now, badv) {
 		return false
 	}
+	if asked, present := nativeAsked(nativeReq); !PosOK(c.Positions, asked, present) {
+		return false
+	}
 	if c.LinkURL == "" && c.TargetURL == "" {
 		return false
 	}
@@ -367,6 +424,9 @@ func NativeCreativeOK(c domain.NativeCreative, nativeReq *NativeRequest, now int
 func ExplainNativeCreative(c domain.NativeCreative, nativeReq *NativeRequest, now int64, badv []string) string {
 	if reason := ExplainCreativeBase(c.Creative, now, badv); reason != "" {
 		return reason
+	}
+	if asked, present := nativeAsked(nativeReq); ExplainPos(c.Positions, asked, present) != "" {
+		return ExplainPos(c.Positions, asked, present)
 	}
 	if c.LinkURL == "" && c.TargetURL == "" {
 		return "не заполнены настройки native (нет link_url)"
@@ -490,6 +550,28 @@ func describeReqAsset(req NativeRequestAsset) string {
 	}
 }
 
+// RequestAboveFixed сообщает, что при фиксированной цене bidfloor запроса выше floor аукциона.
+func RequestAboveFixed(a domain.Auction, imp openrtb2.Imp) bool {
+	return a.FixedPrice && imp.BidFloor > a.Floor
+}
+
+// ExplainRequestAboveFixed объясняет отказ, когда запрос просит больше фиксированной цены.
+func ExplainRequestAboveFixed(bidFloor, floor float64) string {
+	return fmt.Sprintf("Минимальная ставка запроса %.3f$ выше фиксированной цены %.3f$", bidFloor, floor)
+}
+
+// StopRequestAboveFixed снимает аукцион с фиксированной ценой, если запрос просит больше floor.
+// Сообщает, снята ли ставка.
+func StopRequestAboveFixed(tr *trace.Collector, a domain.Auction, imp openrtb2.Imp) bool {
+	if !RequestAboveFixed(a, imp) {
+		return false
+	}
+	if tr != nil {
+		tr.SetReason(ExplainRequestAboveFixed(imp.BidFloor, a.Floor))
+	}
+	return true
+}
+
 // MinFloor — большее из floor аукциона и imp.bidfloor.
 func MinFloor(a domain.Auction, imp openrtb2.Imp) float64 {
 	floor := a.Floor
@@ -534,34 +616,81 @@ func PickIndex(n int) int {
 	return rand.IntN(n)
 }
 
-// PickCreativeIndex выбирает один креатив по ротации и весам.
-func PickCreativeIndex(rotation domain.Rotation, weights []int32) int {
-	if len(weights) <= 1 {
+// PickCreativeIndex выбирает один креатив по ротации.
+// weights — ручной вес ротации weight. ctrs — сохранённый CTR ротации ctr_based.
+// Нулевой и отрицательный CTR шанса не даёт. Если положительных нет — шансы равные.
+func PickCreativeIndex(rotation domain.Rotation, weights []int32, ctrs []float64) int {
+	n := len(weights)
+	if rotation == domain.RotationCTR {
+		n = len(ctrs)
+	}
+	if n <= 1 {
 		return 0
 	}
 	if rotation == domain.RotationWeight {
-		var total int64
-		for _, w := range weights {
-			if w < 1 {
-				w = 1
-			}
-			total += int64(w)
-		}
-		if total > 0 {
-			roll := rand.Int64N(total)
-			var acc int64
-			for i, w := range weights {
-				if w < 1 {
-					w = 1
-				}
-				acc += int64(w)
-				if roll < acc {
-					return i
-				}
-			}
+		if i, ok := pickWeight(weights); ok {
+			return i
 		}
 	}
-	return rand.IntN(len(weights))
+	if rotation == domain.RotationCTR {
+		if i, ok := pickCTR(ctrs); ok {
+			return i
+		}
+	}
+	return rand.IntN(n)
+}
+
+func pickWeight(weights []int32) (int, bool) {
+	var total int64
+	for _, w := range weights {
+		if w < 1 {
+			w = 1
+		}
+		total += int64(w)
+	}
+	if total <= 0 {
+		return 0, false
+	}
+	roll := rand.Int64N(total)
+	var acc int64
+	for i, w := range weights {
+		if w < 1 {
+			w = 1
+		}
+		acc += int64(w)
+		if roll < acc {
+			return i, true
+		}
+	}
+	return 0, false
+}
+
+func pickCTR(ctrs []float64) (int, bool) {
+	var total float64
+	last := -1
+	for _, w := range ctrs {
+		if w > 0 {
+			total += w
+		}
+	}
+	if total <= 0 {
+		return 0, false
+	}
+	roll := rand.Float64() * total
+	var acc float64
+	for i, w := range ctrs {
+		if w > 0 {
+			acc += w
+			last = i
+		}
+		if roll < acc {
+			return i, true
+		}
+	}
+	if last >= 0 {
+		return last, true
+	}
+	return 0, false
 }
 
 func containsFold(list []string, target string) bool {

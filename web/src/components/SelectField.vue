@@ -5,6 +5,7 @@
     :options="options"
     :multiple="multiple"
     :close-on-select="!multiple"
+    :hide-selected="multiple"
     :clear-on-select="false"
     :allow-empty="allowEmpty"
     :disabled="disabled"

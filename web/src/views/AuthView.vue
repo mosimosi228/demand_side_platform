@@ -1,6 +1,7 @@
 <template>
-  <div class="flex min-h-dvh items-center justify-center bg-[#07061a] px-4 py-8">
-    <div class="w-full max-w-md rounded-3xl border border-white/10 bg-[#12102a] p-6 shadow-2xl sm:p-8">
+  <div class="relative flex min-h-dvh items-center justify-center bg-page px-4 py-8">
+    <ThemeToggle class="absolute right-4 top-4" />
+    <div class="sheet sheet-glass w-full max-w-md rounded-3xl p-6 sm:p-8">
       <BrandLockup class="mb-6" />
       <h1 class="font-display text-3xl text-white">{{ register ? 'Регистрация' : 'Вход' }}</h1>
       <p class="mt-2 text-sm text-white/50">
@@ -35,6 +36,7 @@
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import BrandLockup from '@/components/BrandLockup.vue'
+import ThemeToggle from '@/components/ThemeToggle.vue'
 import Field from '@/components/Field.vue'
 import { api } from '@/api/client'
 import { saveSession, type Session } from '@/api/session'

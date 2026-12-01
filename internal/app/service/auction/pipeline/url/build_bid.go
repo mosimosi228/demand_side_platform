@@ -20,10 +20,12 @@ func BuildBid(ctx context.Context, urlAuction *Auction) error {
 
 	winner := urlAuction.Candidates[0]
 	weights := make([]int32, len(winner.Creatives))
+	ctrs := make([]float64, len(winner.Creatives))
 	for i, cr := range winner.Creatives {
 		weights[i] = cr.Weight
+		ctrs[i] = cr.CTR
 	}
-	creative := winner.Creatives[bid.PickCreativeIndex(winner.Campaign.Rotation, weights)]
+	creative := winner.Creatives[bid.PickCreativeIndex(winner.Campaign.Rotation, weights, ctrs)]
 	price := bid.BidPriceOf(urlAuction.Auction, winner.Campaign.CPM)
 
 	urlAuction.BidResponse = bid.BuildURLResponse(urlAuction.BidRequest, winner.Campaign, creative, price, urlAuction.BidID, tr != nil)

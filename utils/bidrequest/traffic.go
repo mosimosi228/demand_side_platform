@@ -10,12 +10,13 @@ import (
 
 // Traffic — значения запроса, с которыми сравниваются списки кампаний.
 type Traffic struct {
-	IP     netip.Addr
-	HasIP  bool
-	SiteID string
-	SpotID string
-	Domain string
-	Bundle string
+	IP       netip.Addr
+	HasIP    bool
+	SiteID   string
+	SpotID   string
+	Domain   string
+	Bundle   string
+	Keywords []string
 }
 
 // SourceExt — source.ext.id и source.ext.name.
@@ -67,7 +68,51 @@ func TrafficOf(bidRequest *openrtb2.BidRequest) Traffic {
 		traffic.Bundle = bidRequest.App.Bundle
 	}
 
+	traffic.Keywords = keywordsOf(bidRequest)
+
 	return traffic
+}
+
+func keywordsOf(bidRequest *openrtb2.BidRequest) []string {
+	if bidRequest == nil {
+		return nil
+	}
+
+	if IsInApp(bidRequest) && bidRequest.App != nil {
+		return keywordTokens(bidRequest.App.Keywords, bidRequest.App.KwArray)
+	}
+
+	if bidRequest.Site != nil {
+		return keywordTokens(bidRequest.Site.Keywords, bidRequest.Site.KwArray)
+	}
+
+	return nil
+}
+
+func keywordTokens(csv string, extra []string) []string {
+	seen := map[string]struct{}{}
+	out := make([]string, 0, len(extra)+1)
+	add := func(raw string) {
+		word := strings.ToLower(strings.TrimSpace(raw))
+		if word == "" {
+			return
+		}
+		if _, ok := seen[word]; ok {
+			return
+		}
+		seen[word] = struct{}{}
+		out = append(out, word)
+	}
+	for _, part := range strings.Split(csv, ",") {
+		add(part)
+	}
+	for _, part := range extra {
+		add(part)
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }
 
 // SourceOf читает source.ext. Нет id — источника нет.

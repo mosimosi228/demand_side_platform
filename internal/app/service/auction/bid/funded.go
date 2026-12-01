@@ -37,6 +37,7 @@ func PickFunded(cpms []float64, take func(i int) bool) int {
 }
 
 // PickFundedCampaign выбирает кампанию, которая заняла лимит. Uuid ставки — на каждую попытку Take.
+// На фиксированной цене вес каждой кампании равен 1, иначе вес — её CPM.
 func PickFundedCampaign(tr *trace.Collector, auction domain.Auction, campaigns []domain.Campaign) (int, string) {
 	if len(campaigns) == 0 {
 		return -1, ""
@@ -45,6 +46,9 @@ func PickFundedCampaign(tr *trace.Collector, auction domain.Auction, campaigns [
 	bits := make([]uint32, len(campaigns))
 	for i, c := range campaigns {
 		cpms[i] = c.CPM
+		if auction.FixedPrice {
+			cpms[i] = 1
+		}
 		bits[i] = c.BitID
 	}
 	bidID := ""
@@ -73,7 +77,7 @@ func PickFundedCampaign(tr *trace.Collector, auction domain.Auction, campaigns [
 			if budget.Stopped(c.BitID) && i != idx {
 				continue
 			}
-			live = append(live, c.CPM)
+			live = append(live, cpms[i])
 			liveBits = append(liveBits, c.BitID)
 		}
 		if len(live) == 0 {

@@ -32,7 +32,10 @@ WHERE (sqlc.narg(owner_id)::uuid IS NULL OR owner_id = sqlc.narg(owner_id))
         AND campaigns_auctions.auction_id = sqlc.narg(auction_id)
     )
   )
-ORDER BY created_at DESC, id DESC
+ORDER BY
+  CASE WHEN sqlc.arg(sort_dir)::text = 'asc' THEN created_at END ASC,
+  CASE WHEN sqlc.arg(sort_dir)::text <> 'asc' THEN created_at END DESC,
+  id DESC
 LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
 
 -- name: CountCampaigns :one
@@ -91,3 +94,8 @@ RETURNING *;
 DELETE FROM campaigns
 WHERE id = $1
   AND (sqlc.narg(owner_id)::uuid IS NULL OR owner_id = sqlc.narg(owner_id));
+
+-- name: ListOwnerCampaignStamps :many
+SELECT id, created_at FROM campaigns
+WHERE owner_id = $1
+ORDER BY created_at ASC, id ASC;

@@ -2,6 +2,7 @@ package campaignlist
 
 import (
 	"net/netip"
+	"strings"
 
 	"ad-network/demand/internal/domain"
 	"ad-network/demand/utils/bidrequest"
@@ -108,6 +109,17 @@ func matches(listType domain.ListType, value string, traffic bidrequest.Traffic,
 		return src.ID.String() == value
 	case domain.ListBundle:
 		return traffic.Bundle != "" && traffic.Bundle == value
+	case domain.ListKeyword:
+		word := strings.ToLower(strings.TrimSpace(value))
+		if word == "" {
+			return false
+		}
+		for _, have := range traffic.Keywords {
+			if have == word {
+				return true
+			}
+		}
+		return false
 	default:
 		return false
 	}

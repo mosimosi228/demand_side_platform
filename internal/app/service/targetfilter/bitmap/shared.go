@@ -14,6 +14,7 @@ type sharedTargetBitmaps struct {
 	carrier       *dimensionBitmaps
 	isMobile      *dimensionBitmaps
 	os            *dimensionBitmaps
+	osVersion     *dimensionBitmaps
 	client        *dimensionBitmaps
 	deviceType    *dimensionBitmaps
 	deviceModel   *dimensionBitmaps
@@ -31,6 +32,7 @@ func newSharedTargetBitmaps() sharedTargetBitmaps {
 		carrier:       newDimensionBitmaps(),
 		isMobile:      newDimensionBitmaps(),
 		os:            newDimensionBitmaps(),
+		osVersion:     newDimensionBitmaps(),
 		client:        newDimensionBitmaps(),
 		deviceType:    newDimensionBitmaps(),
 		deviceModel:   newDimensionBitmaps(),
@@ -54,6 +56,8 @@ func (s *sharedTargetBitmaps) add(t domain.CampaignTarget) bool {
 		d = s.isMobile
 	case "os":
 		d = s.os
+	case "os_version":
+		d = s.osVersion
 	case "client":
 		d = s.client
 	case "device_type":
@@ -81,6 +85,7 @@ func (s *sharedTargetBitmaps) finish() {
 	s.carrier.finish(s.campaigns)
 	s.isMobile.finish(s.campaigns)
 	s.os.finish(s.campaigns)
+	s.osVersion.finish(s.campaigns)
 	s.client.finish(s.campaigns)
 	s.deviceType.finish(s.campaigns)
 	s.deviceModel.finish(s.campaigns)
@@ -97,6 +102,7 @@ func (s *sharedTargetBitmaps) bitmaps(r domain.BidRequestFacts) []*roaring.Bitma
 		s.carrier.getID(r.Carrier),
 		s.isMobile.getBool(r.IsMobileNetwork),
 		s.os.getID(r.OS),
+		s.osVersion.getID(r.OSVersion),
 		s.client.getID(r.Client),
 		s.deviceType.getID(r.DeviceType),
 		s.deviceModel.getID(r.DeviceModel),

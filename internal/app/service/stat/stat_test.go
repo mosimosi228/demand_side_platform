@@ -16,10 +16,10 @@ import (
 	"github.com/mosimosi228/kit/eventbuslocal"
 )
 
-func sample(t *testing.T) Snapshot {
+func sample(t *testing.T) BidDto {
 	t.Helper()
 	day := time.Date(2026, 11, 25, 0, 0, 0, 0, time.UTC)
-	return Snapshot{
+	return BidDto{
 		BidID:         "r1",
 		RequestID:     "r1",
 		ImpID:         "i1",
@@ -28,7 +28,7 @@ func sample(t *testing.T) Snapshot {
 		CreativeID:    uuid.MustParse("22222222-2222-2222-2222-222222222222"),
 		AuctionID:     uuid.MustParse("33333333-3333-3333-3333-333333333333"),
 		SourceID:      uuid.MustParse("44444444-4444-4444-4444-444444444444"),
-		SiteID:        8,
+		SiteID:        "site-1",
 		CountryID:     12,
 		OSID:          3,
 		DeviceLangID:  4,
@@ -63,7 +63,7 @@ func TestSiteValueEmpty(t *testing.T) {
 	}
 }
 
-func TestSnapshotPutGet(t *testing.T) {
+func TestBidDtoPutGet(t *testing.T) {
 	s := sample(t)
 	mem := NewMemory(time.Minute)
 	mem.Put(s)
@@ -144,7 +144,7 @@ func TestEventIDsNotStrings(t *testing.T) {
 	if e.CountryID != 12 || e.OSID != 3 {
 		t.Fatalf("ids %+v", e)
 	}
-	rt := reflect.TypeOf(e.Snapshot)
+	rt := reflect.TypeOf(e.BidDto)
 	for _, name := range []string{"Country", "OS", "DeviceLang"} {
 		if _, ok := rt.FieldByName(name); ok {
 			t.Fatalf("string field %s", name)

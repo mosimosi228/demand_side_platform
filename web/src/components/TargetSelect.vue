@@ -5,6 +5,7 @@
     :options="options"
     :multiple="true"
     :close-on-select="false"
+    :hide-selected="true"
     :clear-on-select="false"
     :preserve-search="true"
     :show-labels="false"

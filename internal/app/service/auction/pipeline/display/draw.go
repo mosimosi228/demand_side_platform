@@ -8,7 +8,7 @@ import (
 	"ad-network/demand/internal/domain"
 )
 
-// Draw выбирает кандидата с весом CPM среди тех, у кого Take прошёл.
+// Draw выбирает кандидата среди тех, у кого Take прошёл. На фиксе шансы равные, иначе вес — CPM.
 func Draw(ctx context.Context, displayAuction *Auction) error {
 	tr := trace.From(ctx)
 	if len(displayAuction.Candidates) == 0 {

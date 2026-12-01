@@ -64,6 +64,7 @@ func explainShared(s *sharedTargetBitmaps, bitID uint32, facts domain.BidRequest
 		{label: "Оператор", dim: s.carrier, id: facts.Carrier},
 		{label: "Тип сети", dim: s.isMobile, isBool: true, bval: facts.IsMobileNetwork},
 		{label: "ОС", dim: s.os, id: facts.OS},
+		{label: "Версия ОС", dim: s.osVersion, id: facts.OSVersion},
 		{label: "Браузер", dim: s.client, id: facts.Client},
 		{label: "Тип устройства", dim: s.deviceType, id: facts.DeviceType},
 		{label: "Модель устройства", dim: s.deviceModel, id: facts.DeviceModel},

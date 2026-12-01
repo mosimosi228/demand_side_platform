@@ -10,8 +10,14 @@ import (
 )
 
 // FilterCPM снимает кампании, у которых CPM ниже minFloor.
+// На фиксированной цене bidfloor запроса выше floor аукциона снимает аукцион целиком.
 func FilterCPM(ctx context.Context, nativeAuction *Auction) error {
 	tr := trace.From(ctx)
+	if bid.StopRequestAboveFixed(tr, nativeAuction.Auction, nativeAuction.BidRequest.Imp[0]) {
+		nativeAuction.Candidates = nil
+		nativeAuction.CampaignBits = nil
+		return domain.ErrNoBid
+	}
 	if len(nativeAuction.Candidates) == 0 {
 		if tr != nil {
 			tr.SetReason("После фильтрации не осталось ни одной подходящей кампании")

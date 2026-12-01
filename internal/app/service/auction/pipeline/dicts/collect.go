@@ -28,11 +28,6 @@ func Collect(ctx context.Context, current *state) error {
 	}
 
 	facts.IsInApp = bidrequest.IsInApp(current.Bid)
-	traffic := bidrequest.TrafficOf(current.Bid)
-	key := bidrequest.SiteValue(facts.IsInApp, traffic.Domain, traffic.Bundle)
-	if facts.Site, err = targetdict.Site(ctx, key, trace.From(ctx) == nil); err != nil {
-		return err
-	}
 	current.Facts = facts
 
 	return nil

@@ -14,10 +14,15 @@ type CreateCreative struct {
 	EndAt      string   `json:"end_at" validate:"omitempty,datetime=2006-01-02T15:04:05Z07:00"`
 	TargetURL  string   `json:"target_url" validate:"required"`
 	Adomain    []string `json:"adomain"`
+	Name       string   `json:"name"`
+	Positions  []int32  `json:"positions"`
 }
 
 // Validate проверяет, что креатив заканчивается позже, чем начинается.
 func (r CreateCreative) Validate() error {
+	if err := positionsOK(r.Positions); err != nil {
+		return err
+	}
 	if r.EndAt == "" {
 		return nil
 	}
@@ -31,6 +36,20 @@ func (r CreateCreative) Validate() error {
 	}
 	if !end.After(start) {
 		return fmt.Errorf("end_at: must be after start_at")
+	}
+	return nil
+}
+
+func positionsOK(positions []int32) error {
+	seen := map[int32]struct{}{}
+	for _, pos := range positions {
+		if pos < 0 || pos > 17 {
+			return fmt.Errorf("positions: 0-17")
+		}
+		if _, ok := seen[pos]; ok {
+			return fmt.Errorf("positions: duplicate")
+		}
+		seen[pos] = struct{}{}
 	}
 	return nil
 }

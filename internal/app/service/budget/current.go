@@ -62,7 +62,7 @@ func CommitClick(key Key) {
 	}
 }
 
-// NoticesOf берёт public host и advertise этого процесса.
+// NoticesOf берёт public host этого процесса.
 func NoticesOf(req *openrtb2.BidRequest, key Key, creativeID uuid.UUID) Notices {
 	if b := Current(); b != nil {
 		return b.Notices(req, key, creativeID)

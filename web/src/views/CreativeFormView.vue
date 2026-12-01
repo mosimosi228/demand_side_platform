@@ -2,7 +2,7 @@
   <div class="mx-auto" :class="format === 'native' ? 'max-w-5xl' : 'max-w-3xl'">
     <PageHeader
       kicker="Объявление"
-      :title="editing ? 'Объявление' : 'Новое объявление'"
+      :title="editing ? form.name || 'Объявление' : 'Новое объявление'"
       subtitle="Объявление, которое увидит человек."
     >
       <router-link :to="`/campaigns/${campaignId}`" class="btn btn-ghost">К кампании</router-link>
@@ -23,10 +23,16 @@
           <DateField v-model="form.end_at" time placeholder="дд.мм.гггг чч:мм" />
         </Field>
       </div>
-      <Field label="Целевая ссылка" hint="Куда ведёт клик.">
+      <Field label="Название">
+        <input v-model="form.name" class="input" maxlength="120" :placeholder="namePlaceholder" />
+      </Field>
+      <Field label="Позиция">
+        <TargetSelect v-model="form.positions" :options="AD_POSITIONS" placeholder="Неизвестно" />
+      </Field>
+      <Field label="Целевая ссылка" hint="Конечная страница">
         <input v-model="form.target_url" class="input" type="url" required placeholder="https://" />
       </Field>
-      <Field label="Домены рекламодателя" hint="adomain, по одному в строке. Площадка может отсечь показ по ним.">
+      <Field label="Домены рекламодателя" hint="По одному в строке">
         <textarea v-model="form.adomain" class="input min-h-20" placeholder="shop.ru" />
       </Field>
 
@@ -103,10 +109,15 @@
 
       <template v-else-if="format === 'display'">
         <h2 class="font-display text-xl">Баннер</h2>
-        <Field label="Источник" hint="Картинка или iframe.">
+        <Field label="Источник" :hint="displaySourceHint">
           <SelectField v-model="display.source" :options="displaySourceOptions" :allow-empty="false" />
         </Field>
-        <template v-if="display.source === 'image'">
+        <template v-if="display.source === 'xhtml'">
+          <Field label="XHTML">
+            <textarea v-model="display.xhtml" class="input min-h-40 font-mono text-xs" required placeholder="<a href=&quot;https://&quot;><img src=&quot;https://&quot; width=&quot;300&quot; height=&quot;250&quot;></a>" />
+          </Field>
+        </template>
+        <template v-else-if="display.source === 'image'">
           <MediaUpload
             ref="bannerMedia"
             kind="image"
@@ -139,6 +150,16 @@
               <input v-model="display.iframe_url" class="input" type="url" required placeholder="https://" />
             </Field>
           </div>
+          <div v-if="iframeFrame" class="overflow-auto rounded-2xl border border-white/10 bg-input p-4">
+            <iframe
+              :src="iframeFrame"
+              :style="{ width: `${display.width}px`, height: `${display.height}px` }"
+              class="mx-auto block border-0 bg-white"
+              sandbox="allow-scripts"
+              title="Превью iframe"
+            />
+          </div>
+          <p v-else-if="editing" class="text-sm text-white/45">Превью iframe есть у сохранённого активного или выключенного объявления.</p>
         </template>
         <Field label="Пиксели показа" hint="URL по одному в строке.">
           <textarea v-model="display.pixels" class="input min-h-20" placeholder="https://" />
@@ -174,10 +195,11 @@ import axios from 'axios'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from 'vue-toast-notification'
-import { demand } from '@/api/demand'
-import type { Format, Status, TabBehavior } from '@/api/types'
+import { allPages, demand } from '@/api/demand'
+import type { Creative, Format, Status, TabBehavior } from '@/api/types'
 import { allowed } from '@/api/access'
-import { IAB_BANNER_SIZES, STATUS_LABEL, TAB_LABEL, TABS, VIDEO_LINEAR, VIDEO_PLACEMENTS, adSizeKey, findAdSize, splitList, statusChoices, statusFieldLocked, targetOptionLabel } from '@/catalog'
+import { AD_POSITIONS, IAB_BANNER_SIZES, STATUS_LABEL, TAB_LABEL, TABS, VIDEO_LINEAR, VIDEO_PLACEMENTS, adSizeKey, findAdSize, splitList, statusChoices, statusFieldLocked, targetOptionLabel } from '@/catalog'
+import TargetSelect from '@/components/TargetSelect.vue'
 import NativeAssets from '@/components/campaign/NativeAssets.vue'
 import DateField from '@/components/DateField.vue'
 import Field from '@/components/Field.vue'
@@ -206,9 +228,10 @@ const videoSourceOptions = [
 ]
 const videoPlacementOptions = VIDEO_PLACEMENTS.map((item) => ({ value: item.id, title: targetOptionLabel(item) }))
 const videoLinearOptions = VIDEO_LINEAR.map((item) => ({ value: item.id, title: targetOptionLabel(item) }))
-const displaySourceOptions = [
+const displaySourceChoices = [
   { value: 'image', title: 'Картинка' },
   { value: 'iframe', title: 'iframe' },
+  { value: 'xhtml', title: 'XHTML' },
 ]
 const bannerSizeOptions = IAB_BANNER_SIZES.map((item) => ({
   value: adSizeKey(item),
@@ -223,6 +246,8 @@ const statusHint = computed(() => {
 })
 
 const form = reactive({
+  name: '',
+  positions: AD_POSITIONS.map((item) => item.id),
   status: 'moderated' as Status,
   weight: 1,
   start_at: new Date().toISOString(),
@@ -252,18 +277,74 @@ const vastInspected = ref('')
 const display = reactive({
   width: 300,
   height: 250,
-  source: 'image' as 'image' | 'iframe',
+  source: 'image' as 'image' | 'iframe' | 'xhtml',
   image_url: '',
   mime_type: 'image/jpeg',
   alt_text: '',
   iframe_url: '',
   redirect_url: '',
+  xhtml: '',
   pixels: '',
+})
+const siblings = ref<Creative[]>([])
+const namePlaceholder = computed(() => `${kindName()} #${creativeNumber(siblings.value)}`)
+const savedIframeURL = ref('')
+const savedDisplayKind = ref<'' | 'iframe' | 'banner'>('')
+const displaySourceOptions = computed(() => {
+  if (!editing.value || !savedDisplayKind.value) return displaySourceChoices
+  if (savedDisplayKind.value === 'iframe') return displaySourceChoices.filter((item) => item.value === 'iframe')
+  return displaySourceChoices.filter((item) => item.value !== 'iframe')
+})
+const displaySourceHint = computed(() =>
+  editing.value && savedDisplayKind.value ? 'Тип iframe задаётся при создании.' : 'Картинка, iframe или фрагмент XHTML.',
+)
+const iframeFrame = computed(() => {
+  if (!editing.value || display.source !== 'iframe') return ''
+  if (savedStatus.value !== 'active' && savedStatus.value !== 'inactive') return ''
+  return savedIframeURL.value
 })
 const native = reactive({ link_url: '', clicktrackers: '' })
 const nativeAssets = ref<{ save: (creativeId: string) => Promise<void> } | null>(null)
 const bannerMedia = ref<{ file: () => Promise<File | null> } | null>(null)
 const videoMedia = ref<{ file: () => Promise<File | null> } | null>(null)
+
+function kindName() {
+  if (format.value === 'display') return display.source === 'iframe' ? 'Frame' : 'Banner'
+  if (format.value === 'video') return 'Video'
+  if (format.value === 'native') return 'Native'
+  if (format.value === 'url') return 'URL'
+  return 'Ad'
+}
+
+function creativeNumber(rows: Creative[]) {
+  const ordered = [...rows].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id.localeCompare(b.id))
+  if (editing.value) {
+    const index = ordered.findIndex((row) => row.id === creativeId.value)
+    if (index >= 0) return index + 1
+  }
+  return ordered.length + 1
+}
+
+function escapeAttr(value: string) {
+  return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
+}
+
+function bannerMarkup() {
+  const href = escapeAttr(display.redirect_url.trim() || 'https://')
+  const src = escapeAttr(display.image_url.trim())
+  const alt = escapeAttr(display.alt_text.trim())
+  const pixels = splitList(display.pixels)
+    .map((url) => `<img src="${escapeAttr(url)}" width="1" height="1" alt="">`)
+    .join('')
+  return `<a href="${href}"><img src="${src}" width="${display.width}" height="${display.height}" alt="${alt}"></a>${pixels}`
+}
+
+watch(
+  () => display.source,
+  (next, prev) => {
+    if (next === 'xhtml' && prev === 'image') display.xhtml = bannerMarkup()
+  },
+)
 
 function onBannerSize(key: string) {
   const size = findAdSize(key, IAB_BANNER_SIZES)
@@ -398,7 +479,10 @@ async function loadSettings(id: string) {
       display.alt_text = row.alt_text || ''
       display.iframe_url = row.iframe_url || ''
       display.redirect_url = row.redirect_url || ''
+      display.xhtml = ''
       display.pixels = lines(row.pixels)
+      savedIframeURL.value = row.iframe_url || ''
+      savedDisplayKind.value = row.iframe_url ? 'iframe' : 'banner'
     } else if (format.value === 'native') {
       const row = await demand.nativeSettings.get(id)
       native.link_url = row.link_url
@@ -411,7 +495,7 @@ async function loadSettings(id: string) {
   }
 }
 
-async function saveSettings(id: string) {
+async function prepareMedia() {
   if (format.value === 'video') {
     if (video.source === 'file') {
       const file = await videoMedia.value?.file()
@@ -445,6 +529,18 @@ async function saveSettings(id: string) {
       return false
     }
   }
+  if (format.value === 'display' && display.source === 'xhtml' && !display.xhtml.trim()) {
+    toast.error('Вставьте XHTML', { position: 'top-right' })
+    return false
+  }
+  if (format.value === 'display' && display.source === 'iframe' && !display.iframe_url.trim()) {
+    toast.error('Укажите iframe URL', { position: 'top-right' })
+    return false
+  }
+  return true
+}
+
+async function saveSettings(id: string) {
   if (format.value === 'url') {
     const body = { creative_id: id, redirect_url: url.redirect_url.trim(), tab_behavior: url.tab_behavior }
     if (settingsReady.value) await demand.urlSettings.update(id, body)
@@ -470,19 +566,42 @@ async function saveSettings(id: string) {
     else await demand.videoSettings.create(body)
   } else if (format.value === 'display') {
     const image = display.source === 'image'
+    const xhtml = display.source === 'xhtml'
     const body = {
       creative_id: id,
       width: display.width,
       height: display.height,
       image_url: image ? display.image_url.trim() : null,
       mime_type: image ? display.mime_type : null,
-      alt_text: display.alt_text.trim() || null,
-      iframe_url: image ? null : display.iframe_url.trim(),
+      alt_text: image ? display.alt_text.trim() || null : null,
+      iframe_url: display.source === 'iframe' ? display.iframe_url.trim() : null,
       redirect_url: image ? display.redirect_url.trim() : null,
+      xhtml: xhtml ? display.xhtml.trim() : null,
       pixels: pixels(display.pixels),
     }
-    if (settingsReady.value) await demand.displaySettings.update(id, body)
-    else await demand.displaySettings.create(body)
+    const row = settingsReady.value
+      ? await demand.displaySettings.update(id, body)
+      : await demand.displaySettings.create(body)
+    if (xhtml) {
+      display.source = 'image'
+      display.xhtml = ''
+      display.width = row.width
+      display.height = row.height
+      display.image_url = row.image_url || ''
+      display.mime_type = row.mime_type || 'image/jpeg'
+      display.alt_text = row.alt_text || ''
+      display.iframe_url = ''
+      display.redirect_url = row.redirect_url || ''
+      display.pixels = lines(row.pixels)
+      savedIframeURL.value = ''
+      savedDisplayKind.value = 'banner'
+    } else if (display.source === 'iframe') {
+      savedIframeURL.value = display.iframe_url.trim()
+      savedDisplayKind.value = 'iframe'
+    } else {
+      savedIframeURL.value = ''
+      savedDisplayKind.value = 'banner'
+    }
   } else if (format.value === 'native') {
     const body = {
       creative_id: id,
@@ -504,8 +623,14 @@ async function submit() {
     toast.error('Окончание должно быть позже начала', { position: 'top-right' })
     return
   }
+  if (!form.name.trim()) siblings.value = await allPages((page) => demand.creatives.list(campaignId.value, page, 200))
+  const name = form.name.trim() || namePlaceholder.value
+  form.name = name
+  if (!form.positions.length) form.positions = [0]
   const body = {
     campaign_id: campaignId.value,
+    name,
+    positions: form.positions,
     status: form.status,
     weight: form.weight,
     start_at: start,
@@ -513,25 +638,39 @@ async function submit() {
     target_url: form.target_url.trim(),
     adomain: splitList(form.adomain),
   }
+  if (!(await prepareMedia())) return
   busy.value = true
   try {
-    const row = editing.value
-      ? await demand.creatives.update(creativeId.value, body)
-      : await demand.creatives.create(body)
-    if (!(await saveSettings(row.id))) {
-      if (!editing.value) router.replace(`/campaigns/${campaignId.value}/creatives/${row.id}/edit`)
-      return
-    }
-    if (format.value === 'native') {
+    if (!editing.value) {
+      const row = await demand.creatives.create(body)
       try {
-        await nativeAssets.value?.save(row.id)
+        if (!(await saveSettings(row.id))) {
+          await demand.creatives.remove(row.id)
+          savedDisplayKind.value = ''
+          return
+        }
       } catch (err) {
-        if (!editing.value) router.replace(`/campaigns/${campaignId.value}/creatives/${row.id}/edit`)
+        await demand.creatives.remove(row.id)
+        savedDisplayKind.value = ''
         throw err
       }
+      if (format.value === 'native') {
+        try {
+          await nativeAssets.value?.save(row.id)
+        } catch (err) {
+          router.replace(`/campaigns/${campaignId.value}/creatives/${row.id}/edit`)
+          throw err
+        }
+      }
+      toast.success('Объявление создано', { position: 'top-right' })
+      router.push(`/campaigns/${campaignId.value}/creatives/${row.id}/edit`)
+      return
     }
-    toast.success(editing.value ? 'Объявление сохранено' : 'Объявление создано', { position: 'top-right' })
-    router.push(`/campaigns/${campaignId.value}/creatives/${row.id}/edit`)
+    if (!(await saveSettings(creativeId.value))) return
+    if (format.value === 'native') await nativeAssets.value?.save(creativeId.value)
+    await demand.creatives.update(creativeId.value, body)
+    toast.success('Объявление сохранено', { position: 'top-right' })
+    router.push(`/campaigns/${campaignId.value}/creatives/${creativeId.value}/edit`)
   } catch (err) {
     if (err instanceof SyntaxError) toast.error('Счётчики указаны неверно', { position: 'top-right' })
   } finally {
@@ -543,9 +682,12 @@ onMounted(async () => {
   try {
     const campaign = await demand.campaigns.get(campaignId.value)
     format.value = campaign.format
+    siblings.value = await allPages((page) => demand.creatives.list(campaignId.value, page, 200))
     if (!editing.value) return
     const row = await demand.creatives.get(creativeId.value)
     savedStatus.value = row.status
+    form.name = row.name || ''
+    form.positions = row.positions || []
     form.status = row.status
     form.weight = row.weight
     form.start_at = row.start_at

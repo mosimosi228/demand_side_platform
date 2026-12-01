@@ -301,12 +301,16 @@ func StepMeta(fn any) (code, title string) {
 		return "blacklist", "Блеклисты"
 	case "FilterCampaigns":
 		return "filter_campaigns", "Статус и категории кампании"
+	case "CheckWSeat":
+		return "check_wseat", "Вайтлист seat"
+	case "CheckBSeat":
+		return "check_bseat", "Блеклист seat"
 	case "FilterCreatives":
 		return "filter_creatives", "Подбор креативов"
 	case "FilterCPM":
 		return "filter_cpm", "Минимальная ставка"
 	case "Draw":
-		return "draw", "Выпадение по CPM"
+		return "draw", "Выпадение кампании"
 	case "BuildBid":
 		return "build_bid", "Сборка ставки"
 	default:

@@ -14,6 +14,7 @@ import (
 	campaignlisthandler "ad-network/demand/internal/app/service/campaignlist/handler"
 	campaigntargethandler "ad-network/demand/internal/app/service/campaigntarget/handler"
 	creativehandler "ad-network/demand/internal/app/service/creative/handler"
+	"ad-network/demand/internal/app/service/ctr"
 	displaysettingshandler "ad-network/demand/internal/app/service/displaysettings/handler"
 	nativeassethandler "ad-network/demand/internal/app/service/nativeasset/handler"
 	nativeassettypehandler "ad-network/demand/internal/app/service/nativeassettype/handler"
@@ -157,6 +158,9 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	cluster.Bind(b, remote, cfg.NATS.Name)
 	cluster.BindPeers(remote, cfg.NATS.Name, settings.Advertise)
 	go cluster.KeepPeers(ctx, remote, cfg.NATS.Name, settings.Advertise)
+	if cfg.CTR.Enabled {
+		ctr.Start(ctx, cfg.CTR.Interval, ctr.ReadClickHouse(chdb))
+	}
 
 	srv := &http.Server{
 		Addr:              cfg.Listen,

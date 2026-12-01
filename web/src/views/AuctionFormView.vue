@@ -5,7 +5,7 @@
     </PageHeader>
     <form class="card grid gap-4" @submit.prevent="submit">
       <Field label="Название">
-        <input v-model="form.title" class="input" maxlength="255" placeholder="Необязательно" />
+        <input v-model="form.title" class="input" maxlength="255" :placeholder="titlePlaceholder" />
       </Field>
       <Field v-if="admin" label="external_id">
         <input v-model="form.external_id" class="input" maxlength="36" />
@@ -52,13 +52,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useToast } from 'vue-toast-notification'
 import { isAdmin } from '@/api/access'
-import { demand } from '@/api/demand'
-import type { AuctionKind, Format, PaymentModel, Status } from '@/api/types'
-import { AUCTION_TYPES, FORMAT_LABEL, FORMATS, PAYMENT_LABEL, PAYMENTS, STATUS_LABEL, STATUSES, TYPE_LABEL } from '@/catalog'
+import { allPages, demand } from '@/api/demand'
+import type { Auction, AuctionKind, Format, PaymentModel, Status } from '@/api/types'
+import { AUCTION_TYPES, FORMAT_LABEL, FORMATS, PAYMENT_LABEL, PAYMENTS, STATUS_LABEL, STATUSES, TYPE_LABEL, auctionDefaultTitle, placeByCreated } from '@/catalog'
 import CategorySelect from '@/components/CategorySelect.vue'
 import Field from '@/components/Field.vue'
 import PageHeader from '@/components/PageHeader.vue'
@@ -73,6 +73,7 @@ const router = useRouter()
 const toast = useToast()
 const admin = computed(() => isAdmin())
 const busy = ref(false)
+const siblings = ref<Auction[]>([])
 const form = reactive({
   title: '',
   external_id: '',
@@ -86,6 +87,11 @@ const form = reactive({
   rate_limit: 0,
   categories: [] as string[],
   is_private: false,
+})
+const titlePlaceholder = computed(() => auctionDefaultTitle(form.format, placeByCreated(siblings.value)))
+
+onMounted(async () => {
+  siblings.value = await allPages((page) => demand.auctions.list(page, 200))
 })
 
 async function submit() {

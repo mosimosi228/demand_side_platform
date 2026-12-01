@@ -5,11 +5,11 @@
     </PageHeader>
     <form class="card grid gap-4" @submit.prevent="submit">
       <Field label="Название">
-        <input v-model="form.title" class="input" maxlength="255" />
+        <input v-model="form.title" class="input" maxlength="255" :placeholder="titlePlaceholder" />
       </Field>
       <div class="grid items-end gap-4 sm:grid-cols-2">
         <Field label="Формат">
-          <SelectField v-model="form.format" :options="formatOptions" :allow-empty="false" />
+          <SelectField v-model="form.format" :options="formatOptions" :allow-empty="false" :disabled="editing" />
         </Field>
         <Field label="Статус" :hint="statusHint">
           <SelectField v-model="form.status" :options="statusFieldOptions" :allow-empty="false" :disabled="statusLocked" />
@@ -38,13 +38,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from 'vue-toast-notification'
 import { allowed, currentMe } from '@/api/access'
-import { demand } from '@/api/demand'
-import type { Format, PaymentModel, Person, Rotation, Status } from '@/api/types'
-import { FORMAT_LABEL, FORMATS, PAYMENT_LABEL, PAYMENTS, ROTATION_LABEL, ROTATIONS, STATUS_LABEL, statusChoices, statusFieldLocked } from '@/catalog'
+import { allPages, demand } from '@/api/demand'
+import type { Campaign, Format, PaymentModel, Person, Rotation, Status } from '@/api/types'
+import { FORMAT_LABEL, FORMATS, PAYMENT_LABEL, PAYMENTS, ROTATION_LABEL, ROTATIONS, STATUS_LABEL, campaignKind, placeByCreated, statusChoices, statusFieldLocked } from '@/catalog'
 import CategorySelect from '@/components/CategorySelect.vue'
 import Field from '@/components/Field.vue'
 import PageHeader from '@/components/PageHeader.vue'
@@ -72,6 +72,7 @@ const statusHint = computed(() => {
   if (savedStatus.value === 'active' || savedStatus.value === 'inactive') return 'Включить или выключить. На модерацию не отправляет.'
   return 'Сохранение отправит на модерацию.'
 })
+const owned = ref<Campaign[]>([])
 const preset = String(route.query.format || '')
 const form = reactive({
   title: '',
@@ -83,6 +84,7 @@ const form = reactive({
   categories: [] as string[],
   owner_id: currentMe().value?.id || '',
 })
+const titlePlaceholder = computed(() => `${campaignKind(form.format)} #${placeByCreated(owned.value)}`)
 
 const body = () => ({
   title: form.title.trim(),
@@ -113,8 +115,22 @@ async function submit() {
   }
 }
 
+async function loadOwned(ownerId: string) {
+  if (!ownerId) {
+    owned.value = []
+    return
+  }
+  const rows = await allPages((page) => demand.campaigns.list(page, 200, { owner_id: ownerId }))
+  owned.value = rows.filter((row) => row.owner_id === ownerId)
+}
+
+watch(() => form.owner_id, (ownerId) => {
+  void loadOwned(ownerId)
+})
+
 onMounted(async () => {
   if (canAssign.value) people.value = await demand.users.list()
+  await loadOwned(form.owner_id)
   if (!editing.value) return
   const row = await demand.campaigns.get(String(route.params.id))
   form.title = row.title || ''

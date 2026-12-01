@@ -7,20 +7,186 @@ package mapping
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
+
+const countTargetBrowserVersions = `-- name: CountTargetBrowserVersions :one
+SELECT count(*)
+FROM target_browser_versions v
+JOIN target_browsers b ON b.id = v.browser_id
+WHERE (
+    $1::text = ''
+    OR b.name ILIKE '%' || $1 || '%' ESCAPE '\'
+    OR v.version ILIKE '%' || $1 || '%' ESCAPE '\'
+)
+`
+
+func (q *Queries) CountTargetBrowserVersions(ctx context.Context, q_ string) (int64, error) {
+	row := q.db.QueryRow(ctx, countTargetBrowserVersions, q_)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countTargetBrowsers = `-- name: CountTargetBrowsers :one
+SELECT count(*) FROM target_browsers
+WHERE (
+    $1::text = ''
+    OR name ILIKE '%' || $1 || '%' ESCAPE '\'
+)
+`
+
+func (q *Queries) CountTargetBrowsers(ctx context.Context, q_ string) (int64, error) {
+	row := q.db.QueryRow(ctx, countTargetBrowsers, q_)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countTargetCarriers = `-- name: CountTargetCarriers :one
+SELECT count(*)
+FROM target_carriers i
+LEFT JOIN target_countries c ON c.id = i.country_id
+WHERE (
+    $1::text = ''
+    OR i.name ILIKE '%' || $1 || '%' ESCAPE '\'
+    OR COALESCE(c.code, '') ILIKE '%' || $1 || '%' ESCAPE '\'
+)
+`
+
+func (q *Queries) CountTargetCarriers(ctx context.Context, q_ string) (int64, error) {
+	row := q.db.QueryRow(ctx, countTargetCarriers, q_)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countTargetCountries = `-- name: CountTargetCountries :one
+SELECT count(*) FROM target_countries
+WHERE (
+    $1::text = ''
+    OR code ILIKE '%' || $1 || '%' ESCAPE '\'
+    OR name ILIKE '%' || $1 || '%' ESCAPE '\'
+)
+`
+
+func (q *Queries) CountTargetCountries(ctx context.Context, q_ string) (int64, error) {
+	row := q.db.QueryRow(ctx, countTargetCountries, q_)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countTargetDeviceLanguages = `-- name: CountTargetDeviceLanguages :one
+SELECT count(*) FROM target_device_languages
+WHERE (
+    $1::text = ''
+    OR code ILIKE '%' || $1 || '%' ESCAPE '\'
+    OR name ILIKE '%' || $1 || '%' ESCAPE '\'
+)
+`
+
+func (q *Queries) CountTargetDeviceLanguages(ctx context.Context, q_ string) (int64, error) {
+	row := q.db.QueryRow(ctx, countTargetDeviceLanguages, q_)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countTargetDeviceModels = `-- name: CountTargetDeviceModels :one
+SELECT count(*) FROM target_device_models
+WHERE (
+    $1::text = ''
+    OR name ILIKE '%' || $1 || '%' ESCAPE '\'
+)
+`
+
+func (q *Queries) CountTargetDeviceModels(ctx context.Context, q_ string) (int64, error) {
+	row := q.db.QueryRow(ctx, countTargetDeviceModels, q_)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countTargetISPs = `-- name: CountTargetISPs :one
+SELECT count(*)
+FROM target_isps i
+LEFT JOIN target_countries c ON c.id = i.country_id
+WHERE (
+    $1::text = ''
+    OR i.name ILIKE '%' || $1 || '%' ESCAPE '\'
+    OR COALESCE(c.code, '') ILIKE '%' || $1 || '%' ESCAPE '\'
+)
+`
+
+func (q *Queries) CountTargetISPs(ctx context.Context, q_ string) (int64, error) {
+	row := q.db.QueryRow(ctx, countTargetISPs, q_)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countTargetOperatingSystemVersions = `-- name: CountTargetOperatingSystemVersions :one
+SELECT count(*)
+FROM target_operating_system_versions v
+JOIN target_operating_systems o ON o.id = v.os_id
+WHERE (
+    $1::text = ''
+    OR o.name ILIKE '%' || $1 || '%' ESCAPE '\'
+    OR v.version ILIKE '%' || $1 || '%' ESCAPE '\'
+)
+`
+
+func (q *Queries) CountTargetOperatingSystemVersions(ctx context.Context, q_ string) (int64, error) {
+	row := q.db.QueryRow(ctx, countTargetOperatingSystemVersions, q_)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countTargetOperatingSystems = `-- name: CountTargetOperatingSystems :one
+SELECT count(*) FROM target_operating_systems
+WHERE (
+    $1::text = ''
+    OR name ILIKE '%' || $1 || '%' ESCAPE '\'
+)
+`
+
+func (q *Queries) CountTargetOperatingSystems(ctx context.Context, q_ string) (int64, error) {
+	row := q.db.QueryRow(ctx, countTargetOperatingSystems, q_)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countTargetSites = `-- name: CountTargetSites :one
+SELECT count(*) FROM target_sites
+WHERE (
+    $1::text = ''
+    OR value ILIKE '%' || $1 || '%' ESCAPE '\'
+)
+`
+
+func (q *Queries) CountTargetSites(ctx context.Context, q_ string) (int64, error) {
+	row := q.db.QueryRow(ctx, countTargetSites, q_)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
 
 const getOrCreateTargetBrowser = `-- name: GetOrCreateTargetBrowser :one
 INSERT INTO target_browsers (name)
 VALUES ($1)
 ON CONFLICT (name) DO UPDATE
     SET name = target_browsers.name
-RETURNING id, name
+RETURNING id, name, status
 `
 
 func (q *Queries) GetOrCreateTargetBrowser(ctx context.Context, name string) (*TargetBrowser, error) {
 	row := q.db.QueryRow(ctx, getOrCreateTargetBrowser, name)
 	var i TargetBrowser
-	err := row.Scan(&i.ID, &i.Name)
+	err := row.Scan(&i.ID, &i.Name, &i.Status)
 	return &i, err
 }
 
@@ -29,7 +195,7 @@ INSERT INTO target_browser_versions (browser_id, version)
 VALUES ($1, $2)
 ON CONFLICT (browser_id, version) DO UPDATE
     SET version = target_browser_versions.version
-RETURNING id, browser_id, version
+RETURNING id, browser_id, version, status
 `
 
 type GetOrCreateTargetBrowserVersionParams struct {
@@ -40,22 +206,37 @@ type GetOrCreateTargetBrowserVersionParams struct {
 func (q *Queries) GetOrCreateTargetBrowserVersion(ctx context.Context, arg GetOrCreateTargetBrowserVersionParams) (*TargetBrowserVersion, error) {
 	row := q.db.QueryRow(ctx, getOrCreateTargetBrowserVersion, arg.BrowserID, arg.Version)
 	var i TargetBrowserVersion
-	err := row.Scan(&i.ID, &i.BrowserID, &i.Version)
+	err := row.Scan(
+		&i.ID,
+		&i.BrowserID,
+		&i.Version,
+		&i.Status,
+	)
 	return &i, err
 }
 
 const getOrCreateTargetCarrier = `-- name: GetOrCreateTargetCarrier :one
-INSERT INTO target_carriers (name)
-VALUES ($1)
-ON CONFLICT (name) DO UPDATE
+INSERT INTO target_carriers (name, country_id)
+VALUES ($1, $2)
+ON CONFLICT (name, country_id) DO UPDATE
     SET name = target_carriers.name
-RETURNING id, name
+RETURNING id, name, country_id, status
 `
 
-func (q *Queries) GetOrCreateTargetCarrier(ctx context.Context, name string) (*TargetCarrier, error) {
-	row := q.db.QueryRow(ctx, getOrCreateTargetCarrier, name)
+type GetOrCreateTargetCarrierParams struct {
+	Name      string      `json:"name"`
+	CountryID pgtype.Int8 `json:"country_id"`
+}
+
+func (q *Queries) GetOrCreateTargetCarrier(ctx context.Context, arg GetOrCreateTargetCarrierParams) (*TargetCarrier, error) {
+	row := q.db.QueryRow(ctx, getOrCreateTargetCarrier, arg.Name, arg.CountryID)
 	var i TargetCarrier
-	err := row.Scan(&i.ID, &i.Name)
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.CountryID,
+		&i.Status,
+	)
 	return &i, err
 }
 
@@ -64,7 +245,7 @@ INSERT INTO target_countries (code, name)
 VALUES ($1, $2)
 ON CONFLICT (code) DO UPDATE
     SET code = target_countries.code
-RETURNING id, code, name
+RETURNING id, code, name, status
 `
 
 type GetOrCreateTargetCountryParams struct {
@@ -75,7 +256,12 @@ type GetOrCreateTargetCountryParams struct {
 func (q *Queries) GetOrCreateTargetCountry(ctx context.Context, arg GetOrCreateTargetCountryParams) (*TargetCountry, error) {
 	row := q.db.QueryRow(ctx, getOrCreateTargetCountry, arg.Code, arg.Name)
 	var i TargetCountry
-	err := row.Scan(&i.ID, &i.Code, &i.Name)
+	err := row.Scan(
+		&i.ID,
+		&i.Code,
+		&i.Name,
+		&i.Status,
+	)
 	return &i, err
 }
 
@@ -84,7 +270,7 @@ INSERT INTO target_device_languages (code, name)
 VALUES ($1, $2)
 ON CONFLICT (code) DO UPDATE
     SET code = target_device_languages.code
-RETURNING id, code, name
+RETURNING id, code, name, status
 `
 
 type GetOrCreateTargetDeviceLanguageParams struct {
@@ -95,7 +281,12 @@ type GetOrCreateTargetDeviceLanguageParams struct {
 func (q *Queries) GetOrCreateTargetDeviceLanguage(ctx context.Context, arg GetOrCreateTargetDeviceLanguageParams) (*TargetDeviceLanguage, error) {
 	row := q.db.QueryRow(ctx, getOrCreateTargetDeviceLanguage, arg.Code, arg.Name)
 	var i TargetDeviceLanguage
-	err := row.Scan(&i.ID, &i.Code, &i.Name)
+	err := row.Scan(
+		&i.ID,
+		&i.Code,
+		&i.Name,
+		&i.Status,
+	)
 	return &i, err
 }
 
@@ -104,28 +295,38 @@ INSERT INTO target_device_models (name)
 VALUES ($1)
 ON CONFLICT (name) DO UPDATE
     SET name = target_device_models.name
-RETURNING id, name
+RETURNING id, name, status
 `
 
 func (q *Queries) GetOrCreateTargetDeviceModel(ctx context.Context, name string) (*TargetDeviceModel, error) {
 	row := q.db.QueryRow(ctx, getOrCreateTargetDeviceModel, name)
 	var i TargetDeviceModel
-	err := row.Scan(&i.ID, &i.Name)
+	err := row.Scan(&i.ID, &i.Name, &i.Status)
 	return &i, err
 }
 
 const getOrCreateTargetISP = `-- name: GetOrCreateTargetISP :one
-INSERT INTO target_isps (name)
-VALUES ($1)
-ON CONFLICT (name) DO UPDATE
+INSERT INTO target_isps (name, country_id)
+VALUES ($1, $2)
+ON CONFLICT (name, country_id) DO UPDATE
     SET name = target_isps.name
-RETURNING id, name
+RETURNING id, name, country_id, status
 `
 
-func (q *Queries) GetOrCreateTargetISP(ctx context.Context, name string) (*TargetIsp, error) {
-	row := q.db.QueryRow(ctx, getOrCreateTargetISP, name)
+type GetOrCreateTargetISPParams struct {
+	Name      string      `json:"name"`
+	CountryID pgtype.Int8 `json:"country_id"`
+}
+
+func (q *Queries) GetOrCreateTargetISP(ctx context.Context, arg GetOrCreateTargetISPParams) (*TargetIsp, error) {
+	row := q.db.QueryRow(ctx, getOrCreateTargetISP, arg.Name, arg.CountryID)
 	var i TargetIsp
-	err := row.Scan(&i.ID, &i.Name)
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.CountryID,
+		&i.Status,
+	)
 	return &i, err
 }
 
@@ -134,13 +335,38 @@ INSERT INTO target_operating_systems (name)
 VALUES ($1)
 ON CONFLICT (name) DO UPDATE
     SET name = target_operating_systems.name
-RETURNING id, name
+RETURNING id, name, status
 `
 
 func (q *Queries) GetOrCreateTargetOperatingSystem(ctx context.Context, name string) (*TargetOperatingSystem, error) {
 	row := q.db.QueryRow(ctx, getOrCreateTargetOperatingSystem, name)
 	var i TargetOperatingSystem
-	err := row.Scan(&i.ID, &i.Name)
+	err := row.Scan(&i.ID, &i.Name, &i.Status)
+	return &i, err
+}
+
+const getOrCreateTargetOperatingSystemVersion = `-- name: GetOrCreateTargetOperatingSystemVersion :one
+INSERT INTO target_operating_system_versions (os_id, version)
+VALUES ($1, $2)
+ON CONFLICT (os_id, version) DO UPDATE
+    SET version = target_operating_system_versions.version
+RETURNING id, os_id, version, status
+`
+
+type GetOrCreateTargetOperatingSystemVersionParams struct {
+	OsID    int64  `json:"os_id"`
+	Version string `json:"version"`
+}
+
+func (q *Queries) GetOrCreateTargetOperatingSystemVersion(ctx context.Context, arg GetOrCreateTargetOperatingSystemVersionParams) (*TargetOperatingSystemVersion, error) {
+	row := q.db.QueryRow(ctx, getOrCreateTargetOperatingSystemVersion, arg.OsID, arg.Version)
+	var i TargetOperatingSystemVersion
+	err := row.Scan(
+		&i.ID,
+		&i.OsID,
+		&i.Version,
+		&i.Status,
+	)
 	return &i, err
 }
 
@@ -149,30 +375,30 @@ INSERT INTO target_sites (value)
 VALUES ($1)
 ON CONFLICT (value) DO UPDATE
     SET value = target_sites.value
-RETURNING id, value
+RETURNING id, value, status
 `
 
 func (q *Queries) GetOrCreateTargetSite(ctx context.Context, value string) (*TargetSite, error) {
 	row := q.db.QueryRow(ctx, getOrCreateTargetSite, value)
 	var i TargetSite
-	err := row.Scan(&i.ID, &i.Value)
+	err := row.Scan(&i.ID, &i.Value, &i.Status)
 	return &i, err
 }
 
 const getTargetBrowserByName = `-- name: GetTargetBrowserByName :one
-SELECT id, name FROM target_browsers
+SELECT id, name, status FROM target_browsers
 WHERE name = $1
 `
 
 func (q *Queries) GetTargetBrowserByName(ctx context.Context, name string) (*TargetBrowser, error) {
 	row := q.db.QueryRow(ctx, getTargetBrowserByName, name)
 	var i TargetBrowser
-	err := row.Scan(&i.ID, &i.Name)
+	err := row.Scan(&i.ID, &i.Name, &i.Status)
 	return &i, err
 }
 
 const getTargetBrowserVersion = `-- name: GetTargetBrowserVersion :one
-SELECT id, browser_id, version FROM target_browser_versions
+SELECT id, browser_id, version, status FROM target_browser_versions
 WHERE browser_id = $1 AND version = $2
 `
 
@@ -184,91 +410,150 @@ type GetTargetBrowserVersionParams struct {
 func (q *Queries) GetTargetBrowserVersion(ctx context.Context, arg GetTargetBrowserVersionParams) (*TargetBrowserVersion, error) {
 	row := q.db.QueryRow(ctx, getTargetBrowserVersion, arg.BrowserID, arg.Version)
 	var i TargetBrowserVersion
-	err := row.Scan(&i.ID, &i.BrowserID, &i.Version)
+	err := row.Scan(
+		&i.ID,
+		&i.BrowserID,
+		&i.Version,
+		&i.Status,
+	)
 	return &i, err
 }
 
-const getTargetCarrierByName = `-- name: GetTargetCarrierByName :one
-SELECT id, name FROM target_carriers
+const getTargetCarrier = `-- name: GetTargetCarrier :one
+SELECT id, name, country_id, status FROM target_carriers
 WHERE name = $1
+  AND country_id IS NOT DISTINCT FROM $2
 `
 
-func (q *Queries) GetTargetCarrierByName(ctx context.Context, name string) (*TargetCarrier, error) {
-	row := q.db.QueryRow(ctx, getTargetCarrierByName, name)
+type GetTargetCarrierParams struct {
+	Name      string      `json:"name"`
+	CountryID pgtype.Int8 `json:"country_id"`
+}
+
+func (q *Queries) GetTargetCarrier(ctx context.Context, arg GetTargetCarrierParams) (*TargetCarrier, error) {
+	row := q.db.QueryRow(ctx, getTargetCarrier, arg.Name, arg.CountryID)
 	var i TargetCarrier
-	err := row.Scan(&i.ID, &i.Name)
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.CountryID,
+		&i.Status,
+	)
 	return &i, err
 }
 
 const getTargetCountryByCode = `-- name: GetTargetCountryByCode :one
-SELECT id, code, name FROM target_countries
+SELECT id, code, name, status FROM target_countries
 WHERE code = $1
 `
 
 func (q *Queries) GetTargetCountryByCode(ctx context.Context, code string) (*TargetCountry, error) {
 	row := q.db.QueryRow(ctx, getTargetCountryByCode, code)
 	var i TargetCountry
-	err := row.Scan(&i.ID, &i.Code, &i.Name)
+	err := row.Scan(
+		&i.ID,
+		&i.Code,
+		&i.Name,
+		&i.Status,
+	)
 	return &i, err
 }
 
 const getTargetDeviceLanguageByCode = `-- name: GetTargetDeviceLanguageByCode :one
-SELECT id, code, name FROM target_device_languages
+SELECT id, code, name, status FROM target_device_languages
 WHERE code = $1
 `
 
 func (q *Queries) GetTargetDeviceLanguageByCode(ctx context.Context, code string) (*TargetDeviceLanguage, error) {
 	row := q.db.QueryRow(ctx, getTargetDeviceLanguageByCode, code)
 	var i TargetDeviceLanguage
-	err := row.Scan(&i.ID, &i.Code, &i.Name)
+	err := row.Scan(
+		&i.ID,
+		&i.Code,
+		&i.Name,
+		&i.Status,
+	)
 	return &i, err
 }
 
 const getTargetDeviceModelByName = `-- name: GetTargetDeviceModelByName :one
-SELECT id, name FROM target_device_models
+SELECT id, name, status FROM target_device_models
 WHERE name = $1
 `
 
 func (q *Queries) GetTargetDeviceModelByName(ctx context.Context, name string) (*TargetDeviceModel, error) {
 	row := q.db.QueryRow(ctx, getTargetDeviceModelByName, name)
 	var i TargetDeviceModel
-	err := row.Scan(&i.ID, &i.Name)
+	err := row.Scan(&i.ID, &i.Name, &i.Status)
 	return &i, err
 }
 
-const getTargetISPByName = `-- name: GetTargetISPByName :one
-SELECT id, name FROM target_isps
+const getTargetISP = `-- name: GetTargetISP :one
+SELECT id, name, country_id, status FROM target_isps
 WHERE name = $1
+  AND country_id IS NOT DISTINCT FROM $2
 `
 
-func (q *Queries) GetTargetISPByName(ctx context.Context, name string) (*TargetIsp, error) {
-	row := q.db.QueryRow(ctx, getTargetISPByName, name)
+type GetTargetISPParams struct {
+	Name      string      `json:"name"`
+	CountryID pgtype.Int8 `json:"country_id"`
+}
+
+func (q *Queries) GetTargetISP(ctx context.Context, arg GetTargetISPParams) (*TargetIsp, error) {
+	row := q.db.QueryRow(ctx, getTargetISP, arg.Name, arg.CountryID)
 	var i TargetIsp
-	err := row.Scan(&i.ID, &i.Name)
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.CountryID,
+		&i.Status,
+	)
 	return &i, err
 }
 
 const getTargetOperatingSystemByName = `-- name: GetTargetOperatingSystemByName :one
-SELECT id, name FROM target_operating_systems
+SELECT id, name, status FROM target_operating_systems
 WHERE name = $1
 `
 
 func (q *Queries) GetTargetOperatingSystemByName(ctx context.Context, name string) (*TargetOperatingSystem, error) {
 	row := q.db.QueryRow(ctx, getTargetOperatingSystemByName, name)
 	var i TargetOperatingSystem
-	err := row.Scan(&i.ID, &i.Name)
+	err := row.Scan(&i.ID, &i.Name, &i.Status)
+	return &i, err
+}
+
+const getTargetOperatingSystemVersion = `-- name: GetTargetOperatingSystemVersion :one
+SELECT id, os_id, version, status FROM target_operating_system_versions
+WHERE os_id = $1 AND version = $2
+`
+
+type GetTargetOperatingSystemVersionParams struct {
+	OsID    int64  `json:"os_id"`
+	Version string `json:"version"`
+}
+
+func (q *Queries) GetTargetOperatingSystemVersion(ctx context.Context, arg GetTargetOperatingSystemVersionParams) (*TargetOperatingSystemVersion, error) {
+	row := q.db.QueryRow(ctx, getTargetOperatingSystemVersion, arg.OsID, arg.Version)
+	var i TargetOperatingSystemVersion
+	err := row.Scan(
+		&i.ID,
+		&i.OsID,
+		&i.Version,
+		&i.Status,
+	)
 	return &i, err
 }
 
 const getTargetSiteByValue = `-- name: GetTargetSiteByValue :one
-SELECT id, value FROM target_sites
+SELECT id, value, status FROM target_sites
 WHERE value = $1
 `
 
 func (q *Queries) GetTargetSiteByValue(ctx context.Context, value string) (*TargetSite, error) {
 	row := q.db.QueryRow(ctx, getTargetSiteByValue, value)
 	var i TargetSite
-	err := row.Scan(&i.ID, &i.Value)
+	err := row.Scan(&i.ID, &i.Value, &i.Status)
 	return &i, err
 }
 
@@ -344,7 +629,7 @@ func (q *Queries) ListTargetBrowserVersions(ctx context.Context) ([]*ListTargetB
 }
 
 const listTargetBrowsers = `-- name: ListTargetBrowsers :many
-SELECT id, name FROM target_browsers
+SELECT id, name, status FROM target_browsers
 ORDER BY name
 `
 
@@ -357,7 +642,7 @@ func (q *Queries) ListTargetBrowsers(ctx context.Context) ([]*TargetBrowser, err
 	items := []*TargetBrowser{}
 	for rows.Next() {
 		var i TargetBrowser
-		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+		if err := rows.Scan(&i.ID, &i.Name, &i.Status); err != nil {
 			return nil, err
 		}
 		items = append(items, &i)
@@ -369,7 +654,7 @@ func (q *Queries) ListTargetBrowsers(ctx context.Context) ([]*TargetBrowser, err
 }
 
 const listTargetCarriers = `-- name: ListTargetCarriers :many
-SELECT id, name FROM target_carriers
+SELECT id, name, country_id, status FROM target_carriers
 ORDER BY name
 `
 
@@ -382,7 +667,12 @@ func (q *Queries) ListTargetCarriers(ctx context.Context) ([]*TargetCarrier, err
 	items := []*TargetCarrier{}
 	for rows.Next() {
 		var i TargetCarrier
-		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.CountryID,
+			&i.Status,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, &i)
@@ -394,7 +684,7 @@ func (q *Queries) ListTargetCarriers(ctx context.Context) ([]*TargetCarrier, err
 }
 
 const listTargetCountries = `-- name: ListTargetCountries :many
-SELECT id, code, name FROM target_countries
+SELECT id, code, name, status FROM target_countries
 ORDER BY name, code
 `
 
@@ -407,7 +697,12 @@ func (q *Queries) ListTargetCountries(ctx context.Context) ([]*TargetCountry, er
 	items := []*TargetCountry{}
 	for rows.Next() {
 		var i TargetCountry
-		if err := rows.Scan(&i.ID, &i.Code, &i.Name); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Code,
+			&i.Name,
+			&i.Status,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, &i)
@@ -419,7 +714,7 @@ func (q *Queries) ListTargetCountries(ctx context.Context) ([]*TargetCountry, er
 }
 
 const listTargetDeviceLanguages = `-- name: ListTargetDeviceLanguages :many
-SELECT id, code, name FROM target_device_languages
+SELECT id, code, name, status FROM target_device_languages
 ORDER BY name, code
 `
 
@@ -432,7 +727,12 @@ func (q *Queries) ListTargetDeviceLanguages(ctx context.Context) ([]*TargetDevic
 	items := []*TargetDeviceLanguage{}
 	for rows.Next() {
 		var i TargetDeviceLanguage
-		if err := rows.Scan(&i.ID, &i.Code, &i.Name); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Code,
+			&i.Name,
+			&i.Status,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, &i)
@@ -444,7 +744,7 @@ func (q *Queries) ListTargetDeviceLanguages(ctx context.Context) ([]*TargetDevic
 }
 
 const listTargetDeviceModels = `-- name: ListTargetDeviceModels :many
-SELECT id, name FROM target_device_models
+SELECT id, name, status FROM target_device_models
 ORDER BY name
 `
 
@@ -457,7 +757,7 @@ func (q *Queries) ListTargetDeviceModels(ctx context.Context) ([]*TargetDeviceMo
 	items := []*TargetDeviceModel{}
 	for rows.Next() {
 		var i TargetDeviceModel
-		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+		if err := rows.Scan(&i.ID, &i.Name, &i.Status); err != nil {
 			return nil, err
 		}
 		items = append(items, &i)
@@ -469,7 +769,7 @@ func (q *Queries) ListTargetDeviceModels(ctx context.Context) ([]*TargetDeviceMo
 }
 
 const listTargetISPs = `-- name: ListTargetISPs :many
-SELECT id, name FROM target_isps
+SELECT id, name, country_id, status FROM target_isps
 ORDER BY name
 `
 
@@ -482,6 +782,43 @@ func (q *Queries) ListTargetISPs(ctx context.Context) ([]*TargetIsp, error) {
 	items := []*TargetIsp{}
 	for rows.Next() {
 		var i TargetIsp
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.CountryID,
+			&i.Status,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, &i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTargetOperatingSystemVersions = `-- name: ListTargetOperatingSystemVersions :many
+SELECT v.id, (o.name || ' ' || v.version)::text AS name
+FROM target_operating_system_versions v
+JOIN target_operating_systems o ON o.id = v.os_id
+ORDER BY o.name, v.version
+`
+
+type ListTargetOperatingSystemVersionsRow struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+func (q *Queries) ListTargetOperatingSystemVersions(ctx context.Context) ([]*ListTargetOperatingSystemVersionsRow, error) {
+	rows, err := q.db.Query(ctx, listTargetOperatingSystemVersions)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []*ListTargetOperatingSystemVersionsRow{}
+	for rows.Next() {
+		var i ListTargetOperatingSystemVersionsRow
 		if err := rows.Scan(&i.ID, &i.Name); err != nil {
 			return nil, err
 		}
@@ -494,7 +831,7 @@ func (q *Queries) ListTargetISPs(ctx context.Context) ([]*TargetIsp, error) {
 }
 
 const listTargetOperatingSystems = `-- name: ListTargetOperatingSystems :many
-SELECT id, name FROM target_operating_systems
+SELECT id, name, status FROM target_operating_systems
 ORDER BY name
 `
 
@@ -507,7 +844,7 @@ func (q *Queries) ListTargetOperatingSystems(ctx context.Context) ([]*TargetOper
 	items := []*TargetOperatingSystem{}
 	for rows.Next() {
 		var i TargetOperatingSystem
-		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+		if err := rows.Scan(&i.ID, &i.Name, &i.Status); err != nil {
 			return nil, err
 		}
 		items = append(items, &i)
@@ -519,7 +856,7 @@ func (q *Queries) ListTargetOperatingSystems(ctx context.Context) ([]*TargetOper
 }
 
 const listTargetSites = `-- name: ListTargetSites :many
-SELECT id, value FROM target_sites
+SELECT id, value, status FROM target_sites
 ORDER BY value
 `
 
@@ -532,7 +869,7 @@ func (q *Queries) ListTargetSites(ctx context.Context) ([]*TargetSite, error) {
 	items := []*TargetSite{}
 	for rows.Next() {
 		var i TargetSite
-		if err := rows.Scan(&i.ID, &i.Value); err != nil {
+		if err := rows.Scan(&i.ID, &i.Value, &i.Status); err != nil {
 			return nil, err
 		}
 		items = append(items, &i)
@@ -541,4 +878,658 @@ func (q *Queries) ListTargetSites(ctx context.Context) ([]*TargetSite, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const searchTargetBrowserVersions = `-- name: SearchTargetBrowserVersions :many
+SELECT v.id, b.name AS browser, v.version, v.status
+FROM target_browser_versions v
+JOIN target_browsers b ON b.id = v.browser_id
+WHERE (
+    $1::text = ''
+    OR b.name ILIKE '%' || $1 || '%' ESCAPE '\'
+    OR v.version ILIKE '%' || $1 || '%' ESCAPE '\'
+)
+ORDER BY b.name, v.version, v.id
+LIMIT $3 OFFSET $2
+`
+
+type SearchTargetBrowserVersionsParams struct {
+	Q         string `json:"q"`
+	RowOffset int32  `json:"row_offset"`
+	RowLimit  int32  `json:"row_limit"`
+}
+
+type SearchTargetBrowserVersionsRow struct {
+	ID      int64      `json:"id"`
+	Browser string     `json:"browser"`
+	Version string     `json:"version"`
+	Status  StatusType `json:"status"`
+}
+
+func (q *Queries) SearchTargetBrowserVersions(ctx context.Context, arg SearchTargetBrowserVersionsParams) ([]*SearchTargetBrowserVersionsRow, error) {
+	rows, err := q.db.Query(ctx, searchTargetBrowserVersions, arg.Q, arg.RowOffset, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []*SearchTargetBrowserVersionsRow{}
+	for rows.Next() {
+		var i SearchTargetBrowserVersionsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Browser,
+			&i.Version,
+			&i.Status,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, &i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const searchTargetBrowsers = `-- name: SearchTargetBrowsers :many
+SELECT id, name, status FROM target_browsers
+WHERE (
+    $1::text = ''
+    OR name ILIKE '%' || $1 || '%' ESCAPE '\'
+)
+ORDER BY name, id
+LIMIT $3 OFFSET $2
+`
+
+type SearchTargetBrowsersParams struct {
+	Q         string `json:"q"`
+	RowOffset int32  `json:"row_offset"`
+	RowLimit  int32  `json:"row_limit"`
+}
+
+func (q *Queries) SearchTargetBrowsers(ctx context.Context, arg SearchTargetBrowsersParams) ([]*TargetBrowser, error) {
+	rows, err := q.db.Query(ctx, searchTargetBrowsers, arg.Q, arg.RowOffset, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []*TargetBrowser{}
+	for rows.Next() {
+		var i TargetBrowser
+		if err := rows.Scan(&i.ID, &i.Name, &i.Status); err != nil {
+			return nil, err
+		}
+		items = append(items, &i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const searchTargetCarriers = `-- name: SearchTargetCarriers :many
+SELECT i.id, i.name, COALESCE(c.code, '')::text AS code, i.status
+FROM target_carriers i
+LEFT JOIN target_countries c ON c.id = i.country_id
+WHERE (
+    $1::text = ''
+    OR i.name ILIKE '%' || $1 || '%' ESCAPE '\'
+    OR COALESCE(c.code, '') ILIKE '%' || $1 || '%' ESCAPE '\'
+)
+ORDER BY c.code NULLS FIRST, i.name, i.id
+LIMIT $3 OFFSET $2
+`
+
+type SearchTargetCarriersParams struct {
+	Q         string `json:"q"`
+	RowOffset int32  `json:"row_offset"`
+	RowLimit  int32  `json:"row_limit"`
+}
+
+type SearchTargetCarriersRow struct {
+	ID     int64      `json:"id"`
+	Name   string     `json:"name"`
+	Code   string     `json:"code"`
+	Status StatusType `json:"status"`
+}
+
+func (q *Queries) SearchTargetCarriers(ctx context.Context, arg SearchTargetCarriersParams) ([]*SearchTargetCarriersRow, error) {
+	rows, err := q.db.Query(ctx, searchTargetCarriers, arg.Q, arg.RowOffset, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []*SearchTargetCarriersRow{}
+	for rows.Next() {
+		var i SearchTargetCarriersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Code,
+			&i.Status,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, &i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const searchTargetCountries = `-- name: SearchTargetCountries :many
+SELECT id, code, name, status FROM target_countries
+WHERE (
+    $1::text = ''
+    OR code ILIKE '%' || $1 || '%' ESCAPE '\'
+    OR name ILIKE '%' || $1 || '%' ESCAPE '\'
+)
+ORDER BY code, id
+LIMIT $3 OFFSET $2
+`
+
+type SearchTargetCountriesParams struct {
+	Q         string `json:"q"`
+	RowOffset int32  `json:"row_offset"`
+	RowLimit  int32  `json:"row_limit"`
+}
+
+func (q *Queries) SearchTargetCountries(ctx context.Context, arg SearchTargetCountriesParams) ([]*TargetCountry, error) {
+	rows, err := q.db.Query(ctx, searchTargetCountries, arg.Q, arg.RowOffset, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []*TargetCountry{}
+	for rows.Next() {
+		var i TargetCountry
+		if err := rows.Scan(
+			&i.ID,
+			&i.Code,
+			&i.Name,
+			&i.Status,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, &i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const searchTargetDeviceLanguages = `-- name: SearchTargetDeviceLanguages :many
+SELECT id, code, name, status FROM target_device_languages
+WHERE (
+    $1::text = ''
+    OR code ILIKE '%' || $1 || '%' ESCAPE '\'
+    OR name ILIKE '%' || $1 || '%' ESCAPE '\'
+)
+ORDER BY code, id
+LIMIT $3 OFFSET $2
+`
+
+type SearchTargetDeviceLanguagesParams struct {
+	Q         string `json:"q"`
+	RowOffset int32  `json:"row_offset"`
+	RowLimit  int32  `json:"row_limit"`
+}
+
+func (q *Queries) SearchTargetDeviceLanguages(ctx context.Context, arg SearchTargetDeviceLanguagesParams) ([]*TargetDeviceLanguage, error) {
+	rows, err := q.db.Query(ctx, searchTargetDeviceLanguages, arg.Q, arg.RowOffset, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []*TargetDeviceLanguage{}
+	for rows.Next() {
+		var i TargetDeviceLanguage
+		if err := rows.Scan(
+			&i.ID,
+			&i.Code,
+			&i.Name,
+			&i.Status,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, &i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const searchTargetDeviceModels = `-- name: SearchTargetDeviceModels :many
+SELECT id, name, status FROM target_device_models
+WHERE (
+    $1::text = ''
+    OR name ILIKE '%' || $1 || '%' ESCAPE '\'
+)
+ORDER BY name, id
+LIMIT $3 OFFSET $2
+`
+
+type SearchTargetDeviceModelsParams struct {
+	Q         string `json:"q"`
+	RowOffset int32  `json:"row_offset"`
+	RowLimit  int32  `json:"row_limit"`
+}
+
+func (q *Queries) SearchTargetDeviceModels(ctx context.Context, arg SearchTargetDeviceModelsParams) ([]*TargetDeviceModel, error) {
+	rows, err := q.db.Query(ctx, searchTargetDeviceModels, arg.Q, arg.RowOffset, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []*TargetDeviceModel{}
+	for rows.Next() {
+		var i TargetDeviceModel
+		if err := rows.Scan(&i.ID, &i.Name, &i.Status); err != nil {
+			return nil, err
+		}
+		items = append(items, &i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const searchTargetISPs = `-- name: SearchTargetISPs :many
+SELECT i.id, i.name, COALESCE(c.code, '')::text AS code, i.status
+FROM target_isps i
+LEFT JOIN target_countries c ON c.id = i.country_id
+WHERE (
+    $1::text = ''
+    OR i.name ILIKE '%' || $1 || '%' ESCAPE '\'
+    OR COALESCE(c.code, '') ILIKE '%' || $1 || '%' ESCAPE '\'
+)
+ORDER BY c.code NULLS FIRST, i.name, i.id
+LIMIT $3 OFFSET $2
+`
+
+type SearchTargetISPsParams struct {
+	Q         string `json:"q"`
+	RowOffset int32  `json:"row_offset"`
+	RowLimit  int32  `json:"row_limit"`
+}
+
+type SearchTargetISPsRow struct {
+	ID     int64      `json:"id"`
+	Name   string     `json:"name"`
+	Code   string     `json:"code"`
+	Status StatusType `json:"status"`
+}
+
+func (q *Queries) SearchTargetISPs(ctx context.Context, arg SearchTargetISPsParams) ([]*SearchTargetISPsRow, error) {
+	rows, err := q.db.Query(ctx, searchTargetISPs, arg.Q, arg.RowOffset, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []*SearchTargetISPsRow{}
+	for rows.Next() {
+		var i SearchTargetISPsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Code,
+			&i.Status,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, &i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const searchTargetOperatingSystemVersions = `-- name: SearchTargetOperatingSystemVersions :many
+SELECT v.id, o.name AS os, v.version, v.status
+FROM target_operating_system_versions v
+JOIN target_operating_systems o ON o.id = v.os_id
+WHERE (
+    $1::text = ''
+    OR o.name ILIKE '%' || $1 || '%' ESCAPE '\'
+    OR v.version ILIKE '%' || $1 || '%' ESCAPE '\'
+)
+ORDER BY o.name, v.version, v.id
+LIMIT $3 OFFSET $2
+`
+
+type SearchTargetOperatingSystemVersionsParams struct {
+	Q         string `json:"q"`
+	RowOffset int32  `json:"row_offset"`
+	RowLimit  int32  `json:"row_limit"`
+}
+
+type SearchTargetOperatingSystemVersionsRow struct {
+	ID      int64      `json:"id"`
+	Os      string     `json:"os"`
+	Version string     `json:"version"`
+	Status  StatusType `json:"status"`
+}
+
+func (q *Queries) SearchTargetOperatingSystemVersions(ctx context.Context, arg SearchTargetOperatingSystemVersionsParams) ([]*SearchTargetOperatingSystemVersionsRow, error) {
+	rows, err := q.db.Query(ctx, searchTargetOperatingSystemVersions, arg.Q, arg.RowOffset, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []*SearchTargetOperatingSystemVersionsRow{}
+	for rows.Next() {
+		var i SearchTargetOperatingSystemVersionsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Os,
+			&i.Version,
+			&i.Status,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, &i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const searchTargetOperatingSystems = `-- name: SearchTargetOperatingSystems :many
+SELECT id, name, status FROM target_operating_systems
+WHERE (
+    $1::text = ''
+    OR name ILIKE '%' || $1 || '%' ESCAPE '\'
+)
+ORDER BY name, id
+LIMIT $3 OFFSET $2
+`
+
+type SearchTargetOperatingSystemsParams struct {
+	Q         string `json:"q"`
+	RowOffset int32  `json:"row_offset"`
+	RowLimit  int32  `json:"row_limit"`
+}
+
+func (q *Queries) SearchTargetOperatingSystems(ctx context.Context, arg SearchTargetOperatingSystemsParams) ([]*TargetOperatingSystem, error) {
+	rows, err := q.db.Query(ctx, searchTargetOperatingSystems, arg.Q, arg.RowOffset, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []*TargetOperatingSystem{}
+	for rows.Next() {
+		var i TargetOperatingSystem
+		if err := rows.Scan(&i.ID, &i.Name, &i.Status); err != nil {
+			return nil, err
+		}
+		items = append(items, &i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const searchTargetSites = `-- name: SearchTargetSites :many
+SELECT id, value, status FROM target_sites
+WHERE (
+    $1::text = ''
+    OR value ILIKE '%' || $1 || '%' ESCAPE '\'
+)
+ORDER BY value, id
+LIMIT $3 OFFSET $2
+`
+
+type SearchTargetSitesParams struct {
+	Q         string `json:"q"`
+	RowOffset int32  `json:"row_offset"`
+	RowLimit  int32  `json:"row_limit"`
+}
+
+func (q *Queries) SearchTargetSites(ctx context.Context, arg SearchTargetSitesParams) ([]*TargetSite, error) {
+	rows, err := q.db.Query(ctx, searchTargetSites, arg.Q, arg.RowOffset, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []*TargetSite{}
+	for rows.Next() {
+		var i TargetSite
+		if err := rows.Scan(&i.ID, &i.Value, &i.Status); err != nil {
+			return nil, err
+		}
+		items = append(items, &i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const updateTargetBrowserStatus = `-- name: UpdateTargetBrowserStatus :one
+UPDATE target_browsers SET status = $2 WHERE id = $1 RETURNING id, name, status
+`
+
+type UpdateTargetBrowserStatusParams struct {
+	ID     int64      `json:"id"`
+	Status StatusType `json:"status"`
+}
+
+func (q *Queries) UpdateTargetBrowserStatus(ctx context.Context, arg UpdateTargetBrowserStatusParams) (*TargetBrowser, error) {
+	row := q.db.QueryRow(ctx, updateTargetBrowserStatus, arg.ID, arg.Status)
+	var i TargetBrowser
+	err := row.Scan(&i.ID, &i.Name, &i.Status)
+	return &i, err
+}
+
+const updateTargetBrowserVersionStatus = `-- name: UpdateTargetBrowserVersionStatus :one
+UPDATE target_browser_versions SET status = $2 WHERE id = $1 RETURNING id, browser_id, version, status
+`
+
+type UpdateTargetBrowserVersionStatusParams struct {
+	ID     int64      `json:"id"`
+	Status StatusType `json:"status"`
+}
+
+func (q *Queries) UpdateTargetBrowserVersionStatus(ctx context.Context, arg UpdateTargetBrowserVersionStatusParams) (*TargetBrowserVersion, error) {
+	row := q.db.QueryRow(ctx, updateTargetBrowserVersionStatus, arg.ID, arg.Status)
+	var i TargetBrowserVersion
+	err := row.Scan(
+		&i.ID,
+		&i.BrowserID,
+		&i.Version,
+		&i.Status,
+	)
+	return &i, err
+}
+
+const updateTargetCarrierStatus = `-- name: UpdateTargetCarrierStatus :one
+UPDATE target_carriers SET status = $2 WHERE id = $1 RETURNING id, name, country_id, status
+`
+
+type UpdateTargetCarrierStatusParams struct {
+	ID     int64      `json:"id"`
+	Status StatusType `json:"status"`
+}
+
+func (q *Queries) UpdateTargetCarrierStatus(ctx context.Context, arg UpdateTargetCarrierStatusParams) (*TargetCarrier, error) {
+	row := q.db.QueryRow(ctx, updateTargetCarrierStatus, arg.ID, arg.Status)
+	var i TargetCarrier
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.CountryID,
+		&i.Status,
+	)
+	return &i, err
+}
+
+const updateTargetCountryName = `-- name: UpdateTargetCountryName :one
+UPDATE target_countries
+SET name = $2
+WHERE id = $1
+RETURNING id, code, name, status
+`
+
+type UpdateTargetCountryNameParams struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+func (q *Queries) UpdateTargetCountryName(ctx context.Context, arg UpdateTargetCountryNameParams) (*TargetCountry, error) {
+	row := q.db.QueryRow(ctx, updateTargetCountryName, arg.ID, arg.Name)
+	var i TargetCountry
+	err := row.Scan(
+		&i.ID,
+		&i.Code,
+		&i.Name,
+		&i.Status,
+	)
+	return &i, err
+}
+
+const updateTargetCountryStatus = `-- name: UpdateTargetCountryStatus :one
+UPDATE target_countries SET status = $2 WHERE id = $1 RETURNING id, code, name, status
+`
+
+type UpdateTargetCountryStatusParams struct {
+	ID     int64      `json:"id"`
+	Status StatusType `json:"status"`
+}
+
+func (q *Queries) UpdateTargetCountryStatus(ctx context.Context, arg UpdateTargetCountryStatusParams) (*TargetCountry, error) {
+	row := q.db.QueryRow(ctx, updateTargetCountryStatus, arg.ID, arg.Status)
+	var i TargetCountry
+	err := row.Scan(
+		&i.ID,
+		&i.Code,
+		&i.Name,
+		&i.Status,
+	)
+	return &i, err
+}
+
+const updateTargetDeviceLanguageName = `-- name: UpdateTargetDeviceLanguageName :one
+UPDATE target_device_languages
+SET name = $2
+WHERE id = $1
+RETURNING id, code, name, status
+`
+
+type UpdateTargetDeviceLanguageNameParams struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+func (q *Queries) UpdateTargetDeviceLanguageName(ctx context.Context, arg UpdateTargetDeviceLanguageNameParams) (*TargetDeviceLanguage, error) {
+	row := q.db.QueryRow(ctx, updateTargetDeviceLanguageName, arg.ID, arg.Name)
+	var i TargetDeviceLanguage
+	err := row.Scan(
+		&i.ID,
+		&i.Code,
+		&i.Name,
+		&i.Status,
+	)
+	return &i, err
+}
+
+const updateTargetDeviceLanguageStatus = `-- name: UpdateTargetDeviceLanguageStatus :one
+UPDATE target_device_languages SET status = $2 WHERE id = $1 RETURNING id, code, name, status
+`
+
+type UpdateTargetDeviceLanguageStatusParams struct {
+	ID     int64      `json:"id"`
+	Status StatusType `json:"status"`
+}
+
+func (q *Queries) UpdateTargetDeviceLanguageStatus(ctx context.Context, arg UpdateTargetDeviceLanguageStatusParams) (*TargetDeviceLanguage, error) {
+	row := q.db.QueryRow(ctx, updateTargetDeviceLanguageStatus, arg.ID, arg.Status)
+	var i TargetDeviceLanguage
+	err := row.Scan(
+		&i.ID,
+		&i.Code,
+		&i.Name,
+		&i.Status,
+	)
+	return &i, err
+}
+
+const updateTargetDeviceModelStatus = `-- name: UpdateTargetDeviceModelStatus :one
+UPDATE target_device_models SET status = $2 WHERE id = $1 RETURNING id, name, status
+`
+
+type UpdateTargetDeviceModelStatusParams struct {
+	ID     int64      `json:"id"`
+	Status StatusType `json:"status"`
+}
+
+func (q *Queries) UpdateTargetDeviceModelStatus(ctx context.Context, arg UpdateTargetDeviceModelStatusParams) (*TargetDeviceModel, error) {
+	row := q.db.QueryRow(ctx, updateTargetDeviceModelStatus, arg.ID, arg.Status)
+	var i TargetDeviceModel
+	err := row.Scan(&i.ID, &i.Name, &i.Status)
+	return &i, err
+}
+
+const updateTargetISPStatus = `-- name: UpdateTargetISPStatus :one
+UPDATE target_isps SET status = $2 WHERE id = $1 RETURNING id, name, country_id, status
+`
+
+type UpdateTargetISPStatusParams struct {
+	ID     int64      `json:"id"`
+	Status StatusType `json:"status"`
+}
+
+func (q *Queries) UpdateTargetISPStatus(ctx context.Context, arg UpdateTargetISPStatusParams) (*TargetIsp, error) {
+	row := q.db.QueryRow(ctx, updateTargetISPStatus, arg.ID, arg.Status)
+	var i TargetIsp
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.CountryID,
+		&i.Status,
+	)
+	return &i, err
+}
+
+const updateTargetOperatingSystemStatus = `-- name: UpdateTargetOperatingSystemStatus :one
+UPDATE target_operating_systems SET status = $2 WHERE id = $1 RETURNING id, name, status
+`
+
+type UpdateTargetOperatingSystemStatusParams struct {
+	ID     int64      `json:"id"`
+	Status StatusType `json:"status"`
+}
+
+func (q *Queries) UpdateTargetOperatingSystemStatus(ctx context.Context, arg UpdateTargetOperatingSystemStatusParams) (*TargetOperatingSystem, error) {
+	row := q.db.QueryRow(ctx, updateTargetOperatingSystemStatus, arg.ID, arg.Status)
+	var i TargetOperatingSystem
+	err := row.Scan(&i.ID, &i.Name, &i.Status)
+	return &i, err
+}
+
+const updateTargetOperatingSystemVersionStatus = `-- name: UpdateTargetOperatingSystemVersionStatus :one
+UPDATE target_operating_system_versions SET status = $2 WHERE id = $1 RETURNING id, os_id, version, status
+`
+
+type UpdateTargetOperatingSystemVersionStatusParams struct {
+	ID     int64      `json:"id"`
+	Status StatusType `json:"status"`
+}
+
+func (q *Queries) UpdateTargetOperatingSystemVersionStatus(ctx context.Context, arg UpdateTargetOperatingSystemVersionStatusParams) (*TargetOperatingSystemVersion, error) {
+	row := q.db.QueryRow(ctx, updateTargetOperatingSystemVersionStatus, arg.ID, arg.Status)
+	var i TargetOperatingSystemVersion
+	err := row.Scan(
+		&i.ID,
+		&i.OsID,
+		&i.Version,
+		&i.Status,
+	)
+	return &i, err
 }

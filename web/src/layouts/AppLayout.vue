@@ -1,8 +1,8 @@
 <template>
-  <div class="flex min-h-dvh bg-[#07061a]">
+  <div class="flex min-h-dvh bg-page">
     <div v-if="menuOpen" class="fixed inset-0 z-40 bg-black/60 lg:hidden" @click="menuOpen = false"></div>
     <aside
-      class="fixed inset-y-0 left-0 z-50 flex w-60 flex-col border-r border-white/8 bg-[#0b0918] px-3 py-5 transition-transform duration-200 lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0"
+      class="shell-side fixed inset-y-0 left-0 z-50 flex w-60 flex-col px-3 py-5 transition-transform duration-200 lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0"
       :class="menuOpen ? 'translate-x-0' : '-translate-x-full'"
       :style="{ paddingTop: 'calc(1.25rem + env(safe-area-inset-top, 0px))', paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom, 0px))' }"
     >
@@ -17,7 +17,7 @@
           v-for="item in items"
           :key="item.to"
           :to="item.to"
-          class="flex items-center gap-3 rounded-2xl px-3 py-2.5 text-sm text-white/55 transition hover:bg-white/5 hover:text-white"
+          class="nav-item flex items-center gap-3 rounded-2xl px-3 py-2.5 text-sm text-white/55 hover:bg-white/5 hover:text-white"
           :class="isActive(item.to) ? '!bg-pink-500/15 !text-pink-200 shadow-[inset_3px_0_0_#ff2d8a]' : ''"
           @click="menuOpen = false"
         >
@@ -26,20 +26,26 @@
         </router-link>
       </nav>
       <div class="border-t border-white/8 px-2 pt-4">
-        <p v-if="me" class="truncate text-xs text-white/55">{{ me.email }}</p>
-        <p v-if="me" class="mb-3 text-xs text-white/35">{{ me.role }}</p>
+        <div class="mb-3 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p v-if="me" class="truncate text-xs text-white/55">{{ me.email }}</p>
+            <p v-if="me" class="text-xs text-white/35">{{ me.role }}</p>
+          </div>
+          <ThemeToggle />
+        </div>
         <button type="button" class="btn btn-ghost w-full" @click="logout">Выйти</button>
       </div>
     </aside>
-    <div class="flex min-h-dvh min-w-0 flex-1 flex-col bg-[radial-gradient(900px_420px_at_90%_-10%,rgba(255,45,138,0.16),transparent),radial-gradient(700px_360px_at_10%_0%,rgba(94,231,255,0.08),transparent)]">
+    <div class="app-shell flex min-h-dvh min-w-0 flex-1 flex-col">
       <header
-        class="sticky top-0 z-30 flex items-center gap-3 border-b border-white/8 bg-[#07061a]/90 px-4 py-3 backdrop-blur lg:hidden"
+        class="shell-bar sticky top-0 z-30 flex items-center gap-3 px-4 py-3 lg:hidden"
         :style="{ paddingTop: 'calc(0.75rem + env(safe-area-inset-top, 0px))' }"
       >
         <button type="button" class="btn btn-ghost btn-icon" aria-label="Меню" @click="menuOpen = true">
           <Bars3Icon class="h-5 w-5" />
         </button>
         <BrandLockup to="/" />
+        <ThemeToggle class="ml-auto" />
       </header>
       <main class="flex-1 px-4 py-4 sm:px-8 sm:py-6" :style="{ paddingBottom: 'calc(1.5rem + env(safe-area-inset-bottom, 0px))' }">
         <router-view />
@@ -51,8 +57,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Bars3Icon, BeakerIcon, ChartBarIcon, GlobeAltIcon, MegaphoneIcon, RectangleStackIcon, XMarkIcon } from '@heroicons/vue/24/outline'
+import { Bars3Icon, BeakerIcon, ChartBarIcon, GlobeAltIcon, MegaphoneIcon, RectangleStackIcon, TagIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import BrandLockup from '@/components/BrandLockup.vue'
+import ThemeToggle from '@/components/ThemeToggle.vue'
 import { allowed, allowedAny, currentMe, forgetMe } from '@/api/access'
 import { api } from '@/api/client'
 import { clearSession, session } from '@/api/session'
@@ -80,6 +87,9 @@ const items = computed(() => {
   ]
   if (allowedAny('source.create', 'source.update', 'source.delete')) {
     list.push({ to: '/sources', label: 'Источники', icon: GlobeAltIcon })
+  }
+  if (allowed('target_dictionary.access')) {
+    list.push({ to: '/targets', label: 'Таргеты', icon: TagIcon })
   }
   if (allowed('auction.test')) {
     list.push({ to: '/auction-test', label: 'Тест аукциона', icon: BeakerIcon })

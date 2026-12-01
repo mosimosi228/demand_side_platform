@@ -6,12 +6,12 @@
         <span>Размер: {{ displayWidth }}×{{ displayHeight }}</span>
         <span v-if="bid.adomain?.length">adomain: {{ bid.adomain.join(', ') }}</span>
       </div>
-      <div class="overflow-auto rounded-2xl border border-white/10 bg-[#0d0a1c] p-4">
+      <div class="overflow-auto rounded-2xl border border-white/10 bg-input p-4">
         <iframe
           :srcdoc="displayDoc"
           :style="{ width: `${displayWidth}px`, height: `${displayHeight}px` }"
           class="mx-auto block border-0 bg-white shadow-lg"
-          sandbox="allow-popups allow-popups-to-escape-sandbox allow-scripts allow-same-origin"
+          sandbox="allow-scripts"
           title="Display preview"
         />
       </div>
@@ -63,10 +63,10 @@
           class="block w-full max-w-sm overflow-hidden bg-white text-[#1b1630] shadow-xl transition hover:opacity-95"
         >
           <div class="relative aspect-[1.91/1] bg-[#ece8f4]">
-            <img v-if="nativeCard.imageUrl" :src="nativeCard.imageUrl" alt="" class="h-full w-full object-cover" />
+            <img v-if="nativeImages.image" :src="nativeImages.image" alt="" class="h-full w-full object-cover" />
             <video v-else-if="nativeCard.videoUrl" :src="nativeCard.videoUrl" controls playsinline class="h-full w-full object-cover" />
             <span v-if="nativeCard.iconUrl" class="absolute bottom-2 left-2 h-10 w-10 overflow-hidden rounded-lg bg-white shadow">
-              <img :src="nativeCard.iconUrl" alt="" class="h-full w-full object-cover" />
+              <img v-if="nativeImages.icon" :src="nativeImages.icon" alt="" class="h-full w-full object-cover" />
             </span>
           </div>
           <div class="space-y-2 p-3">
@@ -74,7 +74,7 @@
             <p class="text-sm font-semibold leading-5">{{ nativeCard.title || 'Без заголовка' }}</p>
             <p v-if="nativeCard.description" class="text-sm leading-5 text-black/70">{{ nativeCard.description }}</p>
             <p v-if="nativeCard.extra" class="text-xs leading-4 text-black/45">{{ nativeCard.extra }}</p>
-            <span v-if="nativeCard.cta" class="inline-flex rounded-full bg-[#ff2d8a] px-3 py-1 text-xs font-medium text-white">
+            <span v-if="nativeCard.cta" class="text-on-accent inline-flex rounded-full bg-[#ff2d8a] px-3 py-1 text-xs font-medium">
               {{ nativeCard.cta }}
             </span>
           </div>
@@ -90,7 +90,7 @@
 
     <!-- URL (Pops / Redirect) -->
     <template v-else>
-      <div class="space-y-3 rounded-2xl border border-white/10 bg-[#0d0a1c] p-4">
+      <div class="space-y-3 rounded-2xl border border-white/10 bg-input p-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <span class="rounded-full bg-pink-500/20 px-2.5 py-1 text-xs font-medium text-pink-200">
             {{ urlTabLabel }}
@@ -117,7 +117,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { inlineRemoteImages, previewURL } from '@/api/preview'
 import type { Format, OpenRTBBid } from '@/api/types'
 import { TAB_LABEL } from '@/catalog'
 
@@ -126,10 +127,16 @@ const props = defineProps<{ format: Format; bid: OpenRTBBid }>()
 const displayWidth = computed(() => Math.max(1, Number(props.bid.w) || 300))
 const displayHeight = computed(() => Math.max(1, Number(props.bid.h) || 250))
 
-const displayDoc = computed(
-  () =>
-    `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:0;overflow:hidden;background:#fff;}</style></head><body>${props.bid.adm || ''}</body></html>`,
+const displayDoc = ref('')
+watch(
+  () => props.bid.adm,
+  async (adm) => {
+    const body = props.format === 'display' ? await inlineRemoteImages(adm || '') : adm || ''
+    displayDoc.value = `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:0;overflow:hidden;background:#fff;}</style></head><body>${body}</body></html>`
+  },
+  { immediate: true },
 )
+const nativeImages = ref({ image: '', icon: '' })
 
 const vast = computed(() => {
   const empty = { mediaUrl: '', wrapperUrl: '', mime: '', duration: '', skipOffset: '', clickThrough: '', width: '', height: '', impressions: [] as string[] }
@@ -217,6 +224,17 @@ const nativeCard = computed(() => {
     return null
   }
 })
+
+watch(
+  nativeCard,
+  async (card) => {
+    nativeImages.value = {
+      image: card?.imageUrl ? await previewURL(card.imageUrl) : '',
+      icon: card?.iconUrl ? await previewURL(card.iconUrl) : '',
+    }
+  },
+  { immediate: true },
+)
 
 const urlTabLabel = computed(() => {
   const raw = typeof props.bid.ext?.tab_behavior === 'string' ? props.bid.ext.tab_behavior : 'redirect_302'

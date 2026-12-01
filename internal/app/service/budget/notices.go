@@ -15,7 +15,7 @@ type Notices struct {
 	Show      string
 	Click     string
 	ClickPing string
-	Open      string
+	Direct    string
 }
 
 // PublicBase — origin абсолютных ссылок бида. Хост из конфига, схема из imp.secure.
@@ -60,72 +60,48 @@ func AbsMedia(base, raw string) string {
 	return u.String()
 }
 
-// BuildNotices собирает абсолютные URL на публичной базе. s всегда advertise этой ноды.
-func BuildNotices(publicBase, advertise string, key Key, creativeID uuid.UUID) Notices {
+// BuildNotices собирает абсолютные URL на публичной базе. Query только id.
+func BuildNotices(publicBase string, key Key) Notices {
 	publicBase = strings.TrimRight(publicBase, "/")
-	advertise = strings.TrimRight(advertise, "/")
 	if publicBase == "" || !key.Ok() {
 		return Notices{}
 	}
 	q := url.Values{}
 	q.Set("id", key.ID)
-	if advertise != "" {
-		q.Set("s", advertise)
-	}
-	join := func() string {
-		return "?" + q.Encode()
-	}
-	win := publicBase + "/budget/win" + join()
-	loss := publicBase + "/budget/loss" + join()
-	show := publicBase + "/budget/show" + join()
-	if creativeID != uuid.Nil {
-		q.Set("cr", creativeID.String())
-	}
-	click := publicBase + "/budget/click" + join()
-	open := publicBase + "/budget/open" + join()
+	join := "?" + q.Encode()
+	win := publicBase + "/bid/win" + join
+	loss := publicBase + "/bid/loss" + join
+	show := publicBase + "/bid/show" + join
+	click := publicBase + "/bid/click" + join
+	direct := publicBase + "/bid/direct" + join
 	q.Set("ping", "1")
-	clickPing := publicBase + "/budget/click" + join()
-	return Notices{Win: win, Loss: loss, Show: show, Click: click, ClickPing: clickPing, Open: open}
+	clickPing := publicBase + "/bid/click?" + q.Encode()
+	return Notices{Win: win, Loss: loss, Show: show, Click: click, ClickPing: clickPing, Direct: direct}
 }
 
-func (b *Book) Notices(req *openrtb2.BidRequest, key Key, creativeID uuid.UUID) Notices {
+func (b *Book) Notices(req *openrtb2.BidRequest, key Key, _ uuid.UUID) Notices {
 	if b == nil {
 		return Notices{}
 	}
-	return BuildNotices(PublicBase(b.settings.PublicHost, req), b.settings.Advertise, key, creativeID)
+	return BuildNotices(PublicBase(b.settings.PublicHost, req), key)
 }
 
-// Mine — событие для этого процесса: пустой s или наш advertise.
+// Advertise — внутренний origin этой ноды.
+func (b *Book) Advertise() string {
+	if b == nil {
+		return ""
+	}
+	return strings.TrimRight(b.settings.Advertise, "/")
+}
+
+// Mine — advertise этой ноды.
 func (b *Book) Mine(s string) bool {
 	if b == nil {
-		return true
+		return false
 	}
-	if s == "" || b.settings.Advertise == "" {
-		return true
+	self := b.Advertise()
+	if s == "" || self == "" {
+		return false
 	}
-	return strings.TrimRight(s, "/") == strings.TrimRight(b.settings.Advertise, "/")
-}
-
-// ForwardURL — один внутренний вызов владельцу. hop=1, чтобы не прыгать дальше.
-func ForwardURL(advertise, path, rawQuery string) (string, bool) {
-	advertise = strings.TrimRight(advertise, "/")
-	if advertise == "" {
-		return "", false
-	}
-	u, err := url.Parse(advertise)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return "", false
-	}
-	q, err := url.ParseQuery(rawQuery)
-	if err != nil {
-		return "", false
-	}
-	if q.Get("hop") == "1" {
-		return "", false
-	}
-	q.Set("hop", "1")
-	u.Path = path
-	u.RawQuery = q.Encode()
-	u.Fragment = ""
-	return u.String(), true
+	return strings.TrimRight(s, "/") == self
 }

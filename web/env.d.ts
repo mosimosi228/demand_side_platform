@@ -2,6 +2,7 @@
 
 interface ImportMetaEnv {
   readonly VITE_DSP_API_HOST?: string
+  readonly VITE_PROJECT_NAME?: string
 }
 
 interface ImportMeta {

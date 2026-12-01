@@ -2,6 +2,7 @@ package auction
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"ad-network/demand/internal/app/service/auction/load"
@@ -30,6 +31,17 @@ func Run(ctx context.Context, id uuid.UUID, bidRequest *openrtb2.BidRequest) (*o
 	}
 
 	ctx, err := dicts.Apply(ctx, bidRequest)
+	if errors.Is(err, domain.ErrNoBid) {
+		if tr := trace.From(ctx); tr != nil {
+			tr.Record(trace.Step{
+				Code:           "target_status",
+				Title:          "Статус справочника",
+				StoppedAuction: true,
+				Reason:         "Значение справочника не активно",
+			})
+		}
+		return nil, nil
+	}
 	if err != nil {
 		return nil, err
 	}

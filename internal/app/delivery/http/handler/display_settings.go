@@ -1,13 +1,17 @@
 package handler
 
 import (
+	"errors"
 	"net/http"
+	"strings"
 
 	"ad-network/demand/internal/app/delivery/http/answer"
 	"ad-network/demand/internal/app/delivery/http/request"
 	"ad-network/demand/internal/app/service/displaysettings/command"
 	"ad-network/demand/internal/app/service/displaysettings/query"
+	"ad-network/demand/internal/domain"
 
+	"github.com/google/uuid"
 	"github.com/mosimosi228/kit/http_processor"
 )
 
@@ -27,17 +31,7 @@ func CreateDisplaySettings(w http.ResponseWriter, r *http.Request) {
 		answer.Err(w, r, err)
 		return
 	}
-	row, err := command.Create(r.Context(), command.CreateInput{
-		CreativeID:  creativeID,
-		Width:       req.Width,
-		Height:      req.Height,
-		ImageURL:    req.ImageURL,
-		MimeType:    req.MimeType,
-		AltText:     req.AltText,
-		IframeURL:   req.IframeURL,
-		RedirectURL: req.RedirectURL,
-		Pixels:      req.Pixels,
-	})
+	row, err := command.Create(r.Context(), displayInput(creativeID, req))
 	answer.SendCreated(w, r, row, err)
 }
 
@@ -71,7 +65,32 @@ func UpdateDisplaySettings(w http.ResponseWriter, r *http.Request) {
 		answer.Validation(w, r, err)
 		return
 	}
-	row, err := command.Update(r.Context(), command.CreateInput{
+	existing, err := query.Get(r.Context(), creativeID)
+	if err != nil && !errors.Is(err, domain.ErrNotFound) {
+		answer.Err(w, r, err)
+		return
+	}
+	if err == nil {
+		wasIframe := existing.IframeUrl != nil && strings.TrimSpace(*existing.IframeUrl) != ""
+		if err := req.RejectKindChange(wasIframe); err != nil {
+			answer.Validation(w, r, err)
+			return
+		}
+	}
+	row, err := command.Update(r.Context(), displayInput(creativeID, req))
+	if err != nil {
+		answer.Err(w, r, err)
+		return
+	}
+	answer.JSON(w, r, row)
+}
+
+func displayInput(creativeID uuid.UUID, req request.CreateDisplaySettings) command.CreateInput {
+	xhtml := ""
+	if req.XHTML != nil {
+		xhtml = *req.XHTML
+	}
+	return command.CreateInput{
 		CreativeID:  creativeID,
 		Width:       req.Width,
 		Height:      req.Height,
@@ -80,13 +99,9 @@ func UpdateDisplaySettings(w http.ResponseWriter, r *http.Request) {
 		AltText:     req.AltText,
 		IframeURL:   req.IframeURL,
 		RedirectURL: req.RedirectURL,
+		XHTML:       xhtml,
 		Pixels:      req.Pixels,
-	})
-	if err != nil {
-		answer.Err(w, r, err)
-		return
 	}
-	answer.JSON(w, r, row)
 }
 
 // DeleteDisplaySettings удаляет настройки display-креатива.

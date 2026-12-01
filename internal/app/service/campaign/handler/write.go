@@ -4,15 +4,20 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
+	"time"
 
 	"ad-network/demand/internal/app/service/auction/campaignstore"
 	"ad-network/demand/internal/app/service/auctionuser"
 	"ad-network/demand/internal/app/service/campaign/command"
+	"ad-network/demand/internal/app/service/campaign/query"
 	"ad-network/demand/internal/app/service/targetfilter/bitmap"
 	"ad-network/demand/internal/domain"
 	"ad-network/demand/internal/infra/cache"
 	"ad-network/demand/internal/infra/db"
 	"ad-network/demand/internal/infra/db/maps"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/mosimosi228/kit/eventbus"
 	"github.com/mosimosi228/kit/eventbuslocal"
 )
@@ -38,8 +43,12 @@ func create(ctx context.Context, b *eventbuslocal.Bus, msg eventbus.Message) (an
 	if !ok {
 		return nil, errors.New("campaign: bad input")
 	}
+	title, err := ensureTitle(ctx, in.OwnerID, in.Format, in.Title, uuid.Nil, time.Time{}, true)
+	if err != nil {
+		return nil, err
+	}
 	row, err := db.Q.CreateCampaign(ctx, mapping.CreateCampaignParams{
-		Title:                in.Title,
+		Title:                title,
 		Format:               in.Format,
 		Status:               in.Status,
 		PaymentModel:         in.PaymentModel,
@@ -70,11 +79,18 @@ func update(ctx context.Context, b *eventbuslocal.Bus, msg eventbus.Message) (an
 	if err != nil {
 		return nil, db.MapRead(err)
 	}
+	if in.Format != before.Format {
+		return nil, fmt.Errorf("%w: формат не меняется", domain.ErrValidation)
+	}
+	title, err := ensureTitle(ctx, in.OwnerID, before.Format, in.Title, before.ID, before.CreatedAt, false)
+	if err != nil {
+		return nil, err
+	}
 	var row *mapping.Campaign
 	if in.Any {
 		row, err = db.Q.UpdateCampaignAny(ctx, mapping.UpdateCampaignAnyParams{
 			ID:                   in.ID,
-			Title:                in.Title,
+			Title:                title,
 			Format:               in.Format,
 			Status:               in.Status,
 			PaymentModel:         in.PaymentModel,
@@ -86,7 +102,7 @@ func update(ctx context.Context, b *eventbuslocal.Bus, msg eventbus.Message) (an
 	} else {
 		row, err = db.Q.UpdateCampaign(ctx, mapping.UpdateCampaignParams{
 			ID:                   in.ID,
-			Title:                in.Title,
+			Title:                title,
 			Format:               in.Format,
 			Status:               in.Status,
 			PaymentModel:         in.PaymentModel,
@@ -138,4 +154,15 @@ func remove(ctx context.Context, b *eventbuslocal.Bus, msg eventbus.Message) (an
 	}
 	b.Fanout(eventbus.Message{Entity: domain.EntityCampaign, EntityID: in.ID})
 	return true, nil
+}
+
+func ensureTitle(ctx context.Context, owner uuid.UUID, format mapping.FormatType, title pgtype.Text, selfID uuid.UUID, created time.Time, fresh bool) (pgtype.Text, error) {
+	if title.Valid && strings.TrimSpace(title.String) != "" {
+		return pgtype.Text{String: strings.TrimSpace(title.String), Valid: true}, nil
+	}
+	owned, err := query.OwnerCreated(ctx, owner)
+	if err != nil {
+		return pgtype.Text{}, err
+	}
+	return pgtype.Text{String: command.TitleFor(format, owned, selfID, created, fresh), Valid: true}, nil
 }

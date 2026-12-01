@@ -46,7 +46,7 @@
         @click.self="closeModal"
       >
         <form
-          class="card my-auto w-full max-w-lg space-y-4 border border-white/12 bg-[#12102a] shadow-2xl"
+          class="card sheet-glass my-auto w-full max-w-lg space-y-4"
           @submit.prevent="submit"
         >
           <div class="flex items-center justify-between gap-3">

@@ -16,9 +16,9 @@ type HTTPPeer struct {
 }
 
 // Fetch обходит соседей. Свой адрес пропускает.
-func (p *HTTPPeer) Fetch(bidID string) (Snapshot, bool) {
+func (p *HTTPPeer) Fetch(bidID string) (BidDto, bool) {
 	if p == nil || bidID == "" {
-		return Snapshot{}, false
+		return BidDto{}, false
 	}
 	list := []string(nil)
 	if p.List != nil {
@@ -47,7 +47,7 @@ func (p *HTTPPeer) Fetch(bidID string) (Snapshot, bool) {
 			_ = resp.Body.Close()
 			continue
 		}
-		var snap Snapshot
+		var snap BidDto
 		err = json.NewDecoder(resp.Body).Decode(&snap)
 		_ = resp.Body.Close()
 		if err != nil || snap.BidID == "" {
@@ -55,5 +55,5 @@ func (p *HTTPPeer) Fetch(bidID string) (Snapshot, bool) {
 		}
 		return snap, true
 	}
-	return Snapshot{}, false
+	return BidDto{}, false
 }

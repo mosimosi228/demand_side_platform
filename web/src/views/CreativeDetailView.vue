@@ -1,6 +1,6 @@
 <template>
   <div>
-    <PageHeader v-if="creative && campaign" kicker="Креатив" :title="creative.target_url" :subtitle="creative.id">
+    <PageHeader v-if="creative && campaign" kicker="Креатив" :title="creative.name || creative.target_url" :subtitle="creative.id">
       <StatusPill :status="creative.status" />
       <router-link :to="`/campaigns/${campaign.id}/creatives/${creative.id}/edit`" class="btn btn-primary">Изменить</router-link>
       <router-link :to="`/campaigns/${campaign.id}`" class="btn btn-ghost">К кампании</router-link>

@@ -119,9 +119,7 @@ func statsQuery(req request.GetStats, group string) (stat.Query, error) {
 	if q.SourceIDs, err = csvUUIDs(req.SourceID); err != nil {
 		return stat.Query{}, errValidation("source_id")
 	}
-	if q.SiteIDs, err = csvUint64(req.SiteID); err != nil {
-		return stat.Query{}, errValidation("site_id")
-	}
+	q.SiteIDs = csvParts(req.SiteID)
 	if q.CountryIDs, err = csvUint64(req.Country); err != nil {
 		return stat.Query{}, errValidation("country")
 	}
@@ -302,6 +300,14 @@ func decorateStats(ctx context.Context, group string, rows []stat.Row) {
 	}
 }
 
+func creativeTitle(name, target string) string {
+	name = strings.TrimSpace(name)
+	if name != "" {
+		return name
+	}
+	return target
+}
+
 func titlesOf(ctx context.Context, group string) map[string]string {
 	out := map[string]string{}
 	switch group {
@@ -312,16 +318,16 @@ func titlesOf(ctx context.Context, group string) map[string]string {
 	case "creative":
 		for _, c := range campaignstore.All() {
 			for _, cr := range c.Display {
-				out[cr.ID.String()] = cr.TargetURL
+				out[cr.ID.String()] = creativeTitle(cr.Name, cr.TargetURL)
 			}
 			for _, cr := range c.Video {
-				out[cr.ID.String()] = cr.TargetURL
+				out[cr.ID.String()] = creativeTitle(cr.Name, cr.TargetURL)
 			}
 			for _, cr := range c.Native {
-				out[cr.ID.String()] = cr.TargetURL
+				out[cr.ID.String()] = creativeTitle(cr.Name, cr.TargetURL)
 			}
 			for _, cr := range c.URL {
-				out[cr.ID.String()] = cr.TargetURL
+				out[cr.ID.String()] = creativeTitle(cr.Name, cr.TargetURL)
 			}
 		}
 	case "source":
@@ -342,20 +348,6 @@ func titlesOf(ctx context.Context, group string) map[string]string {
 			}
 			out[row.ID.String()] = title
 		}
-	case "site":
-		fillUint(out, func() ([]idName, error) {
-			rows, err := db.Q.ListTargetSites(ctx)
-			if err != nil {
-				return nil, err
-			}
-			list := make([]idName, 0, len(rows))
-			for _, row := range rows {
-				if row != nil {
-					list = append(list, idName{row.ID, row.Value})
-				}
-			}
-			return list, nil
-		})
 	case "country":
 		fillUint(out, func() ([]idName, error) {
 			rows, err := db.Q.ListTargetCountries(ctx)

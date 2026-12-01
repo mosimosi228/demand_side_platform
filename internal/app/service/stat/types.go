@@ -25,8 +25,8 @@ const (
 	FormatInApp
 )
 
-// Snapshot — подбор, который нода отдаёт соседу по uuid ставки.
-type Snapshot struct {
+// BidDto — подбор, который нода отдаёт соседу по uuid ставки.
+type BidDto struct {
 	BidID           string
 	RequestID       string
 	ImpID           string
@@ -35,7 +35,7 @@ type Snapshot struct {
 	CreativeID      uuid.UUID
 	AuctionID       uuid.UUID
 	SourceID        uuid.UUID
-	SiteID          uint64
+	SiteID          string
 	CountryID       uint64
 	OSID            uint64
 	DeviceModelID   uint64
@@ -52,11 +52,12 @@ type Snapshot struct {
 	Payment         domain.Payment
 	SpendMicros     int64
 	Day             time.Time
+	Advertise       string `json:"advertise,omitempty"`
 }
 
 // Event — строка stat_event. user_id только здесь.
 type Event struct {
-	Snapshot
+	BidDto
 	Kind Kind
 }
 
@@ -67,7 +68,7 @@ type DailyKey struct {
 	CreativeID      uuid.UUID
 	AuctionID       uuid.UUID
 	SourceID        uuid.UUID
-	SiteID          uint64
+	SiteID          string
 	CountryID       uint64
 	OSID            uint64
 	DeviceModelID   uint64
@@ -103,7 +104,7 @@ type Query struct {
 	CreativeIDs      []uuid.UUID
 	AuctionIDs       []uuid.UUID
 	SourceIDs        []uuid.UUID
-	SiteIDs          []uint64
+	SiteIDs          []string
 	CountryIDs       []uint64
 	OSIDs            []uint64
 	DeviceModelIDs   []uint64
@@ -122,13 +123,14 @@ type Query struct {
 
 // Store держит снимок подбора в этом процессе.
 type Store interface {
-	Put(Snapshot)
-	Get(bidID string) (Snapshot, bool)
+	Put(BidDto)
+	Get(bidID string) (BidDto, bool)
+	Drop(bidID string)
 }
 
 // Peer достаёт снимок у другой ноды.
 type Peer interface {
-	Fetch(bidID string) (Snapshot, bool)
+	Fetch(bidID string) (BidDto, bool)
 }
 
 // Sink принимает батч событий этой ноды.

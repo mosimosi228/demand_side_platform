@@ -10,9 +10,9 @@ SELECT * FROM target_countries
 ORDER BY name, code;
 
 -- name: GetOrCreateTargetISP :one
-INSERT INTO target_isps (name)
-VALUES ($1)
-ON CONFLICT (name) DO UPDATE
+INSERT INTO target_isps (name, country_id)
+VALUES ($1, $2)
+ON CONFLICT (name, country_id) DO UPDATE
     SET name = target_isps.name
 RETURNING *;
 
@@ -21,9 +21,9 @@ SELECT * FROM target_isps
 ORDER BY name;
 
 -- name: GetOrCreateTargetCarrier :one
-INSERT INTO target_carriers (name)
-VALUES ($1)
-ON CONFLICT (name) DO UPDATE
+INSERT INTO target_carriers (name, country_id)
+VALUES ($1, $2)
+ON CONFLICT (name, country_id) DO UPDATE
     SET name = target_carriers.name
 RETURNING *;
 
@@ -113,13 +113,15 @@ ORDER BY value;
 SELECT * FROM target_countries
 WHERE code = $1;
 
--- name: GetTargetISPByName :one
+-- name: GetTargetISP :one
 SELECT * FROM target_isps
-WHERE name = $1;
+WHERE name = $1
+  AND country_id IS NOT DISTINCT FROM $2;
 
--- name: GetTargetCarrierByName :one
+-- name: GetTargetCarrier :one
 SELECT * FROM target_carriers
-WHERE name = $1;
+WHERE name = $1
+  AND country_id IS NOT DISTINCT FROM $2;
 
 -- name: GetTargetOperatingSystemByName :one
 SELECT * FROM target_operating_systems
@@ -140,3 +142,247 @@ WHERE code = $1;
 -- name: GetTargetBrowserVersion :one
 SELECT * FROM target_browser_versions
 WHERE browser_id = $1 AND version = $2;
+
+-- name: SearchTargetCountries :many
+SELECT * FROM target_countries
+WHERE (
+    sqlc.arg(q)::text = ''
+    OR code ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
+    OR name ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
+)
+ORDER BY code, id
+LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
+
+-- name: CountTargetCountries :one
+SELECT count(*) FROM target_countries
+WHERE (
+    sqlc.arg(q)::text = ''
+    OR code ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
+    OR name ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
+);
+
+-- name: UpdateTargetCountryName :one
+UPDATE target_countries
+SET name = $2
+WHERE id = $1
+RETURNING *;
+
+-- name: SearchTargetISPs :many
+SELECT i.id, i.name, COALESCE(c.code, '')::text AS code, i.status
+FROM target_isps i
+LEFT JOIN target_countries c ON c.id = i.country_id
+WHERE (
+    sqlc.arg(q)::text = ''
+    OR i.name ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
+    OR COALESCE(c.code, '') ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
+)
+ORDER BY c.code NULLS FIRST, i.name, i.id
+LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
+
+-- name: CountTargetISPs :one
+SELECT count(*)
+FROM target_isps i
+LEFT JOIN target_countries c ON c.id = i.country_id
+WHERE (
+    sqlc.arg(q)::text = ''
+    OR i.name ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
+    OR COALESCE(c.code, '') ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
+);
+
+-- name: SearchTargetCarriers :many
+SELECT i.id, i.name, COALESCE(c.code, '')::text AS code, i.status
+FROM target_carriers i
+LEFT JOIN target_countries c ON c.id = i.country_id
+WHERE (
+    sqlc.arg(q)::text = ''
+    OR i.name ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
+    OR COALESCE(c.code, '') ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
+)
+ORDER BY c.code NULLS FIRST, i.name, i.id
+LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
+
+-- name: CountTargetCarriers :one
+SELECT count(*)
+FROM target_carriers i
+LEFT JOIN target_countries c ON c.id = i.country_id
+WHERE (
+    sqlc.arg(q)::text = ''
+    OR i.name ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
+    OR COALESCE(c.code, '') ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
+);
+
+-- name: SearchTargetOperatingSystems :many
+SELECT * FROM target_operating_systems
+WHERE (
+    sqlc.arg(q)::text = ''
+    OR name ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
+)
+ORDER BY name, id
+LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
+
+-- name: CountTargetOperatingSystems :one
+SELECT count(*) FROM target_operating_systems
+WHERE (
+    sqlc.arg(q)::text = ''
+    OR name ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
+);
+
+-- name: SearchTargetBrowsers :many
+SELECT * FROM target_browsers
+WHERE (
+    sqlc.arg(q)::text = ''
+    OR name ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
+)
+ORDER BY name, id
+LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
+
+-- name: CountTargetBrowsers :one
+SELECT count(*) FROM target_browsers
+WHERE (
+    sqlc.arg(q)::text = ''
+    OR name ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
+);
+
+-- name: SearchTargetDeviceModels :many
+SELECT * FROM target_device_models
+WHERE (
+    sqlc.arg(q)::text = ''
+    OR name ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
+)
+ORDER BY name, id
+LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
+
+-- name: CountTargetDeviceModels :one
+SELECT count(*) FROM target_device_models
+WHERE (
+    sqlc.arg(q)::text = ''
+    OR name ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
+);
+
+-- name: SearchTargetDeviceLanguages :many
+SELECT * FROM target_device_languages
+WHERE (
+    sqlc.arg(q)::text = ''
+    OR code ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
+    OR name ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
+)
+ORDER BY code, id
+LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
+
+-- name: CountTargetDeviceLanguages :one
+SELECT count(*) FROM target_device_languages
+WHERE (
+    sqlc.arg(q)::text = ''
+    OR code ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
+    OR name ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
+);
+
+-- name: UpdateTargetDeviceLanguageName :one
+UPDATE target_device_languages
+SET name = $2
+WHERE id = $1
+RETURNING *;
+
+-- name: SearchTargetBrowserVersions :many
+SELECT v.id, b.name AS browser, v.version, v.status
+FROM target_browser_versions v
+JOIN target_browsers b ON b.id = v.browser_id
+WHERE (
+    sqlc.arg(q)::text = ''
+    OR b.name ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
+    OR v.version ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
+)
+ORDER BY b.name, v.version, v.id
+LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
+
+-- name: CountTargetBrowserVersions :one
+SELECT count(*)
+FROM target_browser_versions v
+JOIN target_browsers b ON b.id = v.browser_id
+WHERE (
+    sqlc.arg(q)::text = ''
+    OR b.name ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
+    OR v.version ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
+);
+
+-- name: SearchTargetSites :many
+SELECT * FROM target_sites
+WHERE (
+    sqlc.arg(q)::text = ''
+    OR value ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
+)
+ORDER BY value, id
+LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
+
+-- name: CountTargetSites :one
+SELECT count(*) FROM target_sites
+WHERE (
+    sqlc.arg(q)::text = ''
+    OR value ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
+);
+
+-- name: GetOrCreateTargetOperatingSystemVersion :one
+INSERT INTO target_operating_system_versions (os_id, version)
+VALUES ($1, $2)
+ON CONFLICT (os_id, version) DO UPDATE
+    SET version = target_operating_system_versions.version
+RETURNING *;
+
+-- name: GetTargetOperatingSystemVersion :one
+SELECT * FROM target_operating_system_versions
+WHERE os_id = $1 AND version = $2;
+
+-- name: ListTargetOperatingSystemVersions :many
+SELECT v.id, (o.name || ' ' || v.version)::text AS name
+FROM target_operating_system_versions v
+JOIN target_operating_systems o ON o.id = v.os_id
+ORDER BY o.name, v.version;
+
+-- name: SearchTargetOperatingSystemVersions :many
+SELECT v.id, o.name AS os, v.version, v.status
+FROM target_operating_system_versions v
+JOIN target_operating_systems o ON o.id = v.os_id
+WHERE (
+    sqlc.arg(q)::text = ''
+    OR o.name ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
+    OR v.version ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
+)
+ORDER BY o.name, v.version, v.id
+LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
+
+-- name: CountTargetOperatingSystemVersions :one
+SELECT count(*)
+FROM target_operating_system_versions v
+JOIN target_operating_systems o ON o.id = v.os_id
+WHERE (
+    sqlc.arg(q)::text = ''
+    OR o.name ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
+    OR v.version ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
+);
+
+-- name: UpdateTargetCountryStatus :one
+UPDATE target_countries SET status = $2 WHERE id = $1 RETURNING *;
+
+-- name: UpdateTargetISPStatus :one
+UPDATE target_isps SET status = $2 WHERE id = $1 RETURNING *;
+
+-- name: UpdateTargetCarrierStatus :one
+UPDATE target_carriers SET status = $2 WHERE id = $1 RETURNING *;
+
+-- name: UpdateTargetOperatingSystemStatus :one
+UPDATE target_operating_systems SET status = $2 WHERE id = $1 RETURNING *;
+
+-- name: UpdateTargetBrowserStatus :one
+UPDATE target_browsers SET status = $2 WHERE id = $1 RETURNING *;
+
+-- name: UpdateTargetDeviceModelStatus :one
+UPDATE target_device_models SET status = $2 WHERE id = $1 RETURNING *;
+
+-- name: UpdateTargetDeviceLanguageStatus :one
+UPDATE target_device_languages SET status = $2 WHERE id = $1 RETURNING *;
+
+-- name: UpdateTargetBrowserVersionStatus :one
+UPDATE target_browser_versions SET status = $2 WHERE id = $1 RETURNING *;
+
+-- name: UpdateTargetOperatingSystemVersionStatus :one
+UPDATE target_operating_system_versions SET status = $2 WHERE id = $1 RETURNING *;

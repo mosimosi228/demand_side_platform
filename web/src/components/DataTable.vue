@@ -16,8 +16,8 @@
         >
           <FunnelIcon class="h-4 w-4 shrink-0" />
           <span class="truncate">{{ t('table.filters') }}</span>
-          <span v-if="activeFiltersConfig.length" class="badge badge-sm badge-primary border-none shrink-0">
-            {{ activeFiltersConfig.length }}
+          <span v-if="narrowingFilterCount" class="badge badge-sm badge-primary border-none shrink-0">
+            {{ narrowingFilterCount }}
           </span>
         </button>
 
@@ -34,7 +34,7 @@
         </button>
 
         <button
-          v-if="activeFiltersConfig.length > 0"
+          v-if="narrowingFilterCount > 0"
           type="button"
           class="btn btn-sm h-10 min-h-10 btn-error btn-outline gap-1.5 flex-1 md:flex-none min-w-0 justify-center"
           @click="resetFilters"
@@ -203,7 +203,7 @@
                       :auto-apply="true"
                       :focus-start-date="false"
                       :transitions="false"
-                      :dark="true"
+                      :dark="isDark"
                       :formats="modalDatePickerFormats"
                       :min-date="resolveFilterDateBound(filter.minDate)"
                       :max-date="resolveFilterDateBound(filter.maxDate)"
@@ -242,6 +242,7 @@
                     :multiple="false"
                     class="dsp-multiselect w-full min-w-0 text-xs"
                     :closeOnSelect="true"
+                    :allow-empty="filter.type !== 'sort'"
                     :show-labels="false"
                     :internal-search="!filter.searchParam"
                     label="title"
@@ -365,7 +366,7 @@
           <thead>
             <tr
               class="text-base-content/80"
-              :class="lite ? 'bg-base-200/40' : 'bg-gradient-to-b from-primary/10 via-base-200/60 to-base-200/40 backdrop-blur'"
+              :class="lite ? 'bg-base-200/40' : 'bg-base-200/45'"
             >
               <th
                 v-if="showSeriesSelection"
@@ -921,7 +922,7 @@
         <div
           v-if="actionsOpen && actionsCurrentItem && actions?.length"
           ref="actionsPopupEl"
-          class="fixed z-[200] min-w-[12rem] origin-top-right rounded-xl bg-base-200/95 backdrop-blur-xl border border-base-content/10 shadow-2xl p-1.5 outline-none"
+          class="menu-sheet fixed z-[200] min-w-[12rem] origin-top-right p-1.5 outline-none"
           :style="actionsStyle"
           role="menu"
           @click.stop
@@ -973,7 +974,7 @@ export interface Action<T = Record<string, any>> {
 export interface FilterConfig {
   key: string
   label?: string
-  type: 'text' | 'select' | 'multiselect' | 'date'
+  type: 'text' | 'select' | 'multiselect' | 'date' | 'sort'
   placeholder?: string
   options?: { value: string; title: string }[]
   url?: string
@@ -998,6 +999,8 @@ export interface FilterConfig {
   groupLabel?: string
   /** Для multiselect: максимум выбранных опций (vue-multiselect `max`). */
   multiselectMax?: number
+  /** Для type='sort': поле строки, по которому упорядочивать локальный список. */
+  sortKey?: string
   /**
    * Если задано, значение фильтра не уходит в query как `key=...`, а раскладывается
    * в несколько параметров (например одно поле группировки → time_bucket + group_dims).
@@ -1017,6 +1020,7 @@ export interface FilterConfig {
 
 import Multiselect from 'vue-multiselect'
 import {VueDatePicker} from '@vuepic/vue-datepicker'
+import {isDark} from '@/theme'
 import {
   FunnelIcon,
   ViewColumnsIcon,
@@ -1506,6 +1510,22 @@ const activeFiltersConfig = computed(() =>
   (props.filtersConfig ?? []).filter(f => enabledFilterKeys.value.includes(f.key))
 )
 
+function sortDirection(filter: FilterConfig, value: unknown): string {
+  const picked = selectValueOf(value)
+  if (picked === 'asc' || picked === 'desc') return picked
+  const fallback = selectValueOf(filter.defaultValue)
+  return fallback === 'asc' ? 'asc' : 'desc'
+}
+
+function sortFilterIsCustom(filter: FilterConfig): boolean {
+  return sortDirection(filter, localFilters.value[filter.key]) !== sortDirection(filter, filter.defaultValue)
+}
+
+/** Узкие фильтры. Сортировка «сначала новые» в счётчик не входит: это порядок по умолчанию. */
+const narrowingFilterCount = computed(() =>
+  activeFiltersConfig.value.filter((filter) => filter.type !== 'sort' || sortFilterIsCustom(filter)).length,
+)
+
 function formatActiveFilterValue(value: unknown): string {
   if (value == null || value === '') return ''
   if (value instanceof Date) return formatDateYmdLocal(value)
@@ -1568,7 +1588,7 @@ function initEnabledFilterKeys() {
 function hydrateSelectFilterValues(state: Record<string, any>): Record<string, any> {
   const out = cloneFiltersState(state)
   for (const f of props.filtersConfig ?? []) {
-    if (f.type !== 'select') continue
+    if (f.type !== 'select' && f.type !== 'sort') continue
     const val = selectValueOf(out[f.key])
     if (!val) continue
     const opt = translatedOptions(f).find(o => o.value === val)
@@ -1717,9 +1737,37 @@ const isLocal = computed(() => props.rows !== undefined)
 const pagingMode = ref<'pages' | 'more'>('pages')
 const loadingMore = ref(false)
 
+function activeListSort(): { key: string; asc: boolean } | null {
+  for (const filter of props.filtersConfig || []) {
+    if (filter.type !== 'sort') continue
+    if (!enabledFilterKeys.value.includes(filter.key) && !filter.required) continue
+    return {
+      key: filter.sortKey || 'created_at',
+      asc: sortDirection(filter, localFilters.value[filter.key]) === 'asc',
+    }
+  }
+  return null
+}
+
+function timeOf(item: T, key: string): number {
+  const raw = (item as Record<string, unknown>)?.[key]
+  const parsed = raw instanceof Date ? raw.getTime() : Date.parse(String(raw ?? ''))
+  return Number.isFinite(parsed) ? parsed : Number.POSITIVE_INFINITY
+}
+
+function compareSorted(a: T, b: T, sort: { key: string; asc: boolean }): number {
+  const left = timeOf(a, sort.key)
+  const right = timeOf(b, sort.key)
+  if (left !== right) return sort.asc ? left - right : right - left
+  const ida = String((a as { id?: string }).id ?? '')
+  const idb = String((b as { id?: string }).id ?? '')
+  return idb.localeCompare(ida)
+}
+
 function syncLocal() {
   const filtered = (props.rows || []).filter((item) => {
     for (const f of props.filtersConfig || []) {
+      if (f.type === 'sort') continue
       if (!enabledFilterKeys.value.includes(f.key) && !f.required) continue
       const v = localFilters.value[f.key]
       if (v == null || v === '' || (Array.isArray(v) && v.length === 0)) continue
@@ -1735,6 +1783,8 @@ function syncLocal() {
     }
     return true
   })
+  const sort = activeListSort()
+  if (sort) filtered.sort((a, b) => compareSorted(a, b, sort))
   total.value = filtered.length
   const size = limit.value || 1
   if (pagingMode.value === 'more') {
@@ -1942,6 +1992,7 @@ const selectOptions = (filter?: FilterConfig) => {
 const resetFilters = async () => {
   initFilters()
   initEnabledFilterKeys()
+  localFilters.value = hydrateSelectFilterValues(localFilters.value)
   page.value = 1
   // Сброс выбора серий здесь же: родитель может не успеть вызвать clearSeriesSelection через ref,
   // и тогда watch(items) смёржит старые group_key с новыми строками после fetch.
@@ -2689,12 +2740,12 @@ defineExpose({ refresh, buildFilterParams, applyExternalFilters, removeExternalF
   padding: 0.65rem 0.15rem 0.15rem;
 }
 .dp__theme_dark {
-  --dp-background-color: #16132c !important;
-  --dp-text-color: #f4eef8 !important;
+  --dp-background-color: var(--color-elevated) !important;
+  --dp-text-color: var(--color-fg) !important;
   --dp-primary-color: #ff2d8a !important;
   --dp-primary-text-color: #fff !important;
   --dp-hover-color: rgba(255, 45, 138, 0.35) !important;
-  --dp-border-color: rgba(255, 255, 255, 0.12) !important;
+  --dp-border-color: var(--hairline) !important;
   border: none;
 }
 
@@ -2790,16 +2841,16 @@ defineExpose({ refresh, buildFilterParams, applyExternalFilters, removeExternalF
 }
 .mindad-datepicker .dp__input {
   min-height: 42px;
-  background: #0d0a1c;
-  color: #f4eef8;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--color-input);
+  color: var(--color-fg);
+  border: 1px solid var(--hairline);
   border-radius: 0.75rem;
   font-size: 0.875rem;
   --dp-input-padding: 0.55rem 2rem 0.55rem 0.75rem;
   transition: border-color 0.12s ease, box-shadow 0.12s ease;
 }
 .mindad-datepicker .dp__input:hover {
-  border-color: rgba(255, 255, 255, 0.22);
+  border-color: var(--hairline-strong);
 }
 .mindad-datepicker .dp__input:focus {
   border-color: rgba(255, 110, 176, 0.7);
@@ -3048,16 +3099,18 @@ defineExpose({ refresh, buildFilterParams, applyExternalFilters, removeExternalF
   border: 0;
   background: transparent;
   overflow: auto;
-  color: #f4eef8;
+  color: var(--color-fg);
 }
 .dsp-dt dialog.modal .modal-box {
   position: relative;
   z-index: 2;
   margin-top: 4vh;
-  background: #16122e;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--plane-fill);
+  border: 1px solid var(--plane-line);
   border-radius: 1rem;
-  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--shadow-float);
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.2);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.2);
 }
 .dsp-dt dialog.modal .modal-backdrop {
   position: fixed;
@@ -3100,7 +3153,7 @@ defineExpose({ refresh, buildFilterParams, applyExternalFilters, removeExternalF
   padding: 0 0.4rem;
   font-size: 0.65rem;
   line-height: 1.3;
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--fill-soft);
 }
 .dsp-dt .badge-primary {
   background: rgba(255, 45, 138, 0.25);
@@ -3114,9 +3167,9 @@ defineExpose({ refresh, buildFilterParams, applyExternalFilters, removeExternalF
   display: inline-flex;
   align-items: stretch;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--hairline);
   border-radius: 0.75rem;
-  background: rgba(18, 16, 42, 0.55);
+  background: color-mix(in oklab, var(--color-card) 70%, transparent);
 }
 .dsp-dt .join > .btn,
 .dsp-dt .join > .join-item.btn {
@@ -3130,9 +3183,16 @@ defineExpose({ refresh, buildFilterParams, applyExternalFilters, removeExternalF
   background: transparent;
 }
 .dsp-dt .join > .btn.btn-primary {
-  background: linear-gradient(180deg, #ff6eb0, #ff2d8a);
+  background: #ff2d8a;
   color: #fff;
   box-shadow: none;
+}
+.dsp-dt .join > .btn:hover:not(:disabled),
+.dsp-dt .join > .btn:active:not(:disabled) {
+  transform: none;
+}
+.dsp-dt .join > .btn.btn-primary::after {
+  opacity: 0;
 }
 .dsp-dt .join > .btn:disabled,
 .dsp-dt .join > .btn:disabled:hover {
@@ -3153,7 +3213,7 @@ defineExpose({ refresh, buildFilterParams, applyExternalFilters, removeExternalF
   width: 100%;
   border: 0;
   background: transparent;
-  color: #f4eef8;
+  color: var(--color-fg);
   padding: 0 0.75rem;
   font-size: 0.75rem;
   font-weight: 600;
@@ -3169,8 +3229,8 @@ defineExpose({ refresh, buildFilterParams, applyExternalFilters, removeExternalF
   min-width: 100%;
   padding: 0.25rem;
   border-radius: 0.75rem;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: #16122e;
+  border: 1px solid var(--hairline);
+  background: var(--color-elevated);
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
 }
 .dsp-dt .dt-refresh-option {
@@ -3179,7 +3239,7 @@ defineExpose({ refresh, buildFilterParams, applyExternalFilters, removeExternalF
   border: 0;
   border-radius: 0.5rem;
   background: transparent;
-  color: #f4eef8;
+  color: var(--color-fg);
   padding: 0.4rem 0.7rem;
   font-size: 0.75rem;
   font-weight: 600;
@@ -3196,9 +3256,9 @@ defineExpose({ refresh, buildFilterParams, applyExternalFilters, removeExternalF
   align-items: center;
   padding: 0.3rem 0.7rem;
   border-radius: 0.7rem;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.05);
-  color: #f4eef8;
+  border: 1px solid var(--hairline-strong);
+  background: var(--fill-faint);
+  color: var(--color-fg);
   font-size: 0.75rem;
   font-weight: 600;
   line-height: 1.2;
@@ -3206,7 +3266,7 @@ defineExpose({ refresh, buildFilterParams, applyExternalFilters, removeExternalF
 .dsp-dt .dt-mini--danger {
   border-color: rgba(251, 113, 133, 0.45);
   background: rgba(239, 68, 68, 0.14);
-  color: #fecaca;
+  color: #fca5a5;
 }
 .dt-menu-item {
   display: flex;
@@ -3216,14 +3276,14 @@ defineExpose({ refresh, buildFilterParams, applyExternalFilters, removeExternalF
   border: 0;
   border-radius: 0.55rem;
   background: transparent;
-  color: #f4eef8;
+  color: var(--color-fg);
   font-size: 0.875rem;
   font-weight: 500;
   text-align: left;
   cursor: pointer;
 }
 .dt-menu-item:hover {
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--fill-faint);
 }
 .dt-menu-item--danger {
   color: #fb7185;

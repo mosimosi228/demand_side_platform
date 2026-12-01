@@ -86,7 +86,7 @@
           <img v-if="card.src && !card.video" :src="card.src" alt="" class="h-full w-full object-cover" />
           <video v-else-if="card.src && card.video" :src="card.src" class="h-full w-full object-cover" muted playsinline />
           <span v-if="card.video" class="pointer-events-none absolute inset-0 grid place-items-center">
-            <span class="grid h-12 w-12 place-items-center rounded-full bg-black/75 text-lg text-white">▶</span>
+            <span class="text-on-accent grid h-12 w-12 place-items-center rounded-full bg-black/75 text-lg">▶</span>
           </span>
           <span v-if="hasIcon" class="absolute bottom-2 left-2 h-10 w-10 overflow-hidden rounded-lg bg-white shadow">
             <img v-if="iconShown" :src="iconShown" alt="" class="h-full w-full object-cover" />
@@ -97,11 +97,11 @@
           <p class="text-sm font-semibold leading-5">{{ title || 'Заголовок' }}</p>
           <p v-if="description" class="text-sm leading-5 text-black/70">{{ description }}</p>
           <p v-if="extraLine" class="text-xs leading-4 text-black/45">{{ extraLine }}</p>
-          <span v-if="cta" class="inline-flex rounded-full bg-[#ff2d8a] px-3 py-1 text-xs font-medium text-white">{{ cta }}</span>
+          <span v-if="cta" class="text-on-accent inline-flex rounded-full bg-[#ff2d8a] px-3 py-1 text-xs font-medium">{{ cta }}</span>
         </div>
       </article>
     </div>
-    <pre v-if="specPreview" class="max-h-64 overflow-auto whitespace-pre-wrap break-all rounded-2xl border border-white/8 bg-[#0d0a1c] p-3 font-mono text-[11px] text-white/70">{{ specPreview }}</pre>
+    <pre v-if="specPreview" class="max-h-64 overflow-auto whitespace-pre-wrap break-all rounded-2xl border border-white/8 bg-input p-3 font-mono text-[11px] text-white/70">{{ specPreview }}</pre>
   </div>
 </template>
 

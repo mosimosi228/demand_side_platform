@@ -15,6 +15,7 @@ type CreateDisplaySettings struct {
 	AltText     *string         `json:"alt_text"`
 	IframeURL   *string         `json:"iframe_url"`
 	RedirectURL *string         `json:"redirect_url"`
+	XHTML       *string         `json:"xhtml"`
 	Pixels      json.RawMessage `json:"pixels"`
 }
 
@@ -22,13 +23,32 @@ type CreateDisplaySettings struct {
 func (r CreateDisplaySettings) Validate() error {
 	image := filled(r.ImageURL)
 	iframe := filled(r.IframeURL)
-	if image == iframe {
-		return fmt.Errorf("image_url: set image_url or iframe_url")
+	xhtml := filled(r.XHTML)
+	sources := 0
+	if image {
+		sources++
+	}
+	if iframe {
+		sources++
+	}
+	if xhtml {
+		sources++
+	}
+	if sources != 1 {
+		return fmt.Errorf("image_url: set image_url, iframe_url or xhtml")
 	}
 	if image && (!filled(r.MimeType) || !filled(r.RedirectURL)) {
 		return fmt.Errorf("image_url: mime_type and redirect_url are required")
 	}
 	return jsonDoc(r.Pixels)
+}
+
+// RejectKindChange не даёт сменить iframe на картинку и картинку на iframe после создания.
+func (r CreateDisplaySettings) RejectKindChange(existingIframe bool) error {
+	if existingIframe != filled(r.IframeURL) {
+		return fmt.Errorf("тип баннера задаётся при создании")
+	}
+	return nil
 }
 
 // DeleteDisplaySettings — id креатива.

@@ -136,12 +136,13 @@ func AllCampaignListKindValues() []CampaignListKind {
 type CampaignListType string
 
 const (
-	CampaignListTypeIp     CampaignListType = "ip"
-	CampaignListTypeSite   CampaignListType = "site"
-	CampaignListTypeSpot   CampaignListType = "spot"
-	CampaignListTypeDomain CampaignListType = "domain"
-	CampaignListTypeSource CampaignListType = "source"
-	CampaignListTypeBundle CampaignListType = "bundle"
+	CampaignListTypeIp      CampaignListType = "ip"
+	CampaignListTypeSite    CampaignListType = "site"
+	CampaignListTypeSpot    CampaignListType = "spot"
+	CampaignListTypeDomain  CampaignListType = "domain"
+	CampaignListTypeSource  CampaignListType = "source"
+	CampaignListTypeBundle  CampaignListType = "bundle"
+	CampaignListTypeKeyword CampaignListType = "keyword"
 )
 
 func (e *CampaignListType) Scan(src interface{}) error {
@@ -186,7 +187,8 @@ func (e CampaignListType) Valid() bool {
 		CampaignListTypeSpot,
 		CampaignListTypeDomain,
 		CampaignListTypeSource,
-		CampaignListTypeBundle:
+		CampaignListTypeBundle,
+		CampaignListTypeKeyword:
 		return true
 	}
 	return false
@@ -200,6 +202,7 @@ func AllCampaignListTypeValues() []CampaignListType {
 		CampaignListTypeDomain,
 		CampaignListTypeSource,
 		CampaignListTypeBundle,
+		CampaignListTypeKeyword,
 	}
 }
 
@@ -868,6 +871,9 @@ type CampaignsCreative struct {
 	Adomain    []string   `json:"adomain"`
 	CreatedAt  time.Time  `json:"created_at"`
 	UpdatedAt  time.Time  `json:"updated_at"`
+	Name       string     `json:"name"`
+	Positions  []int32    `json:"positions"`
+	Ctr        float64    `json:"ctr"`
 }
 
 type DisplayCreativeSetting struct {
@@ -935,51 +941,69 @@ type Source struct {
 }
 
 type TargetBrowser struct {
-	ID   int64  `json:"id"`
-	Name string `json:"name"`
+	ID     int64      `json:"id"`
+	Name   string     `json:"name"`
+	Status StatusType `json:"status"`
 }
 
 type TargetBrowserVersion struct {
-	ID        int64  `json:"id"`
-	BrowserID int64  `json:"browser_id"`
-	Version   string `json:"version"`
+	ID        int64      `json:"id"`
+	BrowserID int64      `json:"browser_id"`
+	Version   string     `json:"version"`
+	Status    StatusType `json:"status"`
 }
 
 type TargetCarrier struct {
-	ID   int64  `json:"id"`
-	Name string `json:"name"`
+	ID        int64       `json:"id"`
+	Name      string      `json:"name"`
+	CountryID pgtype.Int8 `json:"country_id"`
+	Status    StatusType  `json:"status"`
 }
 
 type TargetCountry struct {
-	ID   int64  `json:"id"`
-	Code string `json:"code"`
-	Name string `json:"name"`
+	ID     int64      `json:"id"`
+	Code   string     `json:"code"`
+	Name   string     `json:"name"`
+	Status StatusType `json:"status"`
 }
 
 type TargetDeviceLanguage struct {
-	ID   int64  `json:"id"`
-	Code string `json:"code"`
-	Name string `json:"name"`
+	ID     int64      `json:"id"`
+	Code   string     `json:"code"`
+	Name   string     `json:"name"`
+	Status StatusType `json:"status"`
 }
 
 type TargetDeviceModel struct {
-	ID   int64  `json:"id"`
-	Name string `json:"name"`
+	ID     int64      `json:"id"`
+	Name   string     `json:"name"`
+	Status StatusType `json:"status"`
 }
 
 type TargetIsp struct {
-	ID   int64  `json:"id"`
-	Name string `json:"name"`
+	ID        int64       `json:"id"`
+	Name      string      `json:"name"`
+	CountryID pgtype.Int8 `json:"country_id"`
+	Status    StatusType  `json:"status"`
 }
 
 type TargetOperatingSystem struct {
-	ID   int64  `json:"id"`
-	Name string `json:"name"`
+	ID     int64      `json:"id"`
+	Name   string     `json:"name"`
+	Status StatusType `json:"status"`
+}
+
+type TargetOperatingSystemVersion struct {
+	ID      int64      `json:"id"`
+	OsID    int64      `json:"os_id"`
+	Version string     `json:"version"`
+	Status  StatusType `json:"status"`
 }
 
 type TargetSite struct {
-	ID    int64  `json:"id"`
-	Value string `json:"value"`
+	ID     int64      `json:"id"`
+	Value  string     `json:"value"`
+	Status StatusType `json:"status"`
 }
 
 type UrlCreativeSetting struct {

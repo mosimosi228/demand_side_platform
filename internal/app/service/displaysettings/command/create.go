@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 
 	"ad-network/demand/internal/app/bus"
 	"ad-network/demand/internal/domain"
@@ -23,24 +22,15 @@ type CreateInput struct {
 	AltText     *string
 	IframeURL   *string
 	RedirectURL *string
+	XHTML       string
 	Pixels      json.RawMessage
 }
 
 // Create сохраняет настройки display и возвращает строку.
 func Create(ctx context.Context, in CreateInput) (*mapping.DisplayCreativeSetting, error) {
-	if in.CreativeID == uuid.Nil || in.Width < 1 || in.Height < 1 {
-		return nil, fmt.Errorf("%w: display settings", domain.ErrValidation)
-	}
-	hasImage := in.ImageURL != nil && *in.ImageURL != ""
-	hasIframe := in.IframeURL != nil && *in.IframeURL != ""
-	if hasImage == hasIframe {
-		return nil, fmt.Errorf("%w: image or iframe", domain.ErrValidation)
-	}
-	if hasImage && (in.MimeType == nil || *in.MimeType == "" || in.RedirectURL == nil || *in.RedirectURL == "") {
-		return nil, fmt.Errorf("%w: image mime and redirect", domain.ErrValidation)
-	}
-	if len(in.Pixels) > 0 && !json.Valid(in.Pixels) {
-		return nil, fmt.Errorf("%w: pixels", domain.ErrValidation)
+	in, err := prepare(ctx, in)
+	if err != nil {
+		return nil, err
 	}
 	res, err := bus.Submit(ctx, eventbus.Message{
 		Entity: domain.EntityDisplayCreativeSettings,

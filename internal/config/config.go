@@ -22,6 +22,7 @@ type Config struct {
 	Budget     Budget     `yaml:"budget"`
 	NATS       NATS       `yaml:"nats"`
 	ClickHouse ClickHouse `yaml:"clickhouse"`
+	CTR        CTR        `yaml:"ctr"`
 }
 
 // NATS — кластерный сброс кэша. Пустой url: только локальный Fanout.
@@ -66,6 +67,14 @@ type ClickHouse struct {
 	DSN string `yaml:"dsn"`
 }
 
+// CTR — фоновая запись сглаженного CTR креативов.
+// Enabled true только на одной ноде, иначе процессы перезаписывают одну колонку.
+type CTR struct {
+	Enabled  bool          `yaml:"enabled"`
+	Every    string        `yaml:"every"`
+	Interval time.Duration `yaml:"-"`
+}
+
 // CORS перечисляет адреса страниц браузера, которым разрешено вызывать API.
 type CORS struct {
 	Origins []string `yaml:"origins"`
@@ -102,6 +111,9 @@ func Load(path string) (Config, error) {
 		return Config{}, err
 	}
 	if err := fillNATS(&cfg.NATS); err != nil {
+		return Config{}, err
+	}
+	if err := fillCTR(&cfg.CTR); err != nil {
 		return Config{}, err
 	}
 	cfg.ClickHouse.DSN = strings.TrimSpace(cfg.ClickHouse.DSN)
@@ -193,6 +205,22 @@ func budgetOrigin(raw, field string) (string, error) {
 		return "", fmt.Errorf("config: %s %q", field, raw)
 	}
 	return u.Scheme + "://" + u.Host, nil
+}
+
+func fillCTR(c *CTR) error {
+	c.Every = strings.TrimSpace(c.Every)
+	if c.Every == "" {
+		c.Every = "5m"
+	}
+	d, err := time.ParseDuration(c.Every)
+	if err != nil {
+		return fmt.Errorf("config: ctr.every: %w", err)
+	}
+	if d <= 0 {
+		return errors.New("config: ctr.every must be > 0")
+	}
+	c.Interval = d
+	return nil
 }
 
 func fillNATS(n *NATS) error {

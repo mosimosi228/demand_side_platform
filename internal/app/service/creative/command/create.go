@@ -23,10 +23,16 @@ type CreateInput struct {
 	EndAt      *time.Time
 	TargetURL  string
 	Adomain    []string
+	Name       string
+	Positions  []int32
 }
 
 // Create сохраняет креатив и возвращает строку.
 func Create(ctx context.Context, in CreateInput) (*mapping.CampaignsCreative, error) {
+	in.Name = strings.TrimSpace(in.Name)
+	if len(in.Positions) == 0 {
+		in.Positions = []int32{0}
+	}
 	if in.CampaignID == uuid.Nil || !in.Status.Valid() || in.Weight < 1 || strings.TrimSpace(in.TargetURL) == "" {
 		return nil, fmt.Errorf("%w: creative", domain.ErrValidation)
 	}

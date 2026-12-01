@@ -123,6 +123,35 @@ func TestBundleListSkipsInWebAndMatchesInApp(t *testing.T) {
 		t.Fatalf("in-web hit empty bundle blacklist: %#v", bits)
 	}
 	if bits := Deny([]uint32{9}, bidrequest.Traffic{Bundle: "com.blocked.app"}, domain.Source{}); len(bits) != 0 {
-		t.Fatalf("blacklisted bundle kept: %#v", bits)
+		t.Fatal(bits)
+	}
+}
+
+func TestKeywordNeedsOneWord(t *testing.T) {
+	Set(11, map[domain.ListType][]string{
+		domain.ListKeyword: {"Sport", "news"},
+	}, map[domain.ListType][]string{
+		domain.ListKeyword: {"casino"},
+	})
+	pass := bidrequest.Traffic{Keywords: []string{"news"}}
+	if bits := Deny(Allow([]uint32{11}, pass, domain.Source{}), pass, domain.Source{}); len(bits) != 1 {
+		t.Fatal(bits)
+	}
+	miss := bidrequest.Traffic{Keywords: []string{"weather"}}
+	if bits := Allow([]uint32{11}, miss, domain.Source{}); len(bits) != 0 {
+		t.Fatal(bits)
+	}
+	empty := bidrequest.Traffic{}
+	if bits := Allow([]uint32{11}, empty, domain.Source{}); len(bits) != 0 {
+		t.Fatal(bits)
+	}
+	blocked := bidrequest.Traffic{Keywords: []string{"casino", "sport"}}
+	if bits := Deny(Allow([]uint32{11}, blocked, domain.Source{}), blocked, domain.Source{}); len(bits) != 0 {
+		t.Fatal(bits)
+	}
+	quiet := bidrequest.Traffic{Keywords: []string{"sport"}}
+	Set(12, nil, map[domain.ListType][]string{domain.ListKeyword: {"casino"}})
+	if bits := Deny([]uint32{12}, quiet, domain.Source{}); len(bits) != 1 {
+		t.Fatal(bits)
 	}
 }

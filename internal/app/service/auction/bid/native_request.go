@@ -11,6 +11,7 @@ type NativeRequest struct {
 	Ver       string               `json:"ver,omitempty"`
 	Context   int64                `json:"context,omitempty"`
 	PlcmtType int64                `json:"plcmttype,omitempty"`
+	Pos       *int32               `json:"pos,omitempty"`
 	Assets    []NativeRequestAsset `json:"assets,omitempty"`
 }
 

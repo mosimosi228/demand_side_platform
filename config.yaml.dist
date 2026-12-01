@@ -69,3 +69,9 @@ nats:
 # make db: пользователь root, пароль root, база dsp, native-порт 9100.
 clickhouse:
   dsn: clickhouse://root:root@127.0.0.1:9100/dsp
+
+# Фоновый CTR креативов. На кластере enabled: true только у одной ноды:
+# иначе процессы перезаписывают одну и ту же колонку. Пустая секция = выключено, every 5m.
+ctr:
+  enabled: false
+  every: 5m

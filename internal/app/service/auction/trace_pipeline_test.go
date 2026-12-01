@@ -32,6 +32,8 @@ func restoreAllPipelines() {
 	display.Add(display.Whitelist)
 	display.Add(display.Blacklist)
 	display.Add(display.FilterCampaigns)
+	display.Add(display.CheckWSeat)
+	display.Add(display.CheckBSeat)
 	display.Add(display.FilterCreatives)
 	display.Add(display.FilterCPM)
 	display.Add(display.Draw)
@@ -44,6 +46,8 @@ func restoreAllPipelines() {
 	video.Add(video.Whitelist)
 	video.Add(video.Blacklist)
 	video.Add(video.FilterCampaigns)
+	video.Add(video.CheckWSeat)
+	video.Add(video.CheckBSeat)
 	video.Add(video.FilterCreatives)
 	video.Add(video.FilterCPM)
 	video.Add(video.Draw)
@@ -56,6 +60,8 @@ func restoreAllPipelines() {
 	native.Add(native.Whitelist)
 	native.Add(native.Blacklist)
 	native.Add(native.FilterCampaigns)
+	native.Add(native.CheckWSeat)
+	native.Add(native.CheckBSeat)
 	native.Add(native.FilterCreatives)
 	native.Add(native.FilterCPM)
 	native.Add(native.Draw)
@@ -68,6 +74,8 @@ func restoreAllPipelines() {
 	url.Add(url.Whitelist)
 	url.Add(url.Blacklist)
 	url.Add(url.FilterCampaigns)
+	url.Add(url.CheckWSeat)
+	url.Add(url.CheckBSeat)
 	url.Add(url.FilterCreatives)
 	url.Add(url.FilterCPM)
 	url.Add(url.Draw)
@@ -518,5 +526,140 @@ func TestDrawChancesFollowCPM(t *testing.T) {
 	cid := resp.SeatBid[0].Bid[0].CID
 	if cid != lowID.String() && cid != highID.String() {
 		t.Fatalf("winner %s", cid)
+	}
+}
+
+func TestFixedPriceEqualChances(t *testing.T) {
+	restoreAllPipelines()
+	cache.Init()
+	campaignlist.Replace(nil)
+
+	lowID, midID, highID := uuid.New(), uuid.New(), uuid.New()
+	lowCr, midCr, highCr := uuid.New(), uuid.New(), uuid.New()
+	auctionID := uuid.New()
+	now := time.Now().Unix()
+	creative := func(id uuid.UUID) []domain.DisplayCreative {
+		return []domain.DisplayCreative{{
+			Creative: domain.Creative{ID: id, Status: domain.StatusActive, Weight: 1, Start: now - 60, TargetURL: "https://fixed.example"},
+			Width:    300,
+			Height:   250,
+			ImageURL: "http://localhost/media/fixed.jpg",
+			Mime:     "image/jpeg",
+		}}
+	}
+
+	putAuction(domain.Auction{
+		ID: auctionID, Format: domain.FormatDisplay, Status: domain.StatusActive,
+		Floor: 10, FixedPrice: true, Payment: domain.PaymentPerShow, CampaignBits: []uint32{61, 62, 63},
+	})
+	tf := &targetfilter.CampaignTargetFilter{}
+	tf.Init([]domain.CampaignBit{
+		{BitID: 61, Format: "display"},
+		{BitID: 62, Format: "display"},
+		{BitID: 63, Format: "display"},
+	}, nil)
+	filter.SetCampaignTargetFilter(tf)
+	campaignstore.Replace(map[uint32]domain.Campaign{
+		61: {BitID: 61, ID: lowID, OwnerID: uuid.New(), Title: "Below", Format: domain.FormatDisplay, Status: domain.StatusActive, Payment: domain.PaymentPerShow, CPM: 8, Display: creative(lowCr)},
+		62: {BitID: 62, ID: midID, OwnerID: uuid.New(), Title: "Mid", Format: domain.FormatDisplay, Status: domain.StatusActive, Payment: domain.PaymentPerShow, CPM: 12, Display: creative(midCr)},
+		63: {BitID: 63, ID: highID, OwnerID: uuid.New(), Title: "High", Format: domain.FormatDisplay, Status: domain.StatusActive, Payment: domain.PaymentPerShow, CPM: 14, Display: creative(highCr)},
+	})
+
+	w, h := int64(300), int64(250)
+	tr := trace.New(61, lowID)
+	resp, err := Run(trace.With(context.Background(), tr), auctionID, withSite(&openrtb2.BidRequest{
+		ID:  "fixed-equal",
+		Imp: []openrtb2.Imp{{ID: "1", BidFloor: 10, Banner: &openrtb2.Banner{W: &w, H: &h, MIMEs: []string{"image/jpeg"}}}},
+	}))
+	if err != nil || resp == nil {
+		t.Fatalf("resp=%v err=%v", resp, err)
+	}
+	b := resp.SeatBid[0].Bid[0]
+	if b.Price != 10 {
+		t.Fatalf("price %v", b.Price)
+	}
+	if b.CID != midID.String() && b.CID != highID.String() {
+		t.Fatalf("winner %s", b.CID)
+	}
+	if len(tr.Chances) != 2 {
+		t.Fatalf("chances %#v", tr.Chances)
+	}
+	byID := map[uuid.UUID]float64{}
+	for _, item := range tr.Chances {
+		byID[item.CampaignID] = item.Chance
+	}
+	if byID[midID] != 0.5 || byID[highID] != 0.5 {
+		t.Fatalf("expected 50/50, got %#v", byID)
+	}
+	droppedFloor := false
+	drawTitle := ""
+	for _, s := range tr.Steps {
+		if s.Code == "filter_cpm" {
+			for _, d := range s.Dropped {
+				if d.BitID == 61 && strings.Contains(d.Reason, "ниже минимальной ставки") {
+					droppedFloor = true
+				}
+			}
+		}
+		if s.Code == "draw" {
+			drawTitle = s.Title
+		}
+	}
+	if !droppedFloor {
+		t.Fatalf("expected CPM 8 drop, got %#v", tr.Steps)
+	}
+	if drawTitle != "Выпадение кампании" {
+		t.Fatalf("draw title %q", drawTitle)
+	}
+}
+
+func TestFixedPriceRequestFloorNoBid(t *testing.T) {
+	restoreAllPipelines()
+	cache.Init()
+	campaignlist.Replace(nil)
+
+	highID := uuid.New()
+	highCr := uuid.New()
+	auctionID := uuid.New()
+	now := time.Now().Unix()
+
+	putAuction(domain.Auction{
+		ID: auctionID, Format: domain.FormatDisplay, Status: domain.StatusActive,
+		Floor: 10, FixedPrice: true, Payment: domain.PaymentPerShow, CampaignBits: []uint32{71},
+	})
+	tf := &targetfilter.CampaignTargetFilter{}
+	tf.Init([]domain.CampaignBit{{BitID: 71, Format: "display"}}, nil)
+	filter.SetCampaignTargetFilter(tf)
+	campaignstore.Replace(map[uint32]domain.Campaign{
+		71: {
+			BitID: 71, ID: highID, OwnerID: uuid.New(), Title: "High", Format: domain.FormatDisplay,
+			Status: domain.StatusActive, Payment: domain.PaymentPerShow, CPM: 20,
+			Display: []domain.DisplayCreative{{
+				Creative: domain.Creative{ID: highCr, Status: domain.StatusActive, Weight: 1, Start: now - 60, TargetURL: "https://fixed.example"},
+				Width:    300,
+				Height:   250,
+				ImageURL: "http://localhost/media/fixed.jpg",
+				Mime:     "image/jpeg",
+			}},
+		},
+	})
+
+	w, h := int64(300), int64(250)
+	tr := trace.New(71, highID)
+	resp, err := Run(trace.With(context.Background(), tr), auctionID, withSite(&openrtb2.BidRequest{
+		ID:  "fixed-above",
+		Imp: []openrtb2.Imp{{ID: "1", BidFloor: 15, Banner: &openrtb2.Banner{W: &w, H: &h, MIMEs: []string{"image/jpeg"}}}},
+	}))
+	if err != nil || resp != nil {
+		t.Fatalf("expected no bid, resp=%v err=%v", resp, err)
+	}
+	var reason string
+	for _, s := range tr.Steps {
+		if s.Code == "filter_cpm" {
+			reason = s.Reason
+		}
+	}
+	if !strings.Contains(reason, "выше фиксированной цены") {
+		t.Fatalf("reason %q steps %#v", reason, tr.Steps)
 	}
 }

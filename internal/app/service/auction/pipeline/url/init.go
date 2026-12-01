@@ -8,6 +8,8 @@ func init() {
 	Add(Whitelist)
 	Add(Blacklist)
 	Add(FilterCampaigns)
+	Add(CheckWSeat)
+	Add(CheckBSeat)
 	Add(FilterCreatives)
 	Add(FilterCPM)
 	Add(Draw)

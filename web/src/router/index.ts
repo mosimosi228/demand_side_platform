@@ -31,6 +31,7 @@ const router = createRouter({
         { path: 'campaigns/:campaignId/creatives/:id/edit', component: () => import('@/views/CreativeFormView.vue') },
         { path: 'campaigns/:campaignId/creatives/:id', component: () => import('@/views/CreativeDetailView.vue') },
         { path: 'sources', component: () => import('@/views/SourcesView.vue'), meta: { permissionsAny: SOURCE_PERMISSIONS } },
+        { path: 'targets', component: () => import('@/views/TargetsView.vue'), meta: { permission: 'target_dictionary.access' } },
         { path: 'stats', component: () => import('@/views/StatsView.vue') },
       ],
     },

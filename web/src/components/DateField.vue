@@ -5,7 +5,7 @@
     :class="{ 'dsp-datepicker-inline': inline }"
     :range="range"
     :inline="inline"
-    :dark="true"
+    :dark="isDark"
     :auto-apply="true"
     :time-config="timeConfig"
     :formats="formats"
@@ -17,6 +17,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { VueDatePicker } from '@vuepic/vue-datepicker'
+import { isDark } from '@/theme'
 
 const props = withDefaults(
   defineProps<{

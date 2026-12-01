@@ -35,10 +35,10 @@ func TestWrapResponseNURL(t *testing.T) {
 	if b.ID != bidID {
 		t.Fatalf("id %s", b.ID)
 	}
-	if !strings.HasPrefix(b.NURL, "https://dsp.example/budget/win?") || !strings.Contains(b.NURL, "id="+bidID) || strings.Contains(b.NURL, "imp=") {
+	if !strings.HasPrefix(b.NURL, "https://dsp.example/bid/win?") || !strings.Contains(b.NURL, "id="+bidID) || strings.Contains(b.NURL, "imp=") {
 		t.Fatalf("nurl %s", b.NURL)
 	}
-	if !strings.Contains(b.LURL, "/budget/loss") {
+	if !strings.Contains(b.LURL, "/bid/loss") {
 		t.Fatalf("lurl %s", b.LURL)
 	}
 }
@@ -58,7 +58,7 @@ func TestWrapResponseHTTPWhenInsecure(t *testing.T) {
 	req := &openrtb2.BidRequest{ID: "r", Imp: []openrtb2.Imp{{ID: "i", Secure: &zero}}}
 	n := budget.NoticesOf(req, budget.Key{ID: bidID}, uuid.New())
 	resp := wrapResponse(req, domain.Campaign{OwnerID: uuid.New()}, bidID, n, openrtb2.Bid{})
-	if !strings.HasPrefix(resp.SeatBid[0].Bid[0].NURL, "http://dsp.example/budget/win?") {
+	if !strings.HasPrefix(resp.SeatBid[0].Bid[0].NURL, "http://dsp.example/bid/win?") {
 		t.Fatalf("nurl %s", resp.SeatBid[0].Bid[0].NURL)
 	}
 }

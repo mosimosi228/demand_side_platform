@@ -26,10 +26,10 @@ func (q *Queries) CountCreativesByCampaign(ctx context.Context, campaignID uuid.
 
 const createCreative = `-- name: CreateCreative :one
 INSERT INTO campaigns_creatives (
-    campaign_id, status, weight, start_at, end_at, target_url, adomain
+    campaign_id, status, weight, start_at, end_at, target_url, adomain, name, positions
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7)
-RETURNING id, campaign_id, status, weight, start_at, end_at, target_url, adomain, created_at, updated_at
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+RETURNING id, campaign_id, status, weight, start_at, end_at, target_url, adomain, created_at, updated_at, name, positions, ctr
 `
 
 type CreateCreativeParams struct {
@@ -40,6 +40,8 @@ type CreateCreativeParams struct {
 	EndAt      *time.Time `json:"end_at"`
 	TargetUrl  string     `json:"target_url"`
 	Adomain    []string   `json:"adomain"`
+	Name       string     `json:"name"`
+	Positions  []int32    `json:"positions"`
 }
 
 func (q *Queries) CreateCreative(ctx context.Context, arg CreateCreativeParams) (*CampaignsCreative, error) {
@@ -51,6 +53,8 @@ func (q *Queries) CreateCreative(ctx context.Context, arg CreateCreativeParams) 
 		arg.EndAt,
 		arg.TargetUrl,
 		arg.Adomain,
+		arg.Name,
+		arg.Positions,
 	)
 	var i CampaignsCreative
 	err := row.Scan(
@@ -64,6 +68,9 @@ func (q *Queries) CreateCreative(ctx context.Context, arg CreateCreativeParams) 
 		&i.Adomain,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Name,
+		&i.Positions,
+		&i.Ctr,
 	)
 	return &i, err
 }
@@ -81,7 +88,7 @@ func (q *Queries) DeleteCreative(ctx context.Context, id uuid.UUID) (int64, erro
 }
 
 const getCreative = `-- name: GetCreative :one
-SELECT id, campaign_id, status, weight, start_at, end_at, target_url, adomain, created_at, updated_at FROM campaigns_creatives
+SELECT id, campaign_id, status, weight, start_at, end_at, target_url, adomain, created_at, updated_at, name, positions, ctr FROM campaigns_creatives
 WHERE id = $1
 `
 
@@ -99,12 +106,15 @@ func (q *Queries) GetCreative(ctx context.Context, id uuid.UUID) (*CampaignsCrea
 		&i.Adomain,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Name,
+		&i.Positions,
+		&i.Ctr,
 	)
 	return &i, err
 }
 
 const listAllCreatives = `-- name: ListAllCreatives :many
-SELECT id, campaign_id, status, weight, start_at, end_at, target_url, adomain, created_at, updated_at FROM campaigns_creatives
+SELECT id, campaign_id, status, weight, start_at, end_at, target_url, adomain, created_at, updated_at, name, positions, ctr FROM campaigns_creatives
 ORDER BY campaign_id, id
 `
 
@@ -128,6 +138,9 @@ func (q *Queries) ListAllCreatives(ctx context.Context) ([]*CampaignsCreative, e
 			&i.Adomain,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Name,
+			&i.Positions,
+			&i.Ctr,
 		); err != nil {
 			return nil, err
 		}
@@ -140,7 +153,7 @@ func (q *Queries) ListAllCreatives(ctx context.Context) ([]*CampaignsCreative, e
 }
 
 const listCreativesByCampaign = `-- name: ListCreativesByCampaign :many
-SELECT id, campaign_id, status, weight, start_at, end_at, target_url, adomain, created_at, updated_at FROM campaigns_creatives
+SELECT id, campaign_id, status, weight, start_at, end_at, target_url, adomain, created_at, updated_at, name, positions, ctr FROM campaigns_creatives
 WHERE campaign_id = $1
 ORDER BY created_at DESC, id DESC
 LIMIT $2 OFFSET $3
@@ -172,6 +185,9 @@ func (q *Queries) ListCreativesByCampaign(ctx context.Context, arg ListCreatives
 			&i.Adomain,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Name,
+			&i.Positions,
+			&i.Ctr,
 		); err != nil {
 			return nil, err
 		}
@@ -183,6 +199,64 @@ func (q *Queries) ListCreativesByCampaign(ctx context.Context, arg ListCreatives
 	return items, nil
 }
 
+const listCtrCreativeIDs = `-- name: ListCtrCreativeIDs :many
+SELECT c.id
+FROM campaigns_creatives c
+JOIN campaigns camp ON camp.id = c.campaign_id
+WHERE camp.creative_rotation_type = 'ctr_based'
+ORDER BY c.id
+`
+
+func (q *Queries) ListCtrCreativeIDs(ctx context.Context) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listCtrCreativeIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const setCreativeCTR = `-- name: SetCreativeCTR :execrows
+UPDATE campaigns_creatives AS c
+SET ctr = v.ctr
+FROM (
+    SELECT unnest($1::uuid[]) AS id,
+           unnest($2::float8[]) AS ctr
+) AS v
+WHERE c.id = v.id
+  AND EXISTS (
+      SELECT 1
+      FROM campaigns camp
+      WHERE camp.id = c.campaign_id
+        AND camp.creative_rotation_type = 'ctr_based'
+  )
+  AND abs(c.ctr - v.ctr) > 0.000000000001
+`
+
+type SetCreativeCTRParams struct {
+	Ids  []uuid.UUID `json:"ids"`
+	Ctrs []float64   `json:"ctrs"`
+}
+
+func (q *Queries) SetCreativeCTR(ctx context.Context, arg SetCreativeCTRParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setCreativeCTR, arg.Ids, arg.Ctrs)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const updateCreative = `-- name: UpdateCreative :one
 UPDATE campaigns_creatives
 SET status = $2,
@@ -191,9 +265,11 @@ SET status = $2,
     end_at = $5,
     target_url = $6,
     adomain = $7,
+    name = $8,
+    positions = $9,
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, campaign_id, status, weight, start_at, end_at, target_url, adomain, created_at, updated_at
+RETURNING id, campaign_id, status, weight, start_at, end_at, target_url, adomain, created_at, updated_at, name, positions, ctr
 `
 
 type UpdateCreativeParams struct {
@@ -204,6 +280,8 @@ type UpdateCreativeParams struct {
 	EndAt     *time.Time `json:"end_at"`
 	TargetUrl string     `json:"target_url"`
 	Adomain   []string   `json:"adomain"`
+	Name      string     `json:"name"`
+	Positions []int32    `json:"positions"`
 }
 
 func (q *Queries) UpdateCreative(ctx context.Context, arg UpdateCreativeParams) (*CampaignsCreative, error) {
@@ -215,6 +293,8 @@ func (q *Queries) UpdateCreative(ctx context.Context, arg UpdateCreativeParams) 
 		arg.EndAt,
 		arg.TargetUrl,
 		arg.Adomain,
+		arg.Name,
+		arg.Positions,
 	)
 	var i CampaignsCreative
 	err := row.Scan(
@@ -228,6 +308,9 @@ func (q *Queries) UpdateCreative(ctx context.Context, arg UpdateCreativeParams) 
 		&i.Adomain,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Name,
+		&i.Positions,
+		&i.Ctr,
 	)
 	return &i, err
 }

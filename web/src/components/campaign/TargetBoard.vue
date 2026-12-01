@@ -62,6 +62,7 @@ const listKeys = [
   'isp',
   'carrier',
   'os',
+  'os_version',
   'client',
   'device_model',
   'device_lang',

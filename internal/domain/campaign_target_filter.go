@@ -26,6 +26,7 @@ type BidRequestFacts struct {
 	Carrier         uint64
 	IsMobileNetwork bool
 	OS              uint64
+	OSVersion       uint64
 	Client          uint64
 	DeviceType      uint64
 	DeviceModel     uint64
@@ -33,7 +34,6 @@ type BidRequestFacts struct {
 	IsIPv6          bool
 	IsInApp         bool
 	ClientVersion   uint64
-	Site            uint64
 }
 
 // URLBidRequestFacts — факты url-показа.

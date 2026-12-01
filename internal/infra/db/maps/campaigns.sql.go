@@ -7,6 +7,7 @@ package mapping
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -249,8 +250,11 @@ WHERE ($1::uuid IS NULL OR owner_id = $1)
         AND campaigns_auctions.auction_id = $5
     )
   )
-ORDER BY created_at DESC, id DESC
-LIMIT $7 OFFSET $6
+ORDER BY
+  CASE WHEN $6::text = 'asc' THEN created_at END ASC,
+  CASE WHEN $6::text <> 'asc' THEN created_at END DESC,
+  id DESC
+LIMIT $8 OFFSET $7
 `
 
 type ListCampaignsParams struct {
@@ -259,6 +263,7 @@ type ListCampaignsParams struct {
 	Status    string     `json:"status"`
 	Format    string     `json:"format"`
 	AuctionID *uuid.UUID `json:"auction_id"`
+	SortDir   string     `json:"sort_dir"`
 	RowOffset int32      `json:"row_offset"`
 	RowLimit  int32      `json:"row_limit"`
 }
@@ -270,6 +275,7 @@ func (q *Queries) ListCampaigns(ctx context.Context, arg ListCampaignsParams) ([
 		arg.Status,
 		arg.Format,
 		arg.AuctionID,
+		arg.SortDir,
 		arg.RowOffset,
 		arg.RowLimit,
 	)
@@ -333,6 +339,37 @@ func (q *Queries) ListCampaignsByFormat(ctx context.Context, format FormatType) 
 			&i.OwnerID,
 			&i.Cpm,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, &i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOwnerCampaignStamps = `-- name: ListOwnerCampaignStamps :many
+SELECT id, created_at FROM campaigns
+WHERE owner_id = $1
+ORDER BY created_at ASC, id ASC
+`
+
+type ListOwnerCampaignStampsRow struct {
+	ID        uuid.UUID `json:"id"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+func (q *Queries) ListOwnerCampaignStamps(ctx context.Context, ownerID *uuid.UUID) ([]*ListOwnerCampaignStampsRow, error) {
+	rows, err := q.db.Query(ctx, listOwnerCampaignStamps, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []*ListOwnerCampaignStampsRow{}
+	for rows.Next() {
+		var i ListOwnerCampaignStampsRow
+		if err := rows.Scan(&i.ID, &i.CreatedAt); err != nil {
 			return nil, err
 		}
 		items = append(items, &i)

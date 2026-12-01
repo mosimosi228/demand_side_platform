@@ -83,6 +83,7 @@ func ListAuctions(w http.ResponseWriter, r *http.Request) {
 		DealType: strings.TrimSpace(q.Get("type")),
 		SeeAll:   seeAll,
 		ViewerID: viewer,
+		SortDir:  request.SortDir(q.Get("sort")),
 	})
 	if err != nil {
 		answer.Err(w, r, err)

@@ -46,6 +46,29 @@ func TestCPMShares(t *testing.T) {
 	}
 }
 
+func TestPickCreativeIndexCTR(t *testing.T) {
+	if got := PickCreativeIndex(domain.RotationCTR, nil, []float64{0.01}); got != 0 {
+		t.Fatalf("single %d", got)
+	}
+	for i := 0; i < 20; i++ {
+		if got := PickCreativeIndex(domain.RotationCTR, nil, []float64{0, 0.5, 0}); got != 1 {
+			t.Fatalf("only positive: %d", got)
+		}
+	}
+	if got := PickCreativeIndex(domain.RotationCTR, nil, []float64{0, -1}); got != 0 && got != 1 {
+		t.Fatalf("none positive: %d", got)
+	}
+	high := 0
+	for i := 0; i < 1000; i++ {
+		if PickCreativeIndex(domain.RotationCTR, nil, []float64{0.9, 0.1}) == 0 {
+			high++
+		}
+	}
+	if high < 700 {
+		t.Fatalf("share %d", high)
+	}
+}
+
 func TestCPMOK(t *testing.T) {
 	if !CPMOK(0.5, 0.5) || CPMOK(0.49, 0.5) {
 		t.Fatal("floor boundary")

@@ -6,7 +6,7 @@
     <Teleport to="body">
       <div
         v-if="open"
-        class="fixed z-50 w-72 rounded-2xl border border-white/10 bg-[#16132c] p-3 text-left shadow-xl"
+        class="menu-sheet fixed z-50 w-72 p-3 text-left"
         :style="{ top: `${place.top}px`, left: `${place.left}px` }"
         @click.stop
       >

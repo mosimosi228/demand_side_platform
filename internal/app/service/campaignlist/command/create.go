@@ -60,7 +60,7 @@ func validKind(kind string) bool {
 
 func validType(listType string) bool {
 	switch mapping.CampaignListType(listType) {
-	case mapping.CampaignListTypeIp, mapping.CampaignListTypeSite, mapping.CampaignListTypeSpot, mapping.CampaignListTypeDomain, mapping.CampaignListTypeSource, mapping.CampaignListTypeBundle:
+	case mapping.CampaignListTypeIp, mapping.CampaignListTypeSite, mapping.CampaignListTypeSpot, mapping.CampaignListTypeDomain, mapping.CampaignListTypeSource, mapping.CampaignListTypeBundle, mapping.CampaignListTypeKeyword:
 		return true
 	default:
 		return false

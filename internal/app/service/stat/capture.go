@@ -36,7 +36,7 @@ func OnBid(ctx context.Context, auction domain.Auction, req *openrtb2.BidRequest
 	Emit(KindBid, snap.BidID)
 }
 
-func snapshotOf(ctx context.Context, rt *Runtime, auction domain.Auction, req *openrtb2.BidRequest, bid openrtb2.Bid) Snapshot {
+func snapshotOf(ctx context.Context, rt *Runtime, auction domain.Auction, req *openrtb2.BidRequest, bid openrtb2.Bid) BidDto {
 	facts, _ := dicts.Facts(ctx)
 	campID, _ := uuid.Parse(bid.CID)
 	crID, _ := uuid.Parse(bid.CrID)
@@ -68,7 +68,11 @@ func snapshotOf(ctx context.Context, rt *Runtime, auction domain.Auction, req *o
 	if req != nil {
 		reqID = req.ID
 	}
-	return Snapshot{
+	advertise := ""
+	if b := budget.Current(); b != nil {
+		advertise = b.Advertise()
+	}
+	return BidDto{
 		BidID:           bid.ID,
 		RequestID:       reqID,
 		ImpID:           bid.ImpID,
@@ -77,7 +81,7 @@ func snapshotOf(ctx context.Context, rt *Runtime, auction domain.Auction, req *o
 		CreativeID:      crID,
 		AuctionID:       auction.ID,
 		SourceID:        sourceID,
-		SiteID:          facts.Site,
+		SiteID:          bidrequest.TrafficOf(req).SiteID,
 		CountryID:       facts.Country,
 		OSID:            facts.OS,
 		DeviceModelID:   facts.DeviceModel,
@@ -94,6 +98,7 @@ func snapshotOf(ctx context.Context, rt *Runtime, auction domain.Auction, req *o
 		Payment:         payment,
 		SpendMicros:     spend,
 		Day:             day,
+		Advertise:       advertise,
 	}
 }
 

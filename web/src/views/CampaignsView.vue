@@ -15,6 +15,7 @@
       <template #creative_rotation_type="{ item }">{{ ROTATION_LABEL[(item as Campaign).creative_rotation_type] }}</template>
       <template #payment_model="{ item }">{{ PAYMENT_LABEL[(item as Campaign).payment_model] }}</template>
       <template #cpm="{ item }">{{ money((item as Campaign).cpm) }}</template>
+      <template #created_at="{ item }">{{ when((item as Campaign).created_at) }}</template>
       <template #buy="{ item }"><BuyCheck :campaign-id="(item as Campaign).id" /></template>
     </DataTable>
   </div>
@@ -28,8 +29,9 @@ import { allowed, currentMe } from '@/api/access'
 import { api } from '@/api/client'
 import { demand } from '@/api/demand'
 import type { Campaign, Person } from '@/api/types'
-import { FORMAT_LABEL, FORMATS, PAYMENT_LABEL, ROTATION_LABEL, STATUS_LABEL, STATUSES, canPause, money, pauseLabel, pausedStatus, titleOf } from '@/catalog'
+import { FORMAT_LABEL, FORMATS, PAYMENT_LABEL, ROTATION_LABEL, STATUS_LABEL, STATUSES, canPause, money, pauseLabel, pausedStatus, titleOf, when } from '@/catalog'
 import BuyCheck from '@/components/campaign/BuyCheck.vue'
+import { createdSortFilter } from '@/components/createdSort'
 import DataTable, { type Action, type Column, type FilterConfig } from '@/components/DataTable.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import StatusPill from '@/components/StatusPill.vue'
@@ -46,6 +48,7 @@ function open(item: Campaign) {
 
 const filters = computed<FilterConfig[]>(() => {
   const list: FilterConfig[] = [
+    createdSortFilter(),
     { key: 'title', type: 'text', label: 'Название', placeholder: 'Часть названия' },
     { key: 'format', type: 'select', label: 'Формат', options: [{ value: '', title: 'Все' }, ...FORMATS.map((item) => ({ value: item, title: FORMAT_LABEL[item] }))] },
     { key: 'status', type: 'select', label: 'Статус', options: [{ value: '', title: 'Все' }, ...STATUSES.map((item) => ({ value: item, title: STATUS_LABEL[item] }))] },
@@ -79,6 +82,7 @@ const columns: Column[] = [
   { key: 'creative_rotation_type', header: 'Ротация' },
   { key: 'payment_model', header: 'Оплата' },
   { key: 'cpm', header: 'CPM' },
+  { key: 'created_at', header: 'Создан' },
   { key: 'buy', header: 'Покупка', sortable: false },
 ]
 

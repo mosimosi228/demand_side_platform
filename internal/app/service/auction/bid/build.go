@@ -364,7 +364,7 @@ func buildNativeAdM(c domain.NativeCreative, nativeReq *NativeRequest, base stri
 // BuildURLResponse собирает OpenRTB 2.6 BidResponse для URL-креатива (pop/redirect).
 func BuildURLResponse(req *openrtb2.BidRequest, campaign domain.Campaign, creative domain.URLCreative, price float64, bidID string, preview bool) *openrtb2.BidResponse {
 	n := noticesOf(req, bidID, creative.ID, preview)
-	dest := n.Open
+	dest := n.Direct
 	if dest == "" {
 		dest = landingOf(creative.RedirectURL, creative.TargetURL)
 	}

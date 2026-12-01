@@ -22,7 +22,7 @@ type Lists struct {
 	DeviceModel   []Item `json:"device_model"`
 	DeviceLang    []Item `json:"device_lang"`
 	ClientVersion []Item `json:"client_version"`
-	Site          []Item `json:"site"`
+	OSVersion     []Item `json:"os_version"`
 }
 
 // List читает справочники из базы для консоли.
@@ -66,7 +66,7 @@ func List(ctx context.Context) (Lists, error) {
 		return lists, err
 	}
 
-	if lists.Site, err = sites(ctx); err != nil {
+	if lists.OSVersion, err = osVersions(ctx); err != nil {
 		return lists, err
 	}
 
@@ -94,6 +94,12 @@ func countries(ctx context.Context) ([]Item, error) {
 }
 
 func isps(ctx context.Context) ([]Item, error) {
+	codes, err := countryCodes(ctx)
+
+	if err != nil {
+		return nil, err
+	}
+
 	rows, err := db.Q.ListTargetISPs(ctx)
 
 	if err != nil {
@@ -107,13 +113,19 @@ func isps(ctx context.Context) ([]Item, error) {
 			continue
 		}
 
-		items = append(items, Item{ID: row.ID, Name: row.Name})
+		items = append(items, Item{ID: row.ID, Name: placeLabel(row.Name, codes[uintID(row.CountryID)])})
 	}
 
 	return items, nil
 }
 
 func carriers(ctx context.Context) ([]Item, error) {
+	codes, err := countryCodes(ctx)
+
+	if err != nil {
+		return nil, err
+	}
+
 	rows, err := db.Q.ListTargetCarriers(ctx)
 
 	if err != nil {
@@ -127,7 +139,7 @@ func carriers(ctx context.Context) ([]Item, error) {
 			continue
 		}
 
-		items = append(items, Item{ID: row.ID, Name: row.Name})
+		items = append(items, Item{ID: row.ID, Name: placeLabel(row.Name, codes[uintID(row.CountryID)])})
 	}
 
 	return items, nil
@@ -213,26 +225,6 @@ func languages(ctx context.Context) ([]Item, error) {
 	return items, nil
 }
 
-func sites(ctx context.Context) ([]Item, error) {
-	rows, err := db.Q.ListTargetSites(ctx)
-
-	if err != nil {
-		return nil, err
-	}
-
-	items := make([]Item, 0, len(rows))
-
-	for _, row := range rows {
-		if row == nil {
-			continue
-		}
-
-		items = append(items, Item{ID: row.ID, Name: row.Value})
-	}
-
-	return items, nil
-}
-
 func versions(ctx context.Context) ([]Item, error) {
 	rows, err := db.Q.ListTargetBrowserVersions(ctx)
 
@@ -251,6 +243,54 @@ func versions(ctx context.Context) ([]Item, error) {
 	}
 
 	return items, nil
+}
+
+func osVersions(ctx context.Context) ([]Item, error) {
+	rows, err := db.Q.ListTargetOperatingSystemVersions(ctx)
+
+	if err != nil {
+		return nil, err
+	}
+
+	items := make([]Item, 0, len(rows))
+
+	for _, row := range rows {
+		if row == nil {
+			continue
+		}
+
+		items = append(items, Item{ID: row.ID, Name: row.Name})
+	}
+
+	return items, nil
+}
+
+func countryCodes(ctx context.Context) (map[uint64]string, error) {
+	rows, err := db.Q.ListTargetCountries(ctx)
+
+	if err != nil {
+		return nil, err
+	}
+
+	out := make(map[uint64]string, len(rows))
+
+	for _, row := range rows {
+		if row == nil {
+			continue
+		}
+
+		out[uint64(row.ID)] = row.Code
+	}
+
+	return out, nil
+}
+
+func placeLabel(name, code string) string {
+	if code == "" {
+		return name
+	}
+
+	return name + " · " + code
 }
 
 func label(code, name string) string {

@@ -6,7 +6,7 @@ import (
 )
 
 type item struct {
-	snap  Snapshot
+	snap  BidDto
 	until time.Time
 }
 
@@ -31,7 +31,7 @@ func NewMemory(ttl time.Duration) *Memory {
 }
 
 // Put кладёт снимок до истечения TTL.
-func (m *Memory) Put(s Snapshot) {
+func (m *Memory) Put(s BidDto) {
 	if m == nil || s.BidID == "" {
 		return
 	}
@@ -41,21 +41,31 @@ func (m *Memory) Put(s Snapshot) {
 }
 
 // Get читает живой снимок.
-func (m *Memory) Get(bidID string) (Snapshot, bool) {
+func (m *Memory) Get(bidID string) (BidDto, bool) {
 	if m == nil || bidID == "" {
-		return Snapshot{}, false
+		return BidDto{}, false
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	it, ok := m.data[bidID]
 	if !ok {
-		return Snapshot{}, false
+		return BidDto{}, false
 	}
 	if !it.until.After(m.now()) {
 		delete(m.data, bidID)
-		return Snapshot{}, false
+		return BidDto{}, false
 	}
 	return it.snap, true
+}
+
+// Drop снимает запись. 204 на кеше ресивера.
+func (m *Memory) Drop(bidID string) {
+	if m == nil || bidID == "" {
+		return
+	}
+	m.mu.Lock()
+	delete(m.data, bidID)
+	m.mu.Unlock()
 }
 
 // Lookup — свой store, иначе peer.
@@ -65,25 +75,25 @@ type Lookup struct {
 }
 
 // Get сначала свой кэш, на промахе сосед, затем кладёт к себе.
-func (l *Lookup) Get(bidID string) (Snapshot, bool) {
+func (l *Lookup) Get(bidID string) (BidDto, bool) {
 	if l == nil || l.Local == nil {
-		return Snapshot{}, false
+		return BidDto{}, false
 	}
 	if s, ok := l.Local.Get(bidID); ok {
 		return s, true
 	}
 	if l.Peer == nil {
-		return Snapshot{}, false
+		return BidDto{}, false
 	}
 	s, ok := l.Peer.Fetch(bidID)
 	if !ok {
-		return Snapshot{}, false
+		return BidDto{}, false
 	}
 	l.Local.Put(s)
 	return s, true
 }
 
 // Fetch даёт Memory как Peer.
-func (m *Memory) Fetch(bidID string) (Snapshot, bool) {
+func (m *Memory) Fetch(bidID string) (BidDto, bool) {
 	return m.Get(bidID)
 }

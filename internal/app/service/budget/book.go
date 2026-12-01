@@ -81,12 +81,17 @@ func (b *Book) Advance(d time.Duration) {
 	b.mu.Unlock()
 }
 
-// SetTime ставит часы. Нужно тестам, чтобы полночь и TTL были предсказуемы.
+// SetTime ставит часы. День, который уже сброшен, вперёд не двигает:
+// иначе тик в полночь видит сегодня и RollDay не вызывает.
+// Шаг назад (тесты) приравнивает сброшенный день к часам.
 func (b *Book) SetTime(t time.Time) {
 	t = t.In(b.settings.DayLocation)
+	day := truncateDay(t)
 	b.mu.Lock()
 	b.clock = t
-	b.day = truncateDay(t)
+	if b.day.IsZero() || !day.After(b.day) {
+		b.day = day
+	}
 	b.mu.Unlock()
 }
 
@@ -105,7 +110,15 @@ func (b *Book) Open(ctx context.Context, campaigns []domain.Campaign) error {
 		b.Apply(c)
 		b.ensureLeft(ctx, c)
 	}
+	// New уже поставил сегодняшний день. Если процесс пропустил полночь,
+	// budget_day в leftover всё ещё вчерашний — rollDay смотрит его, только когда курсор позади.
+	b.mu.Lock()
+	b.day = time.Time{}
+	b.mu.Unlock()
 	b.markStopped()
+	if err := b.rollDay(ctx, b.Now()); err != nil {
+		return err
+	}
 	b.Tick(ctx)
 	return nil
 }
@@ -748,24 +761,25 @@ func (b *Book) expire(now time.Time) {
 func (b *Book) Tick(ctx context.Context) {
 	now := b.Now()
 	b.expire(now)
-	b.rollDay(ctx, now)
+	_ = b.rollDay(ctx, now)
 	b.balance(ctx)
 }
 
-func (b *Book) rollDay(ctx context.Context, now time.Time) {
+// rollDay сбрасывает дневные шарды и leftover, если курсор дня позади календаря.
+// budget_day раньше сегодня — полный дневной лимит, один раз, даже если полночь процесс пропустил.
+// *_all не трогает. Ошибка лиза курсор не двигает: следующий тик повторяет.
+func (b *Book) rollDay(ctx context.Context, now time.Time) error {
 	today := truncateDay(now.In(b.settings.DayLocation))
 	b.mu.Lock()
-	same := !b.day.Before(today)
-	b.mu.Unlock()
+	same := !b.day.IsZero() && !b.day.Before(today)
 	if same {
-		return
+		b.mu.Unlock()
+		return nil
 	}
-	b.mu.Lock()
 	camps := make([]*camp, 0, len(b.camps))
 	for _, c := range b.camps {
 		camps = append(camps, c)
 	}
-	b.day = today
 	b.mu.Unlock()
 	for _, c := range camps {
 		c.freeze()
@@ -780,22 +794,27 @@ func (b *Book) rollDay(ctx context.Context, now time.Time) {
 		}
 		c.unfreeze()
 	}
-	if b.lease == nil {
-		return
+	if b.lease != nil {
+		n, err := b.lease.RollDay(ctx, today)
+		if err != nil {
+			return err
+		}
+		if n > 0 {
+			for _, c := range camps {
+				row, _ := b.rowOf(c.id)
+				row.CampaignID = c.id
+				row.Day = today
+				row.MoneyDay = capMoney(c.caps.Set&domain.LimitMoneyDay != 0, c.caps.MoneyDay)
+				row.ShowDay = capCount(c.caps.Set&domain.LimitShowDay != 0, c.caps.ShowDay)
+				row.ClickDay = capCount(c.caps.Set&domain.LimitClickDay != 0, c.caps.ClickDay)
+				_ = b.lease.SetLeft(ctx, row)
+			}
+		}
 	}
-	n, err := b.lease.RollDay(ctx, today)
-	if err != nil || n == 0 {
-		return
-	}
-	for _, c := range camps {
-		row, _ := b.rowOf(c.id)
-		row.CampaignID = c.id
-		row.Day = today
-		row.MoneyDay = capMoney(c.caps.Set&domain.LimitMoneyDay != 0, c.caps.MoneyDay)
-		row.ShowDay = capCount(c.caps.Set&domain.LimitShowDay != 0, c.caps.ShowDay)
-		row.ClickDay = capCount(c.caps.Set&domain.LimitClickDay != 0, c.caps.ClickDay)
-		_ = b.lease.SetLeft(ctx, row)
-	}
+	b.mu.Lock()
+	b.day = today
+	b.mu.Unlock()
+	return nil
 }
 
 func capMoney(on bool, dollars int64) *int64 {

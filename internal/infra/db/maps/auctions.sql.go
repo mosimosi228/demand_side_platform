@@ -7,6 +7,7 @@ package mapping
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -277,6 +278,36 @@ func (q *Queries) ListAttachableAuctions(ctx context.Context, arg ListAttachable
 	return items, nil
 }
 
+const listAuctionStamps = `-- name: ListAuctionStamps :many
+SELECT id, created_at FROM auctions
+ORDER BY created_at ASC, id ASC
+`
+
+type ListAuctionStampsRow struct {
+	ID        uuid.UUID `json:"id"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+func (q *Queries) ListAuctionStamps(ctx context.Context) ([]*ListAuctionStampsRow, error) {
+	rows, err := q.db.Query(ctx, listAuctionStamps)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []*ListAuctionStampsRow{}
+	for rows.Next() {
+		var i ListAuctionStampsRow
+		if err := rows.Scan(&i.ID, &i.CreatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, &i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAuctions = `-- name: ListAuctions :many
 SELECT id, title, format, type, status, floor_price, is_fixed_price, payment_model, rate_window, rate_limit, categories, created_at, updated_at, is_private, external_id FROM auctions
 WHERE ($1::text = '' OR COALESCE(title, '') ILIKE '%' || $1 || '%')
@@ -292,8 +323,11 @@ WHERE ($1::text = '' OR COALESCE(title, '') ILIKE '%' || $1 || '%')
         AND auction_users.user_id = $6
     )
   )
-ORDER BY created_at DESC, id DESC
-LIMIT $8 OFFSET $7
+ORDER BY
+  CASE WHEN $7::text = 'asc' THEN created_at END ASC,
+  CASE WHEN $7::text <> 'asc' THEN created_at END DESC,
+  id DESC
+LIMIT $9 OFFSET $8
 `
 
 type ListAuctionsParams struct {
@@ -303,6 +337,7 @@ type ListAuctionsParams struct {
 	DealType  string    `json:"deal_type"`
 	SeeAll    bool      `json:"see_all"`
 	ViewerID  uuid.UUID `json:"viewer_id"`
+	SortDir   string    `json:"sort_dir"`
 	RowOffset int32     `json:"row_offset"`
 	RowLimit  int32     `json:"row_limit"`
 }
@@ -315,6 +350,7 @@ func (q *Queries) ListAuctions(ctx context.Context, arg ListAuctionsParams) ([]*
 		arg.DealType,
 		arg.SeeAll,
 		arg.ViewerID,
+		arg.SortDir,
 		arg.RowOffset,
 		arg.RowLimit,
 	)

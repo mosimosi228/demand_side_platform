@@ -17,7 +17,7 @@
 
       <form v-if="canUpdate && tab === 'general'" class="card mb-6 grid gap-4" @submit.prevent="save">
         <Field label="Название">
-          <input v-model="form.title" class="input" maxlength="255" placeholder="Необязательно" />
+          <input v-model="form.title" class="input" maxlength="255" :placeholder="titlePlaceholder" />
         </Field>
         <Field v-if="admin" label="external_id">
           <input v-model="form.external_id" class="input" maxlength="36" />
@@ -113,6 +113,7 @@
           </template>
           <template #status="{ item }"><StatusPill :status="item.status" /></template>
           <template #payment_model="{ item }">{{ PAYMENT_LABEL[item.payment_model as Campaign['payment_model']] }}</template>
+          <template #created_at="{ item }">{{ when(item.created_at) }}</template>
         </DataTable>
       </section>
 
@@ -171,10 +172,11 @@ import { useRoute, useRouter } from 'vue-router'
 import { useToast } from 'vue-toast-notification'
 import { allowed, isAdmin } from '@/api/access'
 import { api } from '@/api/client'
-import { demand, findAuction } from '@/api/demand'
+import { demand, allPages, findAuction } from '@/api/demand'
 import type { AssetKind, Auction, AuctionKind, AuctionUser, Campaign, Format, NativeAssetType, PaymentModel, Person, Status } from '@/api/types'
-import { ASSET_KINDS, AUCTION_TYPES, FORMAT_LABEL, FORMATS, PAYMENT_LABEL, PAYMENTS, STATUS_LABEL, STATUSES, TYPE_LABEL, categoryList, titleOf } from '@/catalog'
+import { ASSET_KINDS, AUCTION_TYPES, FORMAT_LABEL, FORMATS, PAYMENT_LABEL, PAYMENTS, STATUS_LABEL, STATUSES, TYPE_LABEL, auctionDefaultTitle, categoryList, placeByCreated, titleOf, when } from '@/catalog'
 import CategorySelect from '@/components/CategorySelect.vue'
+import { createdSortFilter } from '@/components/createdSort'
 import DataTable, { type Action, type Column, type FilterConfig } from '@/components/DataTable.vue'
 import SelectField from '@/components/SelectField.vue'
 import EmptyNote from '@/components/EmptyNote.vue'
@@ -217,6 +219,11 @@ const auctionTabs = computed(() => {
 })
 const toast = useToast()
 const auction = ref<Auction | null>(null)
+const siblings = ref<Auction[]>([])
+const titlePlaceholder = computed(() => {
+  const self = auction.value ? { id: auction.value.id, created_at: auction.value.created_at } : undefined
+  return auctionDefaultTitle(form.format, placeByCreated(siblings.value, self))
+})
 const loading = ref(true)
 const error = ref('')
 const busy = ref(false)
@@ -231,6 +238,7 @@ const id = computed(() => String(route.params.id))
 const linkedParams = computed(() => ({ auction_id: auction.value?.id, format: auction.value?.format }))
 const filters = computed<FilterConfig[]>(() => {
   const list: FilterConfig[] = [
+    createdSortFilter(),
     { key: 'title', type: 'text', label: 'Название', placeholder: 'Часть названия' },
     { key: 'status', type: 'select', label: 'Статус', options: [{ value: '', title: 'Все' }, ...STATUSES.map((item) => ({ value: item, title: STATUS_LABEL[item] }))] },
   ]
@@ -248,6 +256,7 @@ const columns: Column[] = [
   { key: 'title', header: 'Название' },
   { key: 'status', header: 'Статус' },
   { key: 'payment_model', header: 'Оплата' },
+  { key: 'created_at', header: 'Создан' },
 ]
 const actions: Action<Campaign>[] = [
   { id: 'detach', label: 'Отвязать', class: 'btn-danger', handler: (item) => void detach(item.id) },
@@ -281,6 +290,7 @@ async function load() {
     auction.value = found
     if (!auction.value) return
     fillForm(auction.value)
+    siblings.value = await allPages((page) => demand.auctions.list(page, 200))
     if (auction.value.format === 'native') types.value = await demand.assetTypes.list(auction.value.id)
   } catch {
     error.value = 'Не удалось загрузить аукцион.'

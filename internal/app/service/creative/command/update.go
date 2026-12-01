@@ -22,6 +22,10 @@ type UpdateInput struct {
 // Update сохраняет креатив и возвращает строку.
 func Update(ctx context.Context, in UpdateInput) (*mapping.CampaignsCreative, error) {
 	in.TargetURL = strings.TrimSpace(in.TargetURL)
+	in.Name = strings.TrimSpace(in.Name)
+	if len(in.Positions) == 0 {
+		in.Positions = []int32{0}
+	}
 	if in.ID == uuid.Nil || !in.Status.Valid() || in.Weight < 1 || in.TargetURL == "" {
 		return nil, fmt.Errorf("%w: creative", domain.ErrValidation)
 	}

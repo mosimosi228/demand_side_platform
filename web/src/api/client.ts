@@ -71,7 +71,7 @@ api.interceptors.response.use(
       }
       return Promise.reject(err)
     }
-    if (err.response?.status === 404 && config?.silent) return Promise.reject(err)
+    if (config?.silent && (err.response?.status === 400 || err.response?.status === 404)) return Promise.reject(err)
     const data = err.response?.data
     const msg = data?.error || data?.status || err.message || 'Ошибка запроса'
     toast.error(String(msg), { position: 'top-right' })

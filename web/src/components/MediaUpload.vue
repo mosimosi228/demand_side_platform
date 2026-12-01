@@ -6,7 +6,7 @@
     <div v-if="kind === 'image' && localPreview && cropReady && !open" class="overflow-hidden rounded-xl" :style="thumbFrame">
       <img :src="localPreview" alt="" draggable="false" class="block max-w-none" :style="thumbImage" />
     </div>
-    <img v-else-if="kind === 'image' && url && !open" :src="url" alt="" class="max-h-40 rounded-xl" />
+    <img v-else-if="kind === 'image' && shownURL && !open" :src="shownURL" alt="" class="max-h-40 rounded-xl" />
     <video
       v-else-if="kind === 'video' && (localPreview || url) && !open"
       :src="localPreview || url"
@@ -23,7 +23,7 @@
         <input ref="input" class="hidden" type="file" :accept="accept" @change="onFile" />
         <button
           type="button"
-          class="w-full rounded-2xl border border-dashed border-white/15 bg-[#0d0a1c] px-4 py-8 text-center transition hover:border-pink-300/50"
+          class="w-full rounded-2xl border border-dashed border-white/15 bg-input px-4 py-8 text-center transition hover:border-pink-300/50"
           @click="input?.click()"
         >
           <span class="block text-sm">{{ fileName || (kind === 'image' ? 'Выбрать картинку' : 'Выбрать ролик') }}</span>
@@ -62,6 +62,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { previewURL } from '@/api/preview'
 import { IAB_BANNER_SIZES, IAB_VIDEO_SIZES, adSizeKey, findAdSize, nearestAdSize, type AdSize } from '@/catalog'
 import Field from '@/components/Field.vue'
 import SelectField from '@/components/SelectField.vue'
@@ -88,6 +89,8 @@ const fileName = ref('')
 const error = ref('')
 const localFile = ref<File | null>(null)
 const localPreview = ref('')
+const remotePreview = ref('')
+const shownURL = computed(() => remotePreview.value || props.url || '')
 const source = ref<HTMLImageElement | null>(null)
 const mime = ref(props.url ? props.mime || '' : '')
 const duration = ref<number | null>(props.duration ?? null)
@@ -331,6 +334,16 @@ watch(
     if (props.width && props.height) current.value = nearestAdSize(props.width, props.height, sizes.value)
     publish()
   },
+)
+
+watch(
+  () => props.url,
+  async (url) => {
+    remotePreview.value = ''
+    if (!url || props.kind !== 'image') return
+    remotePreview.value = await previewURL(url)
+  },
+  { immediate: true },
 )
 
 onMounted(publish)

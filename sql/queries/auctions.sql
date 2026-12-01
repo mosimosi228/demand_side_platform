@@ -25,7 +25,10 @@ WHERE (sqlc.arg(title)::text = '' OR COALESCE(title, '') ILIKE '%' || sqlc.arg(t
         AND auction_users.user_id = sqlc.arg(viewer_id)
     )
   )
-ORDER BY created_at DESC, id DESC
+ORDER BY
+  CASE WHEN sqlc.arg(sort_dir)::text = 'asc' THEN created_at END ASC,
+  CASE WHEN sqlc.arg(sort_dir)::text <> 'asc' THEN created_at END DESC,
+  id DESC
 LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
 
 -- name: CountAuctions :one
@@ -122,3 +125,7 @@ SELECT auctions.id FROM auctions
 INNER JOIN campaigns_auctions ON campaigns_auctions.auction_id = auctions.id
 WHERE campaigns_auctions.campaign_id = $1
   AND auctions.is_private;
+
+-- name: ListAuctionStamps :many
+SELECT id, created_at FROM auctions
+ORDER BY created_at ASC, id ASC;
