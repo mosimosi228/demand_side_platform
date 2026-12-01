@@ -13,6 +13,8 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const sharedUnknown = "Unknown"
+
 // Lookup переводит значения запроса в уже существующие id справочников без записи в БД и кеш.
 // Используется в тестовом прогоне, чтобы не создавать новые записи в справочниках.
 func Lookup(ctx context.Context, signals bidrequest.Signals) (domain.BidRequestFacts, error) {
@@ -20,6 +22,9 @@ func Lookup(ctx context.Context, signals bidrequest.Signals) (domain.BidRequestF
 		DeviceType:      signals.DeviceType,
 		IsMobileNetwork: signals.IsMobile,
 		IsIPv6:          signals.IsIPv6,
+	}
+	if signals.Country == "" {
+		return facts, fmt.Errorf("%w: country", domain.ErrValidation)
 	}
 
 	var err error
@@ -34,23 +39,33 @@ func Lookup(ctx context.Context, signals bidrequest.Signals) (domain.BidRequestF
 		return facts, err
 	}
 
-	if facts.ISP, err = lookupOnly("isp", placeKey(facts.Country, signals.ISP), func() (int64, error) {
-		row, err := db.Q.GetTargetISP(ctx, mapping.GetTargetISPParams{Name: signals.ISP, CountryID: countryRef(facts.Country)})
-		if err != nil || row == nil {
-			return 0, err
-		}
-		return live(row.ID, row.Status)
-	}); err != nil {
+	if signals.ISP == "" {
+		facts.ISP, err = sharedPlace(ctx, "isp", false)
+	} else {
+		facts.ISP, err = lookupOnly("isp", placeKey(facts.Country, signals.ISP), func() (int64, error) {
+			row, err := db.Q.GetTargetISP(ctx, mapping.GetTargetISPParams{Name: signals.ISP, CountryID: countryRef(facts.Country)})
+			if err != nil || row == nil {
+				return 0, err
+			}
+			return live(row.ID, row.Status)
+		})
+	}
+	if err != nil {
 		return facts, err
 	}
 
-	if facts.Carrier, err = lookupOnly("carrier", placeKey(facts.Country, signals.Carrier), func() (int64, error) {
-		row, err := db.Q.GetTargetCarrier(ctx, mapping.GetTargetCarrierParams{Name: signals.Carrier, CountryID: countryRef(facts.Country)})
-		if err != nil || row == nil {
-			return 0, err
-		}
-		return live(row.ID, row.Status)
-	}); err != nil {
+	if !signals.IsMobile {
+		facts.Carrier, err = sharedPlace(ctx, "carrier", false)
+	} else if signals.Carrier != "" {
+		facts.Carrier, err = lookupOnly("carrier", placeKey(facts.Country, signals.Carrier), func() (int64, error) {
+			row, err := db.Q.GetTargetCarrier(ctx, mapping.GetTargetCarrierParams{Name: signals.Carrier, CountryID: countryRef(facts.Country)})
+			if err != nil || row == nil {
+				return 0, err
+			}
+			return live(row.ID, row.Status)
+		})
+	}
+	if err != nil {
 		return facts, err
 	}
 
@@ -157,6 +172,9 @@ func Resolve(ctx context.Context, signals bidrequest.Signals) (domain.BidRequest
 		IsMobileNetwork: signals.IsMobile,
 		IsIPv6:          signals.IsIPv6,
 	}
+	if signals.Country == "" {
+		return facts, fmt.Errorf("%w: country", domain.ErrValidation)
+	}
 
 	if db.Q == nil {
 		return facts, nil
@@ -168,11 +186,21 @@ func Resolve(ctx context.Context, signals bidrequest.Signals) (domain.BidRequest
 		return facts, err
 	}
 
-	if facts.ISP, err = isp(ctx, facts.Country, signals.ISP); err != nil {
+	if signals.ISP == "" {
+		facts.ISP, err = sharedPlace(ctx, "isp", true)
+	} else {
+		facts.ISP, err = isp(ctx, facts.Country, signals.ISP)
+	}
+	if err != nil {
 		return facts, err
 	}
 
-	if facts.Carrier, err = carrier(ctx, facts.Country, signals.Carrier); err != nil {
+	if !signals.IsMobile {
+		facts.Carrier, err = sharedPlace(ctx, "carrier", true)
+	} else if signals.Carrier != "" {
+		facts.Carrier, err = carrier(ctx, facts.Country, signals.Carrier)
+	}
+	if err != nil {
 		return facts, err
 	}
 
@@ -201,6 +229,57 @@ func Resolve(ctx context.Context, signals bidrequest.Signals) (domain.BidRequest
 	}
 
 	return facts, nil
+}
+
+func sharedPlace(ctx context.Context, dimension string, write bool) (uint64, error) {
+	const key = "shared"
+	load := func() (int64, error) {
+		switch dimension {
+		case "isp":
+			if write {
+				row, err := db.Q.GetOrCreateTargetISP(ctx, mapping.GetOrCreateTargetISPParams{
+					Name: sharedUnknown, CountryID: pgtype.Int8{},
+				})
+				if err != nil || row == nil {
+					return 0, err
+				}
+				return live(row.ID, row.Status)
+			}
+			row, err := db.Q.GetTargetISP(ctx, mapping.GetTargetISPParams{Name: sharedUnknown, CountryID: pgtype.Int8{}})
+			if err != nil || row == nil {
+				return 0, err
+			}
+			return live(row.ID, row.Status)
+		default:
+			if write {
+				row, err := db.Q.GetOrCreateTargetCarrier(ctx, mapping.GetOrCreateTargetCarrierParams{
+					Name: sharedUnknown, CountryID: pgtype.Int8{},
+				})
+				if err != nil || row == nil {
+					return 0, err
+				}
+				return live(row.ID, row.Status)
+			}
+			row, err := db.Q.GetTargetCarrier(ctx, mapping.GetTargetCarrierParams{Name: sharedUnknown, CountryID: pgtype.Int8{}})
+			if err != nil || row == nil {
+				return 0, err
+			}
+			return live(row.ID, row.Status)
+		}
+	}
+	if !write {
+		return lookupOnly(dimension, key, load)
+	}
+	return cached(dimension, key, func() (uint64, error) {
+		if err := ready(); err != nil {
+			return 0, err
+		}
+		id, err := load()
+		if err != nil || id <= 0 {
+			return 0, err
+		}
+		return uint64(id), nil
+	})
 }
 
 func country(ctx context.Context, code string) (uint64, error) {

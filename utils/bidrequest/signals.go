@@ -53,6 +53,9 @@ func SignalsOf(bidRequest *openrtb2.BidRequest) Signals {
 
 		if device.ConnectionType != nil && *device.ConnectionType >= adcom1.ConnectionCellular {
 			signals.IsMobile = true
+		} else {
+			// Не сотовая сеть: имя оператора из запроса в справочник не пишется.
+			signals.Carrier = ""
 		}
 
 		browser, version, platform, suaModel := browserOf(device.SUA)

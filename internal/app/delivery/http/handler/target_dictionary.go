@@ -22,7 +22,8 @@ func ListTargetDictionaries(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	rows, total, err := targetdict.Search(r.Context(), req.Dimension, req.Q, mws.Limit(r.Context()), mws.Offset(r.Context()))
+	parent, _ := strconv.ParseInt(req.Parent, 10, 64)
+	rows, total, err := targetdict.Search(r.Context(), req.Dimension, req.Q, parent, mws.Limit(r.Context()), mws.Offset(r.Context()))
 
 	if err != nil {
 		answer.Err(w, r, err)

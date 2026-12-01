@@ -20,10 +20,19 @@ WHERE (
     OR b.name ILIKE '%' || $1 || '%' ESCAPE '\'
     OR v.version ILIKE '%' || $1 || '%' ESCAPE '\'
 )
+AND (
+    $2::bigint IS NULL
+    OR v.browser_id = $2
+)
 `
 
-func (q *Queries) CountTargetBrowserVersions(ctx context.Context, q_ string) (int64, error) {
-	row := q.db.QueryRow(ctx, countTargetBrowserVersions, q_)
+type CountTargetBrowserVersionsParams struct {
+	Q         string      `json:"q"`
+	BrowserID pgtype.Int8 `json:"browser_id"`
+}
+
+func (q *Queries) CountTargetBrowserVersions(ctx context.Context, arg CountTargetBrowserVersionsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countTargetBrowserVersions, arg.Q, arg.BrowserID)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -53,10 +62,19 @@ WHERE (
     OR i.name ILIKE '%' || $1 || '%' ESCAPE '\'
     OR COALESCE(c.code, '') ILIKE '%' || $1 || '%' ESCAPE '\'
 )
+AND (
+    $2::bigint IS NULL
+    OR i.country_id = $2
+)
 `
 
-func (q *Queries) CountTargetCarriers(ctx context.Context, q_ string) (int64, error) {
-	row := q.db.QueryRow(ctx, countTargetCarriers, q_)
+type CountTargetCarriersParams struct {
+	Q         string      `json:"q"`
+	CountryID pgtype.Int8 `json:"country_id"`
+}
+
+func (q *Queries) CountTargetCarriers(ctx context.Context, arg CountTargetCarriersParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countTargetCarriers, arg.Q, arg.CountryID)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -118,10 +136,19 @@ WHERE (
     OR i.name ILIKE '%' || $1 || '%' ESCAPE '\'
     OR COALESCE(c.code, '') ILIKE '%' || $1 || '%' ESCAPE '\'
 )
+AND (
+    $2::bigint IS NULL
+    OR i.country_id = $2
+)
 `
 
-func (q *Queries) CountTargetISPs(ctx context.Context, q_ string) (int64, error) {
-	row := q.db.QueryRow(ctx, countTargetISPs, q_)
+type CountTargetISPsParams struct {
+	Q         string      `json:"q"`
+	CountryID pgtype.Int8 `json:"country_id"`
+}
+
+func (q *Queries) CountTargetISPs(ctx context.Context, arg CountTargetISPsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countTargetISPs, arg.Q, arg.CountryID)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -136,10 +163,19 @@ WHERE (
     OR o.name ILIKE '%' || $1 || '%' ESCAPE '\'
     OR v.version ILIKE '%' || $1 || '%' ESCAPE '\'
 )
+AND (
+    $2::bigint IS NULL
+    OR v.os_id = $2
+)
 `
 
-func (q *Queries) CountTargetOperatingSystemVersions(ctx context.Context, q_ string) (int64, error) {
-	row := q.db.QueryRow(ctx, countTargetOperatingSystemVersions, q_)
+type CountTargetOperatingSystemVersionsParams struct {
+	Q    string      `json:"q"`
+	OsID pgtype.Int8 `json:"os_id"`
+}
+
+func (q *Queries) CountTargetOperatingSystemVersions(ctx context.Context, arg CountTargetOperatingSystemVersionsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countTargetOperatingSystemVersions, arg.Q, arg.OsID)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -597,15 +633,17 @@ func (q *Queries) ListTargetBrowserVersionDetails(ctx context.Context) ([]*ListT
 }
 
 const listTargetBrowserVersions = `-- name: ListTargetBrowserVersions :many
-SELECT v.id, (b.name || ' ' || v.version)::text AS name
+SELECT v.id, (b.name || ' ' || v.version)::text AS name, v.browser_id, v.status
 FROM target_browser_versions v
 JOIN target_browsers b ON b.id = v.browser_id
 ORDER BY b.name, v.version
 `
 
 type ListTargetBrowserVersionsRow struct {
-	ID   int64  `json:"id"`
-	Name string `json:"name"`
+	ID        int64      `json:"id"`
+	Name      string     `json:"name"`
+	BrowserID int64      `json:"browser_id"`
+	Status    StatusType `json:"status"`
 }
 
 func (q *Queries) ListTargetBrowserVersions(ctx context.Context) ([]*ListTargetBrowserVersionsRow, error) {
@@ -617,7 +655,12 @@ func (q *Queries) ListTargetBrowserVersions(ctx context.Context) ([]*ListTargetB
 	items := []*ListTargetBrowserVersionsRow{}
 	for rows.Next() {
 		var i ListTargetBrowserVersionsRow
-		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.BrowserID,
+			&i.Status,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, &i)
@@ -799,15 +842,17 @@ func (q *Queries) ListTargetISPs(ctx context.Context) ([]*TargetIsp, error) {
 }
 
 const listTargetOperatingSystemVersions = `-- name: ListTargetOperatingSystemVersions :many
-SELECT v.id, (o.name || ' ' || v.version)::text AS name
+SELECT v.id, (o.name || ' ' || v.version)::text AS name, v.os_id, v.status
 FROM target_operating_system_versions v
 JOIN target_operating_systems o ON o.id = v.os_id
 ORDER BY o.name, v.version
 `
 
 type ListTargetOperatingSystemVersionsRow struct {
-	ID   int64  `json:"id"`
-	Name string `json:"name"`
+	ID     int64      `json:"id"`
+	Name   string     `json:"name"`
+	OsID   int64      `json:"os_id"`
+	Status StatusType `json:"status"`
 }
 
 func (q *Queries) ListTargetOperatingSystemVersions(ctx context.Context) ([]*ListTargetOperatingSystemVersionsRow, error) {
@@ -819,7 +864,12 @@ func (q *Queries) ListTargetOperatingSystemVersions(ctx context.Context) ([]*Lis
 	items := []*ListTargetOperatingSystemVersionsRow{}
 	for rows.Next() {
 		var i ListTargetOperatingSystemVersionsRow
-		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.OsID,
+			&i.Status,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, &i)
@@ -889,14 +939,19 @@ WHERE (
     OR b.name ILIKE '%' || $1 || '%' ESCAPE '\'
     OR v.version ILIKE '%' || $1 || '%' ESCAPE '\'
 )
+AND (
+    $2::bigint IS NULL
+    OR v.browser_id = $2
+)
 ORDER BY b.name, v.version, v.id
-LIMIT $3 OFFSET $2
+LIMIT $4 OFFSET $3
 `
 
 type SearchTargetBrowserVersionsParams struct {
-	Q         string `json:"q"`
-	RowOffset int32  `json:"row_offset"`
-	RowLimit  int32  `json:"row_limit"`
+	Q         string      `json:"q"`
+	BrowserID pgtype.Int8 `json:"browser_id"`
+	RowOffset int32       `json:"row_offset"`
+	RowLimit  int32       `json:"row_limit"`
 }
 
 type SearchTargetBrowserVersionsRow struct {
@@ -907,7 +962,12 @@ type SearchTargetBrowserVersionsRow struct {
 }
 
 func (q *Queries) SearchTargetBrowserVersions(ctx context.Context, arg SearchTargetBrowserVersionsParams) ([]*SearchTargetBrowserVersionsRow, error) {
-	rows, err := q.db.Query(ctx, searchTargetBrowserVersions, arg.Q, arg.RowOffset, arg.RowLimit)
+	rows, err := q.db.Query(ctx, searchTargetBrowserVersions,
+		arg.Q,
+		arg.BrowserID,
+		arg.RowOffset,
+		arg.RowLimit,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -976,14 +1036,19 @@ WHERE (
     OR i.name ILIKE '%' || $1 || '%' ESCAPE '\'
     OR COALESCE(c.code, '') ILIKE '%' || $1 || '%' ESCAPE '\'
 )
+AND (
+    $2::bigint IS NULL
+    OR i.country_id = $2
+)
 ORDER BY c.code NULLS FIRST, i.name, i.id
-LIMIT $3 OFFSET $2
+LIMIT $4 OFFSET $3
 `
 
 type SearchTargetCarriersParams struct {
-	Q         string `json:"q"`
-	RowOffset int32  `json:"row_offset"`
-	RowLimit  int32  `json:"row_limit"`
+	Q         string      `json:"q"`
+	CountryID pgtype.Int8 `json:"country_id"`
+	RowOffset int32       `json:"row_offset"`
+	RowLimit  int32       `json:"row_limit"`
 }
 
 type SearchTargetCarriersRow struct {
@@ -994,7 +1059,12 @@ type SearchTargetCarriersRow struct {
 }
 
 func (q *Queries) SearchTargetCarriers(ctx context.Context, arg SearchTargetCarriersParams) ([]*SearchTargetCarriersRow, error) {
-	rows, err := q.db.Query(ctx, searchTargetCarriers, arg.Q, arg.RowOffset, arg.RowLimit)
+	rows, err := q.db.Query(ctx, searchTargetCarriers,
+		arg.Q,
+		arg.CountryID,
+		arg.RowOffset,
+		arg.RowLimit,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -1147,14 +1217,19 @@ WHERE (
     OR i.name ILIKE '%' || $1 || '%' ESCAPE '\'
     OR COALESCE(c.code, '') ILIKE '%' || $1 || '%' ESCAPE '\'
 )
+AND (
+    $2::bigint IS NULL
+    OR i.country_id = $2
+)
 ORDER BY c.code NULLS FIRST, i.name, i.id
-LIMIT $3 OFFSET $2
+LIMIT $4 OFFSET $3
 `
 
 type SearchTargetISPsParams struct {
-	Q         string `json:"q"`
-	RowOffset int32  `json:"row_offset"`
-	RowLimit  int32  `json:"row_limit"`
+	Q         string      `json:"q"`
+	CountryID pgtype.Int8 `json:"country_id"`
+	RowOffset int32       `json:"row_offset"`
+	RowLimit  int32       `json:"row_limit"`
 }
 
 type SearchTargetISPsRow struct {
@@ -1165,7 +1240,12 @@ type SearchTargetISPsRow struct {
 }
 
 func (q *Queries) SearchTargetISPs(ctx context.Context, arg SearchTargetISPsParams) ([]*SearchTargetISPsRow, error) {
-	rows, err := q.db.Query(ctx, searchTargetISPs, arg.Q, arg.RowOffset, arg.RowLimit)
+	rows, err := q.db.Query(ctx, searchTargetISPs,
+		arg.Q,
+		arg.CountryID,
+		arg.RowOffset,
+		arg.RowLimit,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -1198,14 +1278,19 @@ WHERE (
     OR o.name ILIKE '%' || $1 || '%' ESCAPE '\'
     OR v.version ILIKE '%' || $1 || '%' ESCAPE '\'
 )
+AND (
+    $2::bigint IS NULL
+    OR v.os_id = $2
+)
 ORDER BY o.name, v.version, v.id
-LIMIT $3 OFFSET $2
+LIMIT $4 OFFSET $3
 `
 
 type SearchTargetOperatingSystemVersionsParams struct {
-	Q         string `json:"q"`
-	RowOffset int32  `json:"row_offset"`
-	RowLimit  int32  `json:"row_limit"`
+	Q         string      `json:"q"`
+	OsID      pgtype.Int8 `json:"os_id"`
+	RowOffset int32       `json:"row_offset"`
+	RowLimit  int32       `json:"row_limit"`
 }
 
 type SearchTargetOperatingSystemVersionsRow struct {
@@ -1216,7 +1301,12 @@ type SearchTargetOperatingSystemVersionsRow struct {
 }
 
 func (q *Queries) SearchTargetOperatingSystemVersions(ctx context.Context, arg SearchTargetOperatingSystemVersionsParams) ([]*SearchTargetOperatingSystemVersionsRow, error) {
-	rows, err := q.db.Query(ctx, searchTargetOperatingSystemVersions, arg.Q, arg.RowOffset, arg.RowLimit)
+	rows, err := q.db.Query(ctx, searchTargetOperatingSystemVersions,
+		arg.Q,
+		arg.OsID,
+		arg.RowOffset,
+		arg.RowLimit,
+	)
 	if err != nil {
 		return nil, err
 	}

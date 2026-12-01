@@ -12,7 +12,8 @@ import (
 	"github.com/mosimosi228/kit/http_processor"
 )
 
-// RunAuctionTest собирает внутренний BidRequest и трассирует настоящий выбор аукциона.
+// RunAuctionTest трассирует настоящий выбор аукциона.
+// Пустой bid_request собирается из полей. Заполненный JSON идёт как тело запроса.
 func RunAuctionTest(w http.ResponseWriter, r *http.Request) {
 	var path request.AuctionID
 	if err := http_processor.GetSafeQuery(&path)(r); err != nil {

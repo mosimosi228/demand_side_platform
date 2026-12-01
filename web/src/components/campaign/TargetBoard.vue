@@ -69,9 +69,34 @@ const listKeys = [
   'client_version',
 ] as const
 
+function parentAllows(parentKey: string, parentId: number | null | undefined, shared: boolean): boolean {
+  const picked = selected[parentKey] || []
+  if (!picked.length) return true
+  if (parentId == null) return shared
+  if ((mode[parentKey] || 'include') === 'exclude') return !picked.includes(parentId)
+  return picked.includes(parentId)
+}
+
+function kept(key: string, row: { country_id?: number | null; os_id?: number | null; browser_id?: number | null }): boolean {
+  if (key === 'isp' || key === 'carrier') return parentAllows('country', row.country_id, true)
+  if (key === 'os_version') return parentAllows('os', row.os_id, false)
+  if (key === 'client_version') return parentAllows('client', row.browser_id, false)
+  return true
+}
+
 function optionsOf(key: string): TargetOption[] {
   if (!lists.value || !listKeys.includes(key as (typeof listKeys)[number])) return []
-  return lists.value[key as (typeof listKeys)[number]] || []
+  return (lists.value[key as (typeof listKeys)[number]] || []).filter((row) => kept(key, row))
+}
+
+function pruneChildren() {
+  if (!lists.value) return
+  for (const key of ['isp', 'carrier', 'os_version', 'client_version'] as const) {
+    const allowed = new Set(optionsOf(key).map((item) => item.id))
+    const current = selected[key] || []
+    const next = current.filter((id) => allowed.has(id))
+    if (next.length !== current.length) selected[key] = next
+  }
 }
 
 onMounted(async () => {
@@ -103,6 +128,19 @@ watch(
     if (!busy.value) load(rows)
   },
   { immediate: true },
+)
+
+watch(
+  () => [
+    lists.value,
+    mode.country,
+    mode.os,
+    mode.client,
+    ...(selected.country || []),
+    ...(selected.os || []),
+    ...(selected.client || []),
+  ],
+  () => pruneChildren(),
 )
 
 function setPicked(dim: TargetDimension, next: number[]) {

@@ -5,7 +5,7 @@
     </p>
     <section v-for="item in visibleTypes" :key="item.key" class="card">
       <h3 class="font-display text-lg">{{ item.label }}</h3>
-      <p class="mb-3 text-sm text-white/45">{{ item.hint }}</p>
+      <p v-if="item.hint" class="mb-3 text-sm text-white/45">{{ item.hint }}</p>
       <div class="grid items-end gap-4 md:grid-cols-2">
         <Field label="Показывать только этим">
           <Multiselect
@@ -19,9 +19,9 @@
             :clear-on-select="false"
             :preserve-search="true"
             :show-labels="false"
-            label="source_id"
+            label="name"
             track-by="id"
-            placeholder="source_id"
+            placeholder="Источник"
             @update:model-value="(value: SourceOption[]) => setPicked(white, value)"
           />
           <textarea v-else v-model="white[item.key]" class="input min-h-36 font-mono text-xs" :placeholder="item.placeholder" />
@@ -38,9 +38,9 @@
             :clear-on-select="false"
             :preserve-search="true"
             :show-labels="false"
-            label="source_id"
+            label="name"
             track-by="id"
-            placeholder="source_id"
+            placeholder="Источник"
             @update:model-value="(value: SourceOption[]) => setPicked(black, value)"
           />
           <textarea v-else v-model="black[item.key]" class="input min-h-36 font-mono text-xs" :placeholder="item.placeholder" />
@@ -63,7 +63,7 @@ import { LIST_TYPES, campaignBuysInApp } from '@/catalog'
 import { compressIPLines } from '@/ip'
 import Field from '@/components/Field.vue'
 
-type SourceOption = { id: string; source_id: string }
+type SourceOption = { id: string; name: string }
 
 const props = defineProps<{ campaignId: string; rows: CampaignList[]; targets: CampaignTarget[] }>()
 const buysInApp = computed(() => campaignBuysInApp(props.targets))
@@ -74,12 +74,17 @@ const busy = ref(false)
 const white = reactive<Record<string, string>>({})
 const black = reactive<Record<string, string>>({})
 const sources = ref<Source[]>([])
+function sourceName(item: { name?: string; source_id?: string; id: string }) {
+  const name = item.name?.trim()
+  return name || item.source_id || item.id
+}
+
 const sourceOptions = computed(() => {
-  const options = sources.value.map((item) => ({ id: item.id, source_id: item.source_id }))
+  const options = sources.value.map((item) => ({ id: item.id, name: sourceName(item) }))
   const known = new Set(options.map((item) => item.id))
   for (const raw of `${white.source || ''}\n${black.source || ''}`.split('\n')) {
     const id = raw.trim()
-    if (id && !known.has(id)) options.push({ id, source_id: id })
+    if (id && !known.has(id)) options.push({ id, name: id })
   }
   return options
 })

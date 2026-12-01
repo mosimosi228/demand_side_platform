@@ -77,3 +77,21 @@ func PublicBaseOf(req *openrtb2.BidRequest) string {
 	}
 	return ""
 }
+
+// SecureFlag — imp.secure по схеме budget.public. nil, если схема не задана.
+func SecureFlag() *int8 {
+	b := Current()
+	if b == nil {
+		return nil
+	}
+	var v int8
+	switch b.settings.PublicScheme {
+	case "http":
+		v = 0
+	case "https":
+		v = 1
+	default:
+		return nil
+	}
+	return &v
+}

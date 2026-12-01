@@ -1,11 +1,14 @@
 <template>
   <div class="space-y-6">
-    <PageHeader kicker="Подбор" title="Тест аукциона" subtitle="Кто выиграет показ на этом аукционе.">
+    <PageHeader kicker="Подбор" title="Тест аукциона" subtitle="Кто выиграет показ на этом аукционе." />
+    <div
+      class="sticky top-0 z-20 !mt-0 -mx-4 flex flex-wrap items-center justify-end gap-2 border-b border-white/10 bg-page px-4 py-3 sm:-mx-8 sm:px-8 max-lg:top-[calc(3.75rem+env(safe-area-inset-top,0px))]"
+    >
       <button type="button" class="btn btn-ghost" :disabled="running" @click="resetForm">Сбросить в «Любой»</button>
       <button type="button" class="btn btn-primary" :disabled="running || !form.auction_id" @click="runTest">
         {{ running ? 'Подбор…' : 'Запустить тест' }}
       </button>
-    </PageHeader>
+    </div>
 
     <section class="card space-y-4">
       <div class="grid items-end gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -115,6 +118,23 @@
           </Field>
         </div>
       </template>
+
+      <div class="space-y-2">
+        <div class="flex flex-wrap items-end justify-between gap-2">
+          <h2 class="font-display text-lg">Bid request</h2>
+          <button type="button" class="btn btn-ghost" :disabled="running || !form.bid_request.trim()" @click="formatBidRequest">
+            Форматировать
+          </button>
+        </div>
+        <Field label="Тело запроса" hint="Пусто — тело собирается из полей. Заполненный JSON уходит как есть, поля выше не подмешиваются.">
+          <textarea
+            v-model="form.bid_request"
+            class="input min-h-56 font-mono text-xs"
+            spellcheck="false"
+            placeholder='{"id":"1","imp":[{"id":"1","bidfloor":0.5,"banner":{"w":300,"h":250}}],"site":{"id":"site","domain":"example.com"}}'
+          />
+        </Field>
+      </div>
     </section>
 
     <p v-if="error" class="text-sm text-red-300">{{ error }}</p>
@@ -159,6 +179,14 @@
             </div>
           </dl>
         </article>
+      </section>
+
+      <section class="card space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="font-display text-xl">Тело запроса</h2>
+          <button type="button" class="btn btn-ghost" :disabled="running" @click="fillBidRequest">В поле Bid request</button>
+        </div>
+        <pre class="max-h-96 overflow-auto whitespace-pre-wrap break-all rounded-2xl border border-white/8 bg-input p-3 font-mono text-[11px] text-white/70">{{ sentRequest }}</pre>
       </section>
 
       <section v-if="result.budgets?.length" class="card space-y-4">
@@ -248,6 +276,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
+import axios from 'axios'
 import { useToast } from 'vue-toast-notification'
 import { allPages, demand } from '@/api/demand'
 import type { Auction, AuctionTestResult, AuctionTestStep, Source, TargetListItem, TargetLists } from '@/api/types'
@@ -318,6 +347,7 @@ type FormState = {
   video_skip: string
   native_context: string
   native_plcmttype: string
+  bid_request: string
 }
 
 function emptyForm(): FormState {
@@ -357,6 +387,7 @@ function emptyForm(): FormState {
     video_skip: '',
     native_context: '',
     native_plcmttype: '',
+    bid_request: '',
   }
 }
 
@@ -438,6 +469,10 @@ const dictFields = computed(() => {
 })
 
 const winningBid = computed(() => result.value?.winner?.bid_response?.seatbid?.[0]?.bid?.[0] ?? null)
+const sentRequest = computed(() => {
+  if (!result.value?.bid_request) return '—'
+  return JSON.stringify(result.value.bid_request, null, 2)
+})
 const chanceRows = computed(() => [...(result.value?.chances || [])].sort((a, b) => b.chance - a.chance))
 const winnerChance = computed(() => {
   const id = result.value?.winner?.id
@@ -523,6 +558,51 @@ function payload(): Record<string, unknown> {
   return body
 }
 
+function parsedBidRequest(): Record<string, unknown> | null {
+  const raw = form.bid_request.trim()
+  if (!raw) return null
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    throw new Error('Bid request не JSON.')
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('Bid request должен быть JSON-объектом.')
+  }
+  return parsed as Record<string, unknown>
+}
+
+function formatBidRequest() {
+  try {
+    const parsed = parsedBidRequest()
+    if (!parsed) return
+    form.bid_request = JSON.stringify(parsed, null, 2)
+    error.value = ''
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : 'Bid request не JSON.'
+  }
+}
+
+function fillBidRequest() {
+  if (!result.value?.bid_request) return
+  form.bid_request = JSON.stringify(result.value.bid_request, null, 2)
+}
+
+function requestBody(): Record<string, unknown> {
+  const bid = parsedBidRequest()
+  if (bid) return { bid_request: bid }
+  return payload()
+}
+
+function apiError(err: unknown): string {
+  if (axios.isAxiosError(err)) {
+    const data = err.response?.data as { error?: string } | undefined
+    if (data?.error) return String(data.error)
+  }
+  return 'Не удалось запустить тест аукциона.'
+}
+
 function resetForm() {
   const auctionId = form.auction_id
   Object.assign(form, emptyForm(), { auction_id: auctionId })
@@ -530,16 +610,23 @@ function resetForm() {
 
 async function runTest() {
   if (!form.auction_id) return
+  let body: Record<string, unknown>
+  try {
+    body = requestBody()
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : 'Bid request не JSON.'
+    result.value = null
+    toast.error(error.value, { position: 'top-right' })
+    return
+  }
   running.value = true
   error.value = ''
   try {
-    result.value = await demand.auctions.test(form.auction_id, payload())
+    result.value = await demand.auctions.test(form.auction_id, body)
     toast.success(result.value.winner ? 'Победитель подобран' : 'Ставки нет (204)', { position: 'top-right' })
   } catch (err) {
-    error.value = 'Не удалось запустить тест аукциона.'
+    error.value = apiError(err)
     result.value = null
-    toast.error(error.value, { position: 'top-right' })
-    void err
   } finally {
     running.value = false
   }

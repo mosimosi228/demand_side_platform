@@ -4,12 +4,17 @@ import (
 	"context"
 
 	"ad-network/demand/internal/infra/db"
+	"ad-network/demand/internal/infra/db/maps"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // Item — одна строка справочника для консоли.
 type Item struct {
-	ID   int64  `json:"id"`
-	Name string `json:"name"`
+	ID        int64  `json:"id"`
+	Name      string `json:"name"`
+	CountryID *int64 `json:"country_id,omitempty"`
+	OSID      *int64 `json:"os_id,omitempty"`
+	BrowserID *int64 `json:"browser_id,omitempty"`
 }
 
 // Lists — строки справочников, которые выбираются в таргетах кампании.
@@ -83,7 +88,7 @@ func countries(ctx context.Context) ([]Item, error) {
 	items := make([]Item, 0, len(rows))
 
 	for _, row := range rows {
-		if row == nil {
+		if row == nil || !liveStatus(row.Status) {
 			continue
 		}
 
@@ -109,11 +114,11 @@ func isps(ctx context.Context) ([]Item, error) {
 	items := make([]Item, 0, len(rows))
 
 	for _, row := range rows {
-		if row == nil {
+		if row == nil || !liveStatus(row.Status) {
 			continue
 		}
 
-		items = append(items, Item{ID: row.ID, Name: placeLabel(row.Name, codes[uintID(row.CountryID)])})
+		items = append(items, Item{ID: row.ID, Name: placeLabel(row.Name, codes[uintID(row.CountryID)]), CountryID: optCountry(row.CountryID)})
 	}
 
 	return items, nil
@@ -135,11 +140,11 @@ func carriers(ctx context.Context) ([]Item, error) {
 	items := make([]Item, 0, len(rows))
 
 	for _, row := range rows {
-		if row == nil {
+		if row == nil || !liveStatus(row.Status) {
 			continue
 		}
 
-		items = append(items, Item{ID: row.ID, Name: placeLabel(row.Name, codes[uintID(row.CountryID)])})
+		items = append(items, Item{ID: row.ID, Name: placeLabel(row.Name, codes[uintID(row.CountryID)]), CountryID: optCountry(row.CountryID)})
 	}
 
 	return items, nil
@@ -155,7 +160,7 @@ func systems(ctx context.Context) ([]Item, error) {
 	items := make([]Item, 0, len(rows))
 
 	for _, row := range rows {
-		if row == nil {
+		if row == nil || !liveStatus(row.Status) {
 			continue
 		}
 
@@ -175,7 +180,7 @@ func browsers(ctx context.Context) ([]Item, error) {
 	items := make([]Item, 0, len(rows))
 
 	for _, row := range rows {
-		if row == nil {
+		if row == nil || !liveStatus(row.Status) {
 			continue
 		}
 
@@ -195,7 +200,7 @@ func models(ctx context.Context) ([]Item, error) {
 	items := make([]Item, 0, len(rows))
 
 	for _, row := range rows {
-		if row == nil {
+		if row == nil || !liveStatus(row.Status) {
 			continue
 		}
 
@@ -215,7 +220,7 @@ func languages(ctx context.Context) ([]Item, error) {
 	items := make([]Item, 0, len(rows))
 
 	for _, row := range rows {
-		if row == nil {
+		if row == nil || !liveStatus(row.Status) {
 			continue
 		}
 
@@ -235,11 +240,12 @@ func versions(ctx context.Context) ([]Item, error) {
 	items := make([]Item, 0, len(rows))
 
 	for _, row := range rows {
-		if row == nil {
+		if row == nil || !liveStatus(row.Status) {
 			continue
 		}
 
-		items = append(items, Item{ID: row.ID, Name: row.Name})
+		browserID := row.BrowserID
+		items = append(items, Item{ID: row.ID, Name: row.Name, BrowserID: &browserID})
 	}
 
 	return items, nil
@@ -255,11 +261,12 @@ func osVersions(ctx context.Context) ([]Item, error) {
 	items := make([]Item, 0, len(rows))
 
 	for _, row := range rows {
-		if row == nil {
+		if row == nil || !liveStatus(row.Status) {
 			continue
 		}
 
-		items = append(items, Item{ID: row.ID, Name: row.Name})
+		osID := row.OsID
+		items = append(items, Item{ID: row.ID, Name: row.Name, OSID: &osID})
 	}
 
 	return items, nil
@@ -283,6 +290,18 @@ func countryCodes(ctx context.Context) (map[uint64]string, error) {
 	}
 
 	return out, nil
+}
+
+func liveStatus(status mapping.StatusType) bool {
+	return status == mapping.StatusTypeActive
+}
+
+func optCountry(id pgtype.Int8) *int64 {
+	if !id.Valid {
+		return nil
+	}
+	value := id.Int64
+	return &value
 }
 
 func placeLabel(name, code string) string {

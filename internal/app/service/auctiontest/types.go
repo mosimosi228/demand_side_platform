@@ -1,6 +1,8 @@
 package auctiontest
 
 import (
+	"encoding/json"
+
 	"ad-network/demand/internal/app/service/auction/trace"
 	"ad-network/demand/internal/app/service/budget"
 	"github.com/google/uuid"
@@ -16,41 +18,42 @@ const (
 
 // Params — структурированные входы теста аукциона. Пропущенные поля заполняются из справочников.
 type Params struct {
-	SourceID         *string  `json:"source_id"`
-	Categories       []string `json:"categories"`
-	BCat             []string `json:"bcat"`
-	BAdv             []string `json:"badv"`
-	BidFloor         *float64 `json:"bidfloor"`
-	IP               string   `json:"ip"`
-	SiteID           string   `json:"site_id"`
-	SpotID           string   `json:"spot_id"`
-	Domain           string   `json:"domain"`
-	CountryID        *int64   `json:"country_id"`
-	ISPID            *int64   `json:"isp_id"`
-	CarrierID        *int64   `json:"carrier_id"`
-	OSID             *int64   `json:"os_id"`
-	ClientID         *int64   `json:"client_id"`
-	ClientVersionID  *int64   `json:"client_version_id"`
-	DeviceModelID    *int64   `json:"device_model_id"`
-	DeviceLangID     *int64   `json:"device_lang_id"`
-	DeviceType       *int32   `json:"device_type"`
-	IsMobileNetwork  *bool    `json:"is_mobile_network"`
-	IsIPv6           *bool    `json:"is_ipv6"`
-	IsInApp          *bool    `json:"is_in_app"`
-	Bundle           string   `json:"bundle"`
-	BannerW          *int64   `json:"banner_w"`
-	BannerH          *int64   `json:"banner_h"`
-	BannerMIME       string   `json:"banner_mime"`
-	BannerNoIframe   *bool    `json:"banner_no_iframe"`
-	VideoMIMEs       []string `json:"video_mimes"`
-	VideoMinDuration *int64   `json:"video_minduration"`
-	VideoMaxDuration *int64   `json:"video_maxduration"`
-	VideoPlacement   *int32   `json:"video_placement"`
-	VideoLinearity   *int32   `json:"video_linearity"`
-	VideoStartDelay  *int32   `json:"video_startdelay"`
-	VideoSkip        *int8    `json:"video_skip"`
-	NativeContext    *int32   `json:"native_context"`
-	NativePlcmtType  *int32   `json:"native_plcmttype"`
+	SourceID         *string         `json:"source_id"`
+	Categories       []string        `json:"categories"`
+	BCat             []string        `json:"bcat"`
+	BAdv             []string        `json:"badv"`
+	BidFloor         *float64        `json:"bidfloor"`
+	IP               string          `json:"ip"`
+	SiteID           string          `json:"site_id"`
+	SpotID           string          `json:"spot_id"`
+	Domain           string          `json:"domain"`
+	CountryID        *int64          `json:"country_id"`
+	ISPID            *int64          `json:"isp_id"`
+	CarrierID        *int64          `json:"carrier_id"`
+	OSID             *int64          `json:"os_id"`
+	ClientID         *int64          `json:"client_id"`
+	ClientVersionID  *int64          `json:"client_version_id"`
+	DeviceModelID    *int64          `json:"device_model_id"`
+	DeviceLangID     *int64          `json:"device_lang_id"`
+	DeviceType       *int32          `json:"device_type"`
+	IsMobileNetwork  *bool           `json:"is_mobile_network"`
+	IsIPv6           *bool           `json:"is_ipv6"`
+	IsInApp          *bool           `json:"is_in_app"`
+	Bundle           string          `json:"bundle"`
+	BannerW          *int64          `json:"banner_w"`
+	BannerH          *int64          `json:"banner_h"`
+	BannerMIME       string          `json:"banner_mime"`
+	BannerNoIframe   *bool           `json:"banner_no_iframe"`
+	VideoMIMEs       []string        `json:"video_mimes"`
+	VideoMinDuration *int64          `json:"video_minduration"`
+	VideoMaxDuration *int64          `json:"video_maxduration"`
+	VideoPlacement   *int32          `json:"video_placement"`
+	VideoLinearity   *int32          `json:"video_linearity"`
+	VideoStartDelay  *int32          `json:"video_startdelay"`
+	VideoSkip        *int8           `json:"video_skip"`
+	NativeContext    *int32          `json:"native_context"`
+	NativePlcmtType  *int32          `json:"native_plcmttype"`
+	BidRequest       json.RawMessage `json:"bid_request,omitempty"`
 }
 
 // AppliedParam — человекочитаемое значение, которое реально попало в собранный запрос.
@@ -92,4 +95,5 @@ type Result struct {
 	Steps            []trace.Step            `json:"steps"`
 	DurationMs       float64                 `json:"duration_ms"`
 	Budgets          []budget.Snapshot       `json:"budgets"`
+	BidRequest       openrtb2.BidRequest     `json:"bid_request"`
 }

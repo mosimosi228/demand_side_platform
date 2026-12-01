@@ -6,7 +6,19 @@ import (
 	"testing"
 
 	"ad-network/demand/internal/domain"
+	"ad-network/demand/utils/bidrequest"
 )
+
+func TestResolveRejectsEmptyCountry(t *testing.T) {
+	_, err := Resolve(context.Background(), bidrequest.Signals{})
+	if !errors.Is(err, domain.ErrValidation) {
+		t.Fatalf("resolve %v", err)
+	}
+	_, err = Lookup(context.Background(), bidrequest.Signals{})
+	if !errors.Is(err, domain.ErrValidation) {
+		t.Fatalf("lookup %v", err)
+	}
+}
 
 func TestLikeQuery(t *testing.T) {
 	if got := likeQuery(`  100%_a\b  `); got != `100\%\_a\\b` {
@@ -19,7 +31,7 @@ func TestLikeQuery(t *testing.T) {
 }
 
 func TestSearchRejectsUnknown(t *testing.T) {
-	_, _, err := Search(context.Background(), "region", "", 10, 0)
+	_, _, err := Search(context.Background(), "region", "", 0, 10, 0)
 
 	if !errors.Is(err, domain.ErrValidation) {
 		t.Fatalf("err %v", err)

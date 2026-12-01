@@ -13,11 +13,19 @@ import (
 )
 
 // Run собирает внутренний BidRequest и вызывает auction.Run с read-only трассировкой нескольких кампаний.
+// Заполненный params.BidRequest идёт как тело запроса, поля Params в него не подмешиваются.
 func Run(ctx context.Context, auctionID uuid.UUID, params Params) (Result, error) {
-	built, err := BuildRequest(ctx, auctionID, params)
+	var built builtRequest
+	var err error
+	if hasBidRequest(params.BidRequest) {
+		built, err = RequestFromBody(ctx, auctionID, params.BidRequest)
+	} else {
+		built, err = BuildRequest(ctx, auctionID, params)
+	}
 	if err != nil {
 		return Result{}, err
 	}
+	applyPublicSecure(&built.Request)
 
 	collector := trace.New(0, uuid.Nil)
 	start := time.Now()
@@ -35,6 +43,7 @@ func Run(ctx context.Context, auctionID uuid.UUID, params Params) (Result, error
 		DroppedCampaigns: orEmpty(collector.Dropped),
 		Steps:            orEmpty(collector.Steps),
 		DurationMs:       elapsed,
+		BidRequest:       built.Request,
 	}
 
 	if resp != nil && collector.WinnerCampaignID != nil {
@@ -81,6 +90,15 @@ func collectBudgets(ctx context.Context, tr *trace.Collector, winner *Winner) []
 		add(item.CampaignID, item.Title)
 	}
 	return out
+}
+
+// applyPublicSecure ставит imp.secure по схеме budget.public, если в запросе его нет.
+// Иначе ссылки теста становятся https на хост, который слушает http, и креатив не открывается.
+func applyPublicSecure(req *openrtb2.BidRequest) {
+	if req == nil || len(req.Imp) == 0 || req.Imp[0].Secure != nil {
+		return
+	}
+	req.Imp[0].Secure = budget.SecureFlag()
 }
 
 func stripBilling(resp *openrtb2.BidResponse) {

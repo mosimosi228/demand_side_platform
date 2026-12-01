@@ -15,13 +15,14 @@ const (
 
 // Settings — конфиг лимита одного процесса.
 type Settings struct {
-	Shards      int
-	LossTTL     time.Duration
-	WinTTL      time.Duration
-	Tick        time.Duration
-	DayLocation *time.Location
-	Advertise   string
-	PublicHost  string
+	Shards       int
+	LossTTL      time.Duration
+	WinTTL       time.Duration
+	Tick         time.Duration
+	DayLocation  *time.Location
+	Advertise    string
+	PublicHost   string
+	PublicScheme string
 }
 
 // Defaults — стартовые значения, если в YAML секции нет.
@@ -87,6 +88,7 @@ func ParseSettings(shards int, lossTTL, winTTL, tick, timezone, advertise, publi
 		return Settings{}, fmt.Errorf("budget.public %q", public)
 	}
 	s.PublicHost = u.Host
+	s.PublicScheme = u.Scheme
 	return s.withDefaults(), nil
 }
 

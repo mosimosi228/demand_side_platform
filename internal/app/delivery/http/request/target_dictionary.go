@@ -4,6 +4,7 @@ package request
 type ListTargetDictionaries struct {
 	Dimension string `query:"dimension" validate:"required"`
 	Q         string `query:"q"`
+	Parent    string `query:"parent"`
 }
 
 // TargetDictionaryItem — справочник и строка в пути.

@@ -49,6 +49,16 @@ function blobToData(blobURL: string) {
 		)
 }
 
+// absoluteMedia делает адрес файла абсолютным на текущем origin.
+// Чужой URL возвращает как есть.
+export function absoluteMedia(url: string): string {
+	const raw = url.trim()
+	if (!raw) return ''
+	const local = localMedia(raw)
+	if (local.startsWith('/media/')) return new URL(local, location.origin).href
+	return local || raw
+}
+
 function localMedia(url: string) {
 	if (url.startsWith('blob:') || url.startsWith('data:') || url.startsWith('/media/')) return url
 	try {

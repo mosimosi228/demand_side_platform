@@ -307,8 +307,8 @@ export const LIST_TYPES: { key: string; label: string; hint: string; placeholder
   {
     key: 'source',
     label: 'Источники',
-    hint: 'source_id из словаря.',
-    placeholder: 'source_id',
+    hint: '',
+    placeholder: 'Источник',
   },
   {
     key: 'bundle',

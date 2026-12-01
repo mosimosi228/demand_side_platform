@@ -42,6 +42,22 @@ func withSite(req *openrtb2.BidRequest) *openrtb2.BidRequest {
 	if req != nil && req.Site == nil && req.App == nil {
 		req.Site = &openrtb2.Site{ID: "test-site"}
 	}
+	return withCountry(req)
+}
+
+func withCountry(req *openrtb2.BidRequest) *openrtb2.BidRequest {
+	if req == nil {
+		return req
+	}
+	if req.Device == nil {
+		req.Device = &openrtb2.Device{}
+	}
+	if req.Device.Geo == nil {
+		req.Device.Geo = &openrtb2.Geo{}
+	}
+	if req.Device.Geo.Country == "" {
+		req.Device.Geo.Country = "US"
+	}
 	return req
 }
 
@@ -138,10 +154,10 @@ func TestAdultSiteDoesNotEnterMainstreamAuction(t *testing.T) {
 		called = true
 		return nil
 	})
-	resp, err := Run(context.Background(), id, &openrtb2.BidRequest{
+	resp, err := Run(context.Background(), id, withCountry(&openrtb2.BidRequest{
 		Imp:  []openrtb2.Imp{{ID: "1"}},
 		Site: &openrtb2.Site{Cat: []string{"IAB24", "IAB25-3-1"}},
-	})
+	}))
 
 	if err != nil || resp != nil || called {
 		t.Fatalf("resp %v err %v called %v", resp, err, called)
@@ -163,10 +179,10 @@ func TestAdultAppEntersAdultAuction(t *testing.T) {
 		called = true
 		return nil
 	})
-	resp, err := Run(context.Background(), id, &openrtb2.BidRequest{
+	resp, err := Run(context.Background(), id, withCountry(&openrtb2.BidRequest{
 		Imp: []openrtb2.Imp{{ID: "1"}},
 		App: &openrtb2.App{Cat: []string{"IAB25-3"}},
-	})
+	}))
 
 	if err != nil || resp != nil || !called {
 		t.Fatalf("resp %v err %v called %v", resp, err, called)
@@ -292,11 +308,11 @@ func TestActiveSourceWhitelistKeepsCampaign(t *testing.T) {
 		seen = append([]uint32(nil), urlAuction.CampaignBits...)
 		return nil
 	})
-	resp, err := Run(context.Background(), id, &openrtb2.BidRequest{
+	resp, err := Run(context.Background(), id, withCountry(&openrtb2.BidRequest{
 		Imp:    []openrtb2.Imp{{ID: "1"}},
 		Site:   &openrtb2.Site{ID: "site-1"},
 		Source: &openrtb2.Source{Ext: json.RawMessage(`{"id":"src-1","name":"Other"}`)},
-	})
+	}))
 
 	if err != nil {
 		t.Fatal(err)

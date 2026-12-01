@@ -108,6 +108,9 @@ export interface CampaignTarget {
 export interface TargetListItem {
   id: number
   name: string
+  country_id?: number | null
+  os_id?: number | null
+  browser_id?: number | null
 }
 
 export interface TargetLists {
@@ -337,6 +340,7 @@ export interface AuctionTestResult {
   steps: AuctionTestStep[]
   duration_ms: number
   budgets: BudgetSnapshot[]
+  bid_request: Record<string, unknown>
 }
 
 export interface OpenRTBBid {

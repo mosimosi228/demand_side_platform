@@ -37,7 +37,8 @@ type Entry struct {
 }
 
 // Search возвращает страницу уже существующих строк одного справочника.
-func Search(ctx context.Context, dimension, q string, limit, offset int) ([]Entry, int64, error) {
+// parent — id страны, ОС или браузера. 0 не фильтрует.
+func Search(ctx context.Context, dimension, q string, parent int64, limit, offset int) ([]Entry, int64, error) {
 	if !known(dimension) {
 		return nil, 0, fmt.Errorf("%w: dimension", domain.ErrValidation)
 	}
@@ -53,13 +54,13 @@ func Search(ctx context.Context, dimension, q string, limit, offset int) ([]Entr
 	case dimCountry:
 		return searchCountries(ctx, q, rowLimit, rowOffset)
 	case dimISP:
-		return searchISPs(ctx, q, rowLimit, rowOffset)
+		return searchISPs(ctx, q, parent, rowLimit, rowOffset)
 	case dimCarrier:
-		return searchCarriers(ctx, q, rowLimit, rowOffset)
+		return searchCarriers(ctx, q, parent, rowLimit, rowOffset)
 	case dimOS:
 		return searchSystems(ctx, q, rowLimit, rowOffset)
 	case dimOSVersion:
-		return searchOSVersions(ctx, q, rowLimit, rowOffset)
+		return searchOSVersions(ctx, q, parent, rowLimit, rowOffset)
 	case dimClient:
 		return searchBrowsers(ctx, q, rowLimit, rowOffset)
 	case dimDeviceModel:
@@ -67,7 +68,7 @@ func Search(ctx context.Context, dimension, q string, limit, offset int) ([]Entr
 	case dimDeviceLang:
 		return searchLanguages(ctx, q, rowLimit, rowOffset)
 	case dimClientVersion:
-		return searchVersions(ctx, q, rowLimit, rowOffset)
+		return searchVersions(ctx, q, parent, rowLimit, rowOffset)
 	default:
 		return nil, 0, fmt.Errorf("%w: dimension", domain.ErrValidation)
 	}
@@ -282,14 +283,22 @@ func searchCountries(ctx context.Context, q string, limit, offset int32) ([]Entr
 	return items, total, nil
 }
 
-func searchISPs(ctx context.Context, q string, limit, offset int32) ([]Entry, int64, error) {
-	total, err := db.Q.CountTargetISPs(ctx, q)
+func parentRef(id int64) pgtype.Int8 {
+	if id <= 0 {
+		return pgtype.Int8{}
+	}
+	return pgtype.Int8{Int64: id, Valid: true}
+}
+
+func searchISPs(ctx context.Context, q string, parent int64, limit, offset int32) ([]Entry, int64, error) {
+	ref := parentRef(parent)
+	total, err := db.Q.CountTargetISPs(ctx, mapping.CountTargetISPsParams{Q: q, CountryID: ref})
 
 	if err != nil {
 		return nil, 0, err
 	}
 
-	rows, err := db.Q.SearchTargetISPs(ctx, mapping.SearchTargetISPsParams{Q: q, RowLimit: limit, RowOffset: offset})
+	rows, err := db.Q.SearchTargetISPs(ctx, mapping.SearchTargetISPsParams{Q: q, CountryID: ref, RowLimit: limit, RowOffset: offset})
 
 	if err != nil {
 		return nil, 0, err
@@ -302,14 +311,15 @@ func searchISPs(ctx context.Context, q string, limit, offset int32) ([]Entry, in
 	return items, total, nil
 }
 
-func searchCarriers(ctx context.Context, q string, limit, offset int32) ([]Entry, int64, error) {
-	total, err := db.Q.CountTargetCarriers(ctx, q)
+func searchCarriers(ctx context.Context, q string, parent int64, limit, offset int32) ([]Entry, int64, error) {
+	ref := parentRef(parent)
+	total, err := db.Q.CountTargetCarriers(ctx, mapping.CountTargetCarriersParams{Q: q, CountryID: ref})
 
 	if err != nil {
 		return nil, 0, err
 	}
 
-	rows, err := db.Q.SearchTargetCarriers(ctx, mapping.SearchTargetCarriersParams{Q: q, RowLimit: limit, RowOffset: offset})
+	rows, err := db.Q.SearchTargetCarriers(ctx, mapping.SearchTargetCarriersParams{Q: q, CountryID: ref, RowLimit: limit, RowOffset: offset})
 
 	if err != nil {
 		return nil, 0, err
@@ -408,14 +418,15 @@ func searchLanguages(ctx context.Context, q string, limit, offset int32) ([]Entr
 	return items, total, nil
 }
 
-func searchVersions(ctx context.Context, q string, limit, offset int32) ([]Entry, int64, error) {
-	total, err := db.Q.CountTargetBrowserVersions(ctx, q)
+func searchVersions(ctx context.Context, q string, parent int64, limit, offset int32) ([]Entry, int64, error) {
+	ref := parentRef(parent)
+	total, err := db.Q.CountTargetBrowserVersions(ctx, mapping.CountTargetBrowserVersionsParams{Q: q, BrowserID: ref})
 
 	if err != nil {
 		return nil, 0, err
 	}
 
-	rows, err := db.Q.SearchTargetBrowserVersions(ctx, mapping.SearchTargetBrowserVersionsParams{Q: q, RowLimit: limit, RowOffset: offset})
+	rows, err := db.Q.SearchTargetBrowserVersions(ctx, mapping.SearchTargetBrowserVersionsParams{Q: q, BrowserID: ref, RowLimit: limit, RowOffset: offset})
 
 	if err != nil {
 		return nil, 0, err
@@ -434,14 +445,15 @@ func searchVersions(ctx context.Context, q string, limit, offset int32) ([]Entry
 	return items, total, nil
 }
 
-func searchOSVersions(ctx context.Context, q string, limit, offset int32) ([]Entry, int64, error) {
-	total, err := db.Q.CountTargetOperatingSystemVersions(ctx, q)
+func searchOSVersions(ctx context.Context, q string, parent int64, limit, offset int32) ([]Entry, int64, error) {
+	ref := parentRef(parent)
+	total, err := db.Q.CountTargetOperatingSystemVersions(ctx, mapping.CountTargetOperatingSystemVersionsParams{Q: q, OsID: ref})
 
 	if err != nil {
 		return nil, 0, err
 	}
 
-	rows, err := db.Q.SearchTargetOperatingSystemVersions(ctx, mapping.SearchTargetOperatingSystemVersionsParams{Q: q, RowLimit: limit, RowOffset: offset})
+	rows, err := db.Q.SearchTargetOperatingSystemVersions(ctx, mapping.SearchTargetOperatingSystemVersionsParams{Q: q, OsID: ref, RowLimit: limit, RowOffset: offset})
 
 	if err != nil {
 		return nil, 0, err

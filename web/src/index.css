@@ -766,9 +766,13 @@ html[data-theme='light'] .text-amber-300 {
 html[data-theme='light'] .text-pink-100 {
   color: #9d174d;
 }
-html[data-theme='light'] .text-pink-200,
-html[data-theme='light'] .\!text-pink-200 {
+html[data-theme='light'] .text-pink-200 {
   color: #be185d;
+}
+.nav-item-active {
+  background: color-mix(in oklab, var(--color-pink) 15%, transparent);
+  color: var(--color-pink-200);
+  box-shadow: inset 3px 0 0 var(--color-pink);
 }
 html[data-theme='light'] .hover\:text-pink-200:hover {
   color: #ff2d8a;
@@ -797,6 +801,9 @@ html[data-theme='light'] .text-white\/50 {
 }
 html[data-theme='light'] .text-white\/55 {
   color: color-mix(in oklab, var(--color-fg) 60%, transparent);
+}
+html[data-theme='light'] .nav-item.nav-item-active {
+  color: #9d174d;
 }
 html[data-theme='light'] .text-white\/60 {
   color: color-mix(in oklab, var(--color-fg) 62%, transparent);

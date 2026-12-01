@@ -178,7 +178,7 @@ func TestDisplayFullPipelineAndTrace(t *testing.T) {
 		ID:     "req-display-1",
 		Imp:    []openrtb2.Imp{{ID: "1", BidFloor: 0.4, Banner: &openrtb2.Banner{W: &w, H: &h, MIMEs: []string{"image/jpeg"}}}},
 		Site:   &openrtb2.Site{ID: "s1", Domain: "pub.example", Cat: []string{"IAB24"}},
-		Device: &openrtb2.Device{IP: "203.0.113.1", DeviceType: adcom1.DevicePC},
+		Device: &openrtb2.Device{IP: "203.0.113.1", DeviceType: adcom1.DevicePC, Geo: &openrtb2.Geo{Country: "US"}},
 		Source: &openrtb2.Source{Ext: json.RawMessage(`{"id":"src-live","name":"Live"}`)},
 	}
 

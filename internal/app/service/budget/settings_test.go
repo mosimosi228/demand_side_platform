@@ -19,11 +19,21 @@ func TestParseSettingsStoresPublicHost(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.PublicHost != "dsp.example:8443" {
-		t.Fatalf("host %q", s.PublicHost)
+	if s.PublicHost != "dsp.example:8443" || s.PublicScheme != "https" {
+		t.Fatalf("host %q scheme %q", s.PublicHost, s.PublicScheme)
 	}
 	if s.Advertise != "http://127.0.0.1:2211" {
 		t.Fatalf("advertise %q", s.Advertise)
+	}
+}
+
+func TestParseSettingsHTTPScheme(t *testing.T) {
+	s, err := ParseSettings(0, "", "", "", "", "http://127.0.0.1:2211", "http://127.0.0.1:2211")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.PublicScheme != "http" || s.PublicHost != "127.0.0.1:2211" {
+		t.Fatalf("%+v", s)
 	}
 }
 

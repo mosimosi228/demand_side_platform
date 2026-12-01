@@ -6,14 +6,37 @@
         <span>Размер: {{ displayWidth }}×{{ displayHeight }}</span>
         <span v-if="bid.adomain?.length">adomain: {{ bid.adomain.join(', ') }}</span>
       </div>
-      <div class="overflow-auto rounded-2xl border border-white/10 bg-input p-4">
-        <iframe
-          :srcdoc="displayDoc"
-          :style="{ width: `${displayWidth}px`, height: `${displayHeight}px` }"
-          class="mx-auto block border-0 bg-white shadow-lg"
-          sandbox="allow-scripts"
-          title="Display preview"
-        />
+      <div class="rounded-2xl border border-white/10 bg-input p-4">
+        <a
+          v-if="displayImage"
+          :href="displayHref || undefined"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="mx-auto block"
+          :style="{ width: '100%', maxWidth: `${displayWidth}px` }"
+        >
+          <img :src="displayImage" alt="" class="block h-auto w-full" />
+        </a>
+        <div
+          v-else-if="displayFrame"
+          class="relative mx-auto w-full overflow-hidden [container-type:inline-size]"
+          :style="{ maxWidth: `${displayWidth}px`, aspectRatio: `${displayWidth} / ${displayHeight}` }"
+        >
+          <iframe
+            :src="displayFrame"
+            class="absolute left-0 top-0 border-0 bg-white"
+            sandbox="allow-scripts"
+            scrolling="no"
+            title="Display preview"
+            :style="{
+              width: `${displayWidth}px`,
+              height: `${displayHeight}px`,
+              transformOrigin: 'top left',
+              transform: `scale(min(1, calc(100cqw / ${displayWidth}px)))`,
+            }"
+          />
+        </div>
+        <p v-else class="text-sm text-white/50">В ставке нет картинки.</p>
       </div>
     </template>
 
@@ -28,7 +51,7 @@
       <div class="overflow-hidden rounded-2xl border border-white/10 bg-black">
         <video
           v-if="vast.mediaUrl"
-          :src="vast.mediaUrl"
+          :src="vast.playUrl"
           controls
           playsinline
           class="mx-auto max-h-[360px] w-full bg-black"
@@ -118,7 +141,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { inlineRemoteImages, previewURL } from '@/api/preview'
+import { absoluteMedia, previewURL } from '@/api/preview'
 import type { Format, OpenRTBBid } from '@/api/types'
 import { TAB_LABEL } from '@/catalog'
 
@@ -126,20 +149,55 @@ const props = defineProps<{ format: Format; bid: OpenRTBBid }>()
 
 const displayWidth = computed(() => Math.max(1, Number(props.bid.w) || 300))
 const displayHeight = computed(() => Math.max(1, Number(props.bid.h) || 250))
+const displayImage = ref('')
+const displayFrame = ref('')
+const displayHref = ref('')
 
-const displayDoc = ref('')
+function displayParts(adm: string) {
+  const empty = { image: '', frame: '', href: '' }
+  if (!adm) return empty
+  const doc = new DOMParser().parseFromString(adm, 'text/html')
+  let image = ''
+  for (const img of doc.querySelectorAll('img')) {
+    const w = Number(img.getAttribute('width') || 0)
+    const h = Number(img.getAttribute('height') || 0)
+    if (w === 1 && h === 1) continue
+    const src = img.getAttribute('src') || ''
+    if (src) {
+      image = src
+      break
+    }
+  }
+  const link = doc.querySelector('a')
+  return {
+    image,
+    frame: image ? '' : doc.querySelector('iframe')?.getAttribute('src') || '',
+    href: link?.getAttribute('href') || '',
+  }
+}
+
 watch(
-  () => props.bid.adm,
-  async (adm) => {
-    const body = props.format === 'display' ? await inlineRemoteImages(adm || '') : adm || ''
-    displayDoc.value = `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:0;overflow:hidden;background:#fff;}</style></head><body>${body}</body></html>`
+  () => [props.format, props.bid.adm] as const,
+  async ([format, adm]) => {
+    displayImage.value = ''
+    displayFrame.value = ''
+    displayHref.value = ''
+    if (format !== 'display') return
+    const parts = displayParts(adm || '')
+    displayHref.value = parts.href
+    if (parts.image) {
+      const own = absoluteMedia(parts.image)
+      displayImage.value = own.startsWith(location.origin + '/media/') ? own : await previewURL(parts.image)
+      return
+    }
+    displayFrame.value = parts.frame ? absoluteMedia(parts.frame) : ''
   },
   { immediate: true },
 )
 const nativeImages = ref({ image: '', icon: '' })
 
 const vast = computed(() => {
-  const empty = { mediaUrl: '', wrapperUrl: '', mime: '', duration: '', skipOffset: '', clickThrough: '', width: '', height: '', impressions: [] as string[] }
+  const empty = { mediaUrl: '', playUrl: '', wrapperUrl: '', mime: '', duration: '', skipOffset: '', clickThrough: '', width: '', height: '', impressions: [] as string[] }
   if (props.format !== 'video' || !props.bid.adm) return empty
   try {
     const parser = new DOMParser()
@@ -152,8 +210,10 @@ const vast = computed(() => {
     const impressions = Array.from(doc.querySelectorAll('Impression'))
       .map((el) => el.textContent?.trim() || '')
       .filter(Boolean)
+    const mediaUrl = media?.textContent?.trim() || ''
     return {
-      mediaUrl: media?.textContent?.trim() || '',
+      mediaUrl,
+      playUrl: absoluteMedia(mediaUrl),
       wrapperUrl: wrapper?.textContent?.trim() || '',
       mime: media?.getAttribute('type') || '',
       width: media?.getAttribute('width') || '',
@@ -228,9 +288,11 @@ const nativeCard = computed(() => {
 watch(
   nativeCard,
   async (card) => {
+    const image = card?.imageUrl ? absoluteMedia(card.imageUrl) : ''
+    const icon = card?.iconUrl ? absoluteMedia(card.iconUrl) : ''
     nativeImages.value = {
-      image: card?.imageUrl ? await previewURL(card.imageUrl) : '',
-      icon: card?.iconUrl ? await previewURL(card.iconUrl) : '',
+      image: image.startsWith(location.origin + '/media/') ? image : card?.imageUrl ? await previewURL(card.imageUrl) : '',
+      icon: icon.startsWith(location.origin + '/media/') ? icon : card?.iconUrl ? await previewURL(card.iconUrl) : '',
     }
   },
   { immediate: true },

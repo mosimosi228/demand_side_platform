@@ -1,12 +1,14 @@
 package auctiontest
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
 
+	"ad-network/demand/internal/domain"
 	"ad-network/demand/internal/infra/db"
 	mapping "ad-network/demand/internal/infra/db/maps"
 	"github.com/google/uuid"
@@ -29,6 +31,59 @@ func (a *applied) add(key, label, value, origin string) {
 		value = "—"
 	}
 	a.list = append(a.list, AppliedParam{Key: key, Label: label, Value: value, Origin: origin})
+}
+
+func loadAuction(ctx context.Context, auctionID uuid.UUID) (AuctionInfo, error) {
+	if db.Q == nil {
+		return AuctionInfo{}, fmt.Errorf("db is not configured")
+	}
+	row, err := db.Q.GetAuction(ctx, auctionID)
+	if err != nil {
+		return AuctionInfo{}, db.MapRead(err)
+	}
+	return AuctionInfo{
+		ID:           row.ID,
+		Title:        row.Title.String,
+		Format:       string(row.Format),
+		Status:       string(row.Status),
+		FloorPrice:   row.FloorPrice,
+		IsFixedPrice: row.IsFixedPrice,
+	}, nil
+}
+
+func hasBidRequest(raw json.RawMessage) bool {
+	body := bytes.TrimSpace(raw)
+	return len(body) > 0 && !bytes.Equal(body, []byte("null"))
+}
+
+func parseBidRequest(raw json.RawMessage) (openrtb2.BidRequest, error) {
+	var probe any
+	if err := json.Unmarshal(raw, &probe); err != nil {
+		return openrtb2.BidRequest{}, fmt.Errorf("%w: bid_request не JSON", domain.ErrValidation)
+	}
+	if _, ok := probe.(map[string]any); !ok {
+		return openrtb2.BidRequest{}, fmt.Errorf("%w: bid_request должен быть объектом", domain.ErrValidation)
+	}
+	var req openrtb2.BidRequest
+	if err := json.Unmarshal(raw, &req); err != nil {
+		return openrtb2.BidRequest{}, fmt.Errorf("%w: bid_request", domain.ErrValidation)
+	}
+	return req, nil
+}
+
+// RequestFromBody берёт указанный JSON как OpenRTB BidRequest и не подмешивает поля формы.
+func RequestFromBody(ctx context.Context, auctionID uuid.UUID, raw json.RawMessage) (builtRequest, error) {
+	info, err := loadAuction(ctx, auctionID)
+	if err != nil {
+		return builtRequest{}, err
+	}
+	req, err := parseBidRequest(raw)
+	if err != nil {
+		return builtRequest{}, err
+	}
+	var applied applied
+	applied.add("bid_request", "Bid request", "тело запроса", originSpecified)
+	return builtRequest{Auction: info, Params: applied.list, Request: req}, nil
 }
 
 // BuildRequest заполняет пропущенные таргеты из справочников и собирает OpenRTB BidRequest.

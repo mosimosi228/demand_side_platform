@@ -17,8 +17,8 @@
           v-for="item in items"
           :key="item.to"
           :to="item.to"
-          class="nav-item flex items-center gap-3 rounded-2xl px-3 py-2.5 text-sm text-white/55 hover:bg-white/5 hover:text-white"
-          :class="isActive(item.to) ? '!bg-pink-500/15 !text-pink-200 shadow-[inset_3px_0_0_#ff2d8a]' : ''"
+          class="nav-item flex items-center gap-3 rounded-2xl px-3 py-2.5 text-sm"
+          :class="isActive(item.to) ? 'nav-item-active' : 'text-white/55 hover:bg-white/5 hover:text-white'"
           @click="menuOpen = false"
         >
           <component :is="item.icon" class="h-4 w-4" />

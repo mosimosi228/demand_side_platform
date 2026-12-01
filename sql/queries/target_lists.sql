@@ -83,7 +83,7 @@ ON CONFLICT (browser_id, version) DO UPDATE
 RETURNING *;
 
 -- name: ListTargetBrowserVersions :many
-SELECT v.id, (b.name || ' ' || v.version)::text AS name
+SELECT v.id, (b.name || ' ' || v.version)::text AS name, v.browser_id, v.status
 FROM target_browser_versions v
 JOIN target_browsers b ON b.id = v.browser_id
 ORDER BY b.name, v.version;
@@ -176,6 +176,10 @@ WHERE (
     OR i.name ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
     OR COALESCE(c.code, '') ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
 )
+AND (
+    sqlc.narg(country_id)::bigint IS NULL
+    OR i.country_id = sqlc.narg(country_id)
+)
 ORDER BY c.code NULLS FIRST, i.name, i.id
 LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
 
@@ -187,6 +191,10 @@ WHERE (
     sqlc.arg(q)::text = ''
     OR i.name ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
     OR COALESCE(c.code, '') ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
+)
+AND (
+    sqlc.narg(country_id)::bigint IS NULL
+    OR i.country_id = sqlc.narg(country_id)
 );
 
 -- name: SearchTargetCarriers :many
@@ -197,6 +205,10 @@ WHERE (
     sqlc.arg(q)::text = ''
     OR i.name ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
     OR COALESCE(c.code, '') ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
+)
+AND (
+    sqlc.narg(country_id)::bigint IS NULL
+    OR i.country_id = sqlc.narg(country_id)
 )
 ORDER BY c.code NULLS FIRST, i.name, i.id
 LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
@@ -209,6 +221,10 @@ WHERE (
     sqlc.arg(q)::text = ''
     OR i.name ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
     OR COALESCE(c.code, '') ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
+)
+AND (
+    sqlc.narg(country_id)::bigint IS NULL
+    OR i.country_id = sqlc.narg(country_id)
 );
 
 -- name: SearchTargetOperatingSystems :many
@@ -292,6 +308,10 @@ WHERE (
     OR b.name ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
     OR v.version ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
 )
+AND (
+    sqlc.narg(browser_id)::bigint IS NULL
+    OR v.browser_id = sqlc.narg(browser_id)
+)
 ORDER BY b.name, v.version, v.id
 LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
 
@@ -303,6 +323,10 @@ WHERE (
     sqlc.arg(q)::text = ''
     OR b.name ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
     OR v.version ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
+)
+AND (
+    sqlc.narg(browser_id)::bigint IS NULL
+    OR v.browser_id = sqlc.narg(browser_id)
 );
 
 -- name: SearchTargetSites :many
@@ -333,7 +357,7 @@ SELECT * FROM target_operating_system_versions
 WHERE os_id = $1 AND version = $2;
 
 -- name: ListTargetOperatingSystemVersions :many
-SELECT v.id, (o.name || ' ' || v.version)::text AS name
+SELECT v.id, (o.name || ' ' || v.version)::text AS name, v.os_id, v.status
 FROM target_operating_system_versions v
 JOIN target_operating_systems o ON o.id = v.os_id
 ORDER BY o.name, v.version;
@@ -347,6 +371,10 @@ WHERE (
     OR o.name ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
     OR v.version ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
 )
+AND (
+    sqlc.narg(os_id)::bigint IS NULL
+    OR v.os_id = sqlc.narg(os_id)
+)
 ORDER BY o.name, v.version, v.id
 LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
 
@@ -358,6 +386,10 @@ WHERE (
     sqlc.arg(q)::text = ''
     OR o.name ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
     OR v.version ILIKE '%' || sqlc.arg(q) || '%' ESCAPE '\'
+)
+AND (
+    sqlc.narg(os_id)::bigint IS NULL
+    OR v.os_id = sqlc.narg(os_id)
 );
 
 -- name: UpdateTargetCountryStatus :one

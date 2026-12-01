@@ -81,7 +81,7 @@ import { XMarkIcon } from '@heroicons/vue/24/outline'
 import { useToast } from 'vue-toast-notification'
 import { api } from '@/api/client'
 import { demand } from '@/api/demand'
-import type { TargetDictionaryRow } from '@/api/types'
+import type { TargetDictionaryRow, TargetLists } from '@/api/types'
 import DataTable, { type Column, type FilterConfig } from '@/components/DataTable.vue'
 import Field from '@/components/Field.vue'
 import PageHeader from '@/components/PageHeader.vue'
@@ -111,7 +111,39 @@ const editable = computed(() => dimension.value === 'country' || dimension.value
 const current = computed(() => dictionaries.find((item) => item.id === dimension.value))
 const modalTitle = computed(() => current.value?.label || 'Таргет')
 
-const filters: FilterConfig[] = [{ key: 'q', type: 'text', label: 'Поиск', placeholder: 'Часть значения', required: true }]
+const parents = ref<TargetLists | null>(null)
+
+const filters = computed<FilterConfig[]>(() => {
+  const search: FilterConfig = { key: 'q', type: 'text', label: 'Поиск', placeholder: 'Часть значения', required: true }
+  const parent = parentFilter()
+  return parent ? [search, parent] : [search]
+})
+
+function parentFilter(): FilterConfig | null {
+  const dict = parents.value
+  if (!dict) return null
+  if (dimension.value === 'isp' || dimension.value === 'carrier') {
+    return parentSelect('Страна', 'Все страны', dict.country)
+  }
+  if (dimension.value === 'os_version') {
+    return parentSelect('ОС', 'Все ОС', dict.os)
+  }
+  if (dimension.value === 'client_version') {
+    return parentSelect('Браузер', 'Все браузеры', dict.client)
+  }
+  return null
+}
+
+function parentSelect(label: string, all: string, rows: { id: number; name: string }[] | undefined): FilterConfig {
+  return {
+    key: 'parent',
+    type: 'select',
+    label,
+    required: true,
+    defaultValue: '',
+    options: [{ value: '', title: all }, ...(rows || []).map((row) => ({ value: String(row.id), title: row.name }))],
+  }
+}
 
 const statusColumn: Column = { key: 'status', header: 'Статус', sortable: false }
 
@@ -194,6 +226,9 @@ watch(dimension, () => {
   modalOpen.value = false
 })
 
-onMounted(() => window.addEventListener('keydown', onKeyDown))
+onMounted(async () => {
+  window.addEventListener('keydown', onKeyDown)
+  parents.value = await demand.targetLists.list().catch(() => null)
+})
 onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown))
 </script>
