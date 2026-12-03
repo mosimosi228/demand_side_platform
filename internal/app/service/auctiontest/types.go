@@ -40,6 +40,7 @@ type Params struct {
 	IsIPv6           *bool           `json:"is_ipv6"`
 	IsInApp          *bool           `json:"is_in_app"`
 	Bundle           string          `json:"bundle"`
+	Pos              *int32          `json:"pos"`
 	BannerW          *int64          `json:"banner_w"`
 	BannerH          *int64          `json:"banner_h"`
 	BannerMIME       string          `json:"banner_mime"`

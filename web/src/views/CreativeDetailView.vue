@@ -62,7 +62,7 @@
               <input v-model="asset.vast_url" class="input" type="url" required />
             </Field>
             <div class="flex justify-end">
-              <button class="btn btn-primary" :disabled="busy || !types.length">Добавить ассет</button>
+              <button class="btn btn-primary" :disabled="busy || !types.length">+ Добавить ассет</button>
             </div>
           </form>
           <EmptyNote v-if="!assets.length">Ассетов нет.</EmptyNote>
@@ -96,7 +96,7 @@
               <input v-model="tracker.url" class="input" type="url" required />
             </Field>
             <div class="flex items-end">
-              <button class="btn btn-primary w-full" :disabled="busy">Добавить</button>
+              <button class="btn btn-primary w-full" :disabled="busy">+ Добавить</button>
             </div>
           </form>
           <EmptyNote v-if="!trackers.length">Трекеров нет.</EmptyNote>

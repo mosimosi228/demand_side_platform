@@ -2742,9 +2742,9 @@ defineExpose({ refresh, buildFilterParams, applyExternalFilters, removeExternalF
 .dp__theme_dark {
   --dp-background-color: var(--color-elevated) !important;
   --dp-text-color: var(--color-fg) !important;
-  --dp-primary-color: #ff2d8a !important;
-  --dp-primary-text-color: #fff !important;
-  --dp-hover-color: rgba(255, 45, 138, 0.35) !important;
+  --dp-primary-color: var(--color-primary) !important;
+  --dp-primary-text-color: var(--color-primary-content) !important;
+  --dp-hover-color: color-mix(in srgb, var(--color-primary) 35%, transparent) !important;
   --dp-border-color: var(--hairline) !important;
   border: none;
 }
@@ -2853,8 +2853,8 @@ defineExpose({ refresh, buildFilterParams, applyExternalFilters, removeExternalF
   border-color: var(--hairline-strong);
 }
 .mindad-datepicker .dp__input:focus {
-  border-color: rgba(255, 110, 176, 0.7);
-  box-shadow: 0 0 0 3px rgba(255, 45, 138, 0.18);
+  border-color: color-mix(in srgb, var(--color-pink-2) 70%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 18%, transparent);
 }
 .mindad-datepicker .dp__menu {
   background: var(--color-base-200);
@@ -3105,12 +3105,12 @@ defineExpose({ refresh, buildFilterParams, applyExternalFilters, removeExternalF
   position: relative;
   z-index: 2;
   margin-top: 4vh;
-  background: var(--plane-fill);
-  border: 1px solid var(--plane-line);
+  background: color-mix(in srgb, var(--color-base-300) 50%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-base-content) 10%, transparent);
   border-radius: 1rem;
-  box-shadow: var(--shadow-float);
-  backdrop-filter: blur(var(--glass-blur)) saturate(1.2);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.2);
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.35);
+  backdrop-filter: blur(40px);
+  -webkit-backdrop-filter: blur(40px);
 }
 .dsp-dt dialog.modal .modal-backdrop {
   position: fixed;
@@ -3121,7 +3121,7 @@ defineExpose({ refresh, buildFilterParams, applyExternalFilters, removeExternalF
   width: 100%;
   height: 100%;
   border: 0;
-  background: rgba(0, 0, 0, 0.62);
+  background: color-mix(in srgb, var(--color-base-100) 72%, transparent);
   color: transparent;
 }
 .dsp-dt .btn-sm {
@@ -3156,8 +3156,8 @@ defineExpose({ refresh, buildFilterParams, applyExternalFilters, removeExternalF
   background: var(--fill-soft);
 }
 .dsp-dt .badge-primary {
-  background: rgba(255, 45, 138, 0.25);
-  color: #fff;
+  background: color-mix(in srgb, var(--color-primary) 25%, transparent);
+  color: var(--color-primary-content);
 }
 .dsp-dt .chk {
   width: 1rem;
@@ -3183,8 +3183,8 @@ defineExpose({ refresh, buildFilterParams, applyExternalFilters, removeExternalF
   background: transparent;
 }
 .dsp-dt .join > .btn.btn-primary {
-  background: #ff2d8a;
-  color: #fff;
+  background: var(--color-primary);
+  color: var(--color-primary-content);
   box-shadow: none;
 }
 .dsp-dt .join > .btn:hover:not(:disabled),
@@ -3248,8 +3248,8 @@ defineExpose({ refresh, buildFilterParams, applyExternalFilters, removeExternalF
 }
 .dsp-dt .dt-refresh-option:hover,
 .dsp-dt .dt-refresh-option.is-on {
-  background: rgba(255, 45, 138, 0.18);
-  color: #fff;
+  background: color-mix(in srgb, var(--color-primary) 18%, transparent);
+  color: var(--color-primary-content);
 }
 .dsp-dt .dt-mini {
   display: inline-flex;
@@ -3297,7 +3297,7 @@ defineExpose({ refresh, buildFilterParams, applyExternalFilters, removeExternalF
 }
 .dsp-dt .dt-modal-actions {
   display: flex;
-  justify-content: flex-end;
+  justify-content: space-between;
   align-items: center;
   gap: 0.75rem;
   margin-top: 1rem;

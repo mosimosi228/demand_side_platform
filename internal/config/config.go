@@ -43,13 +43,15 @@ type Budget struct {
 	Advertise   string `yaml:"advertise"`
 }
 
-// IAM — клиент kit/iam. Каждое поле обязательно; без них процесс не стартует.
+// IAM — клиент kit/iam. Пять полей обязательны; без них процесс не стартует.
+// OAuthRedirectURI пустой — кнопки Google нет.
 type IAM struct {
-	URL          string `yaml:"url"`
-	ProjectID    string `yaml:"project_id"`
-	OrgID        string `yaml:"org_id"`
-	ClientID     string `yaml:"client_id"`
-	ClientSecret string `yaml:"client_secret"`
+	URL              string `yaml:"url"`
+	ProjectID        string `yaml:"project_id"`
+	OrgID            string `yaml:"org_id"`
+	ClientID         string `yaml:"client_id"`
+	ClientSecret     string `yaml:"client_secret"`
+	OAuthRedirectURI string `yaml:"oauth_redirect_uri"`
 }
 
 type Log struct {
@@ -117,6 +119,11 @@ func Load(path string) (Config, error) {
 		return Config{}, err
 	}
 	cfg.ClickHouse.DSN = strings.TrimSpace(cfg.ClickHouse.DSN)
+	redirect, err := oauthRedirect(cfg.IAM.OAuthRedirectURI)
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.IAM.OAuthRedirectURI = redirect
 	origins, err := pageOrigins(cfg.CORS.Origins)
 	if err != nil {
 		return Config{}, err
@@ -233,6 +240,18 @@ func fillNATS(n *NATS) error {
 		return errors.New("config: nats.name is required when nats.url is set")
 	}
 	return nil
+}
+
+func oauthRedirect(raw string) (string, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "", nil
+	}
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		return "", fmt.Errorf("config: iam.oauth_redirect_uri %q", raw)
+	}
+	return raw, nil
 }
 
 func pageOrigins(raw []string) ([]string, error) {

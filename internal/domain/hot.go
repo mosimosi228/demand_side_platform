@@ -152,10 +152,15 @@ type Campaign struct {
 	CPM        float64
 	Categories Categories
 	Limits     Limits
-	URL        []URLCreative
-	Video      []VideoCreative
-	Native     []NativeCreative
-	Display    []DisplayCreative
+	// Hours — недельная маска. HoursKnown ложь значит, что ограничения часа нет.
+	Hours      Hours
+	HoursKnown bool
+	// Zone — пояс IANA владельца. Пустая строка берёт budget.day_timezone.
+	Zone    string
+	URL     []URLCreative
+	Video   []VideoCreative
+	Native  []NativeCreative
+	Display []DisplayCreative
 }
 
 // Creative — общая часть креатива любого формата.

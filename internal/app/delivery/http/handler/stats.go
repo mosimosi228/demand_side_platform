@@ -8,10 +8,12 @@ import (
 	"time"
 
 	"ad-network/demand/internal/app/delivery/http/answer"
+	"ad-network/demand/internal/app/delivery/http/mws"
 	"ad-network/demand/internal/app/delivery/http/request"
 	"ad-network/demand/internal/app/service/auction/campaignstore"
 	"ad-network/demand/internal/app/service/campaign/query"
 	"ad-network/demand/internal/app/service/stat"
+	"ad-network/demand/internal/app/service/usersettings"
 	"ad-network/demand/internal/infra/db"
 	"github.com/google/uuid"
 	"github.com/mosimosi228/kit/http_processor"
@@ -62,6 +64,8 @@ func GetStats(w http.ResponseWriter, r *http.Request) {
 		answer.Err(w, r, err)
 		return
 	}
+	q.Since = stat.HourlySince
+	q.Zone = reportZone(r, req.Clock, requested)
 	reader := stat.Reader(stat.NopReader{})
 	if rt := stat.Current(); rt != nil && rt.Read != nil {
 		reader = rt.Read
@@ -91,6 +95,21 @@ func StatSnapshot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	answer.JSON(w, r, snap)
+}
+
+func reportZone(r *http.Request, clock string, requested []uuid.UUID) string {
+	if clock == "owner" && len(requested) == 1 {
+		if c, ok := campaignstore.ByID(requested[0]); ok && c.Zone != "" {
+			return c.Zone
+		}
+		return usersettings.Fallback()
+	}
+	if user, ok := mws.UserFromContext(r.Context()); ok {
+		if id, err := uuid.Parse(user.ID); err == nil {
+			return usersettings.Name(id)
+		}
+	}
+	return usersettings.Fallback()
 }
 
 func statsQuery(req request.GetStats, group string) (stat.Query, error) {

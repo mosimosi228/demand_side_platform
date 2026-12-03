@@ -831,6 +831,11 @@ type CampaignBudget struct {
 	BudgetDay    pgtype.Date `json:"budget_day"`
 }
 
+type CampaignHour struct {
+	CampaignID uuid.UUID `json:"campaign_id"`
+	Hours      string    `json:"hours"`
+}
+
 type CampaignLimit struct {
 	ID         uuid.UUID `json:"id"`
 	CampaignID uuid.UUID `json:"campaign_id"`
@@ -1010,6 +1015,11 @@ type UrlCreativeSetting struct {
 	CreativeID  uuid.UUID       `json:"creative_id"`
 	RedirectUrl string          `json:"redirect_url"`
 	TabBehavior TabBehaviorType `json:"tab_behavior"`
+}
+
+type UserSetting struct {
+	UserID   uuid.UUID `json:"user_id"`
+	Timezone string    `json:"timezone"`
 }
 
 type VideoCreativeSetting struct {

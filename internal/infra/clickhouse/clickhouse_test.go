@@ -43,6 +43,20 @@ func TestDailySQLOmitsUserID(t *testing.T) {
 	}
 }
 
+func TestHourSQLOmitsUserID(t *testing.T) {
+	raw, err := migrationsFS.ReadFile("migrations/0003_stat_hour.up.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(raw)
+	if strings.Contains(s, "user_id") {
+		t.Fatal("user_id in stat_hour")
+	}
+	if !strings.Contains(s, "hour_utc") || !strings.Contains(s, "event_time") {
+		t.Fatal("hour columns")
+	}
+}
+
 func TestOpenEmptyDSN(t *testing.T) {
 	db, err := Open(context.Background(), "")
 	if err != nil {

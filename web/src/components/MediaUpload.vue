@@ -17,7 +17,8 @@
     />
     <p v-if="fileName || url" class="text-xs text-white/45">{{ mime || 'файл' }} · {{ current.w }}×{{ current.h }}<template v-if="duration"> · {{ duration }} с</template></p>
 
-        <div v-if="open" class="dt-modal" @click.self="open = false">
+    <Teleport to="body">
+      <div v-if="open" class="dt-modal" @click.self="open = false">
       <div class="card w-full max-w-3xl space-y-4">
         <h3 class="font-display text-xl">{{ kind === 'image' ? 'Загрузка картинки' : 'Загрузка ролика' }}</h3>
         <input ref="input" class="hidden" type="file" :accept="accept" @change="onFile" />
@@ -31,7 +32,7 @@
         </button>
 
         <div v-if="kind === 'image' && localPreview" class="relative inline-block max-w-full select-none">
-          <img ref="imageEl" :src="localPreview" alt="" class="block max-h-[50vh] max-w-full rounded-xl" draggable="false" @load="layoutCrop" />
+          <img ref="imageEl" :src="localPreview" alt="" class="block max-h-[50vh] max-w-full rounded-xl" draggable="false" @load="onImageLoad" />
           <template v-if="cropReady">
             <div class="pointer-events-none absolute bg-black/50" :style="maskTop"></div>
             <div class="pointer-events-none absolute bg-black/50" :style="maskLeft"></div>
@@ -56,7 +57,8 @@
           <button type="button" class="btn btn-primary" @click="finish">Готово</button>
         </div>
       </div>
-    </div>
+      </div>
+    </Teleport>
   </div>
 </template>
 
@@ -81,6 +83,13 @@ const emit = defineEmits<{
 }>()
 
 const open = ref(false)
+watch(open, (value) => {
+  document.body.style.overflow = value ? 'hidden' : ''
+  if (value) nextTick(holdModal)
+})
+onBeforeUnmount(() => {
+  document.body.style.overflow = ''
+})
 const input = ref<HTMLInputElement | null>(null)
 const imageEl = ref<HTMLImageElement | null>(null)
 const maxUploadBytes = 4 * 1024 * 1024
@@ -199,6 +208,7 @@ async function onFile(event: Event) {
     publish()
     await nextTick()
     layoutCrop()
+    holdModal()
     return
   }
   localPreview.value = previewUrl
@@ -216,6 +226,17 @@ function onVideo(event: Event) {
     return
   }
   publish()
+}
+
+function onImageLoad() {
+  layoutCrop()
+  holdModal()
+}
+
+function holdModal() {
+  const modal = document.querySelector('.dt-modal')
+  if (!(modal instanceof HTMLElement)) return
+  modal.scrollTop = Math.max(0, (modal.scrollHeight - modal.clientHeight) / 2)
 }
 
 function layoutCrop() {

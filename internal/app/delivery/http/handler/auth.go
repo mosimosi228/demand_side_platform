@@ -66,7 +66,7 @@ func Login(w http.ResponseWriter, r *http.Request) {
 		_ = render.Render(w, r, answer.ErrInternalError(errors.New("iam client is not configured")))
 		return
 	}
-	tokens, err := client.Login(r.Context(), req.Email, req.Password)
+	tokens, err := client.LoginWith(r.Context(), req.Email, req.Password, req.Code)
 	if err != nil {
 		iamFail(w, r, err)
 		return
@@ -132,12 +132,13 @@ func Me(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	answer.JSON(w, r, map[string]any{
-		"id":          user.ID,
-		"email":       user.Email,
-		"username":    user.Username,
-		"role":        user.Role,
-		"status":      user.Status,
-		"permissions": permissions,
+		"id":             user.ID,
+		"email":          user.Email,
+		"email_verified": user.EmailVerified,
+		"username":       user.Username,
+		"role":           user.Role,
+		"status":         user.Status,
+		"permissions":    permissions,
 	})
 }
 
@@ -206,6 +207,40 @@ func iamFail(w http.ResponseWriter, r *http.Request, err error) {
 		_ = render.Render(w, r, answer.ErrInternalError(errors.New("роль user не найдена")))
 	default:
 		slog.Error("iam auth failed", "err", err)
+		_ = render.Render(w, r, answer.ErrBadGateway(errors.New("IAM недоступен")))
+	}
+}
+
+func iamClient(w http.ResponseWriter, r *http.Request) (*iam.Client, bool) {
+	client := iam.GetClient()
+	if client == nil {
+		_ = render.Render(w, r, answer.ErrInternalError(errors.New("iam client is not configured")))
+		return nil, false
+	}
+	return client, true
+}
+
+func sessionUser(w http.ResponseWriter, r *http.Request) (*mws.User, bool) {
+	user, ok := mws.UserFromContext(r.Context())
+	if !ok || user == nil || user.ID == "" {
+		_ = render.Render(w, r, answer.ErrUnauthorized)
+		return nil, false
+	}
+	return user, true
+}
+
+func accountFail(w http.ResponseWriter, r *http.Request, err error) {
+	switch {
+	case errors.Is(err, iam.ErrInvalidGrant):
+		_ = render.Render(w, r, answer.ErrCode(http.StatusBadRequest, "invalid_grant", "Неверный пароль или код"))
+	case errors.Is(err, iam.ErrValidation):
+		_ = render.Render(w, r, answer.ErrCode(http.StatusBadRequest, "validation", iamMessage(err, "Проверьте поля")))
+	case errors.Is(err, iam.ErrConflict):
+		_ = render.Render(w, r, answer.ErrCode(http.StatusConflict, "conflict", iamMessage(err, "Уже занято")))
+	case errors.Is(err, iam.ErrNotFound):
+		_ = render.Render(w, r, answer.ErrCode(http.StatusNotFound, "not_found", "Не найдено"))
+	default:
+		slog.Error("iam account failed", "err", err)
 		_ = render.Render(w, r, answer.ErrBadGateway(errors.New("IAM недоступен")))
 	}
 }

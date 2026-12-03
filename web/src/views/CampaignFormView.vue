@@ -3,7 +3,11 @@
     <PageHeader kicker="Кампания" :title="editing ? 'Кампания' : 'Новая кампания'" subtitle="Объявления, ставка и кому их показывать.">
       <router-link to="/campaigns" class="btn btn-ghost">К списку</router-link>
     </PageHeader>
-    <form class="card grid gap-4" @submit.prevent="submit">
+    <form class="grid gap-4" @submit.prevent="submit">
+      <div class="flex justify-end">
+        <button class="btn btn-primary" :disabled="busy">{{ busy ? 'Сохранение…' : editing ? 'Сохранить' : '+ Создать' }}</button>
+      </div>
+      <div class="card grid gap-4">
       <Field label="Название">
         <input v-model="form.title" class="input" maxlength="255" :placeholder="titlePlaceholder" />
       </Field>
@@ -30,8 +34,6 @@
       <Field label="Категории">
         <CategorySelect v-model="form.categories" />
       </Field>
-      <div class="flex justify-end">
-        <button class="btn btn-primary" :disabled="busy">{{ busy ? 'Сохранение…' : editing ? 'Сохранить' : 'Создать' }}</button>
       </div>
     </form>
   </div>

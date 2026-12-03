@@ -15,7 +15,11 @@
         </button>
       </nav>
 
-      <form v-if="canUpdate && tab === 'general'" class="card mb-6 grid gap-4" @submit.prevent="save">
+      <form v-if="canUpdate && tab === 'general'" class="mb-6 grid gap-4" @submit.prevent="save">
+        <div class="flex justify-end">
+          <button class="btn btn-primary" :disabled="busy">{{ busy ? 'Сохранение…' : 'Сохранить' }}</button>
+        </div>
+        <div class="card grid gap-4">
         <Field label="Название">
           <input v-model="form.title" class="input" maxlength="255" :placeholder="titlePlaceholder" />
         </Field>
@@ -56,8 +60,6 @@
         <Field label="Категории">
           <CategorySelect v-model="form.categories" />
         </Field>
-        <div class="flex justify-end">
-          <button class="btn btn-primary" :disabled="busy">{{ busy ? 'Сохранение…' : 'Сохранить' }}</button>
         </div>
       </form>
       <section v-else-if="tab === 'general'" class="card mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -133,7 +135,7 @@
             <input v-model="typeForm.name" class="input" required />
           </Field>
           <div class="flex items-end">
-            <button class="btn btn-primary w-full" :disabled="busy">Добавить</button>
+            <button class="btn btn-primary w-full" :disabled="busy">+ Добавить</button>
           </div>
         </form>
         <EmptyNote v-if="!types.length">Кодов нет.</EmptyNote>

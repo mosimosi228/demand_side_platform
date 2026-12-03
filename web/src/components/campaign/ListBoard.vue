@@ -1,8 +1,11 @@
 <template>
   <form class="space-y-4" @submit.prevent="save">
-    <p class="max-w-3xl text-sm text-white/45">
-      Пустое поле не фильтрует. Белый список пускает при совпадении любой строки, чёрный — режет.
-    </p>
+    <div class="flex items-start justify-between gap-4">
+      <p class="max-w-3xl text-sm text-white/45">
+        Пустое поле не фильтрует. Белый список пускает при совпадении любой строки, чёрный — режет.
+      </p>
+      <button class="btn btn-primary shrink-0" :disabled="busy">Сохранить списки</button>
+    </div>
     <section v-for="item in visibleTypes" :key="item.key" class="card">
       <h3 class="font-display text-lg">{{ item.label }}</h3>
       <p v-if="item.hint" class="mb-3 text-sm text-white/45">{{ item.hint }}</p>
@@ -47,9 +50,6 @@
         </Field>
       </div>
     </section>
-    <div class="flex justify-end">
-      <button class="btn btn-primary" :disabled="busy">Сохранить списки</button>
-    </div>
   </form>
 </template>
 

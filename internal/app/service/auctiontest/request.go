@@ -415,7 +415,33 @@ func fillBrowser(ctx context.Context, device *openrtb2.Device, in Params, applie
 	return nil
 }
 
+func requestPos(in Params) (*adcom1.PlacementPosition, string, string, error) {
+	if in.Pos == nil {
+		return nil, "", originEmpty, nil
+	}
+	v := *in.Pos
+	if v < 0 || v > 17 {
+		return nil, "", "", fmt.Errorf("%w: позиция от 0 до 17", domain.ErrValidation)
+	}
+	p := adcom1.PlacementPosition(v)
+	return &p, positionLabel(v), originSpecified, nil
+}
+
+func positionLabel(v int32) string {
+	if v < 0 || int(v) >= len(adPositionNames) {
+		return strconv.Itoa(int(v))
+	}
+	return strconv.Itoa(int(v)) + " · " + adPositionNames[v]
+}
+
 func fillImp(_ context.Context, format mapping.FormatType, in Params, imp *openrtb2.Imp, applied *applied) error {
+	pos, posValue, posOrigin, err := requestPos(in)
+	if err != nil {
+		return err
+	}
+	if format != mapping.FormatTypeUrl {
+		applied.add("pos", "Позиция", posValue, posOrigin)
+	}
 	switch format {
 	case mapping.FormatTypeDisplay:
 		w, h, sizeOrigin := pickBannerSize(in.BannerW, in.BannerH)
@@ -438,6 +464,7 @@ func fillImp(_ context.Context, format mapping.FormatType, in Params, imp *openr
 		if noIframe {
 			banner.BType = []openrtb2.BannerAdType{openrtb2.BannerAdTypeIframe}
 		}
+		banner.Pos = pos
 		imp.Banner = banner
 	case mapping.FormatTypeVideo:
 		mimes := in.VideoMIMEs
@@ -487,6 +514,7 @@ func fillImp(_ context.Context, format mapping.FormatType, in Params, imp *openr
 			Linearity:   adcom1.LinearityMode(linearity),
 			StartDelay:  &sd,
 			Skip:        &skip,
+			Pos:         pos,
 			Protocols:   []adcom1.MediaCreativeSubtype{adcom1.CreativeVAST20, adcom1.CreativeVAST30},
 		}
 	case mapping.FormatTypeNative:
@@ -502,6 +530,9 @@ func fillImp(_ context.Context, format mapping.FormatType, in Params, imp *openr
 				{"id": 1, "required": 1, "title": map[string]any{"len": 140}},
 				{"id": 2, "required": 1, "img": map[string]any{"type": 3, "wmin": 100, "hmin": 100}},
 			},
+		}
+		if pos != nil {
+			body["pos"] = int32(*pos)
 		}
 		raw, _ := json.Marshal(map[string]any{"native": body})
 		imp.Native = &openrtb2.Native{Ver: "1.2", Request: string(raw)}

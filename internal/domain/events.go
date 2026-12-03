@@ -52,6 +52,8 @@ const (
 	EntityCampaign                   = "campaign"
 	EntityCampaignAuction            = "campaign_auction"
 	EntityCampaignLimit              = "campaign_limit"
+	EntityCampaignHours              = "campaign_hours"
+	EntityUserSettings               = "user_settings"
 	EntityCreative                   = "creative"
 	EntityVideoCreativeSettings      = "video_creative_settings"
 	EntityURLCreativeSettings        = "url_creative_settings"

@@ -4,6 +4,7 @@ import (
 	"ad-network/demand/internal/app/bus"
 	"ad-network/demand/internal/app/cluster"
 	httpdelivery "ad-network/demand/internal/app/delivery/http"
+	"ad-network/demand/internal/app/delivery/http/handler"
 	"ad-network/demand/internal/app/service/auction/campaignstore"
 	auctionhandler "ad-network/demand/internal/app/service/auction/handler"
 	"ad-network/demand/internal/app/service/budget"
@@ -23,6 +24,7 @@ import (
 	"ad-network/demand/internal/app/service/stat"
 	"ad-network/demand/internal/app/service/targetfilter/bitmap"
 	urlsettingshandler "ad-network/demand/internal/app/service/urlsettings/handler"
+	"ad-network/demand/internal/app/service/usersettings"
 	videosettingshandler "ad-network/demand/internal/app/service/videosettings/handler"
 	"ad-network/demand/internal/config"
 	"ad-network/demand/internal/domain"
@@ -91,6 +93,9 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 
 	if err != nil {
 		return err
+	}
+	if settings.DayLocation != nil {
+		usersettings.SetFallback(settings.DayLocation.String())
 	}
 
 	book := budget.New(settings, budget.Postgres{})
@@ -162,6 +167,7 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		ctr.Start(ctx, cfg.CTR.Interval, ctr.ReadClickHouse(chdb))
 	}
 
+	handler.SetGoogleRedirect(cfg.IAM.OAuthRedirectURI)
 	srv := &http.Server{
 		Addr:              cfg.Listen,
 		Handler:           httpdelivery.NewRouter(log, cfg.CORS.Origins),

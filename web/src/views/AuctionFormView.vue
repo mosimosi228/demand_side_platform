@@ -3,7 +3,11 @@
     <PageHeader kicker="Аукцион" title="Новый аукцион" subtitle="Слот инвентаря: кампании соревнуются за показ.">
       <router-link to="/" class="btn btn-ghost">К списку</router-link>
     </PageHeader>
-    <form class="card grid gap-4" @submit.prevent="submit">
+    <form class="grid gap-4" @submit.prevent="submit">
+      <div class="flex justify-end">
+        <button class="btn btn-primary" :disabled="busy">{{ busy ? 'Сохранение…' : '+ Создать' }}</button>
+      </div>
+      <div class="card grid gap-4">
       <Field label="Название">
         <input v-model="form.title" class="input" maxlength="255" :placeholder="titlePlaceholder" />
       </Field>
@@ -44,8 +48,6 @@
       <Field label="Категории">
         <CategorySelect v-model="form.categories" />
       </Field>
-      <div class="flex justify-end">
-        <button class="btn btn-primary" :disabled="busy">{{ busy ? 'Сохранение…' : 'Создать' }}</button>
       </div>
     </form>
   </div>

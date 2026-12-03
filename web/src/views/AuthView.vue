@@ -21,10 +21,20 @@
             required
           />
         </Field>
-        <button class="btn btn-primary mt-2" type="submit" :disabled="pending">
-          {{ register ? 'Создать' : 'Войти' }}
+        <Field v-if="!register && showCode" label="Код приложения">
+          <TotpDigits ref="codeBoxes" v-model="code" split />
+        </Field>
+        <button v-if="!register && !showCode" class="btn btn-ghost" type="button" :disabled="pending" @click="showCode = true">
+          Есть код приложения
+        </button>
+        <button v-else-if="!register" class="btn btn-ghost" type="button" :disabled="pending" @click="hideCode">
+          Код не нужен
+        </button>
+        <button class="btn btn-primary mt-2" type="submit" :disabled="pending || codeBlocked">
+          {{ register ? '+ Создать' : 'Войти' }}
         </button>
       </form>
+      <a v-if="google" class="btn btn-ghost mt-4 w-full" :href="googleStartURL()">Войти через Google</a>
       <router-link class="mt-4 inline-block text-sm text-pink-200" :to="register ? '/login' : '/register'">
         {{ register ? 'Уже есть вход' : 'Нет входа, зарегистрироваться' }}
       </router-link>
@@ -33,11 +43,13 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import BrandLockup from '@/components/BrandLockup.vue'
 import ThemeToggle from '@/components/ThemeToggle.vue'
 import Field from '@/components/Field.vue'
+import TotpDigits from '@/components/TotpDigits.vue'
+import { account, googleStartURL } from '@/api/account'
 import { api } from '@/api/client'
 import { saveSession, type Session } from '@/api/session'
 
@@ -46,16 +58,45 @@ const route = useRoute()
 const router = useRouter()
 const email = ref('')
 const password = ref('')
+const code = ref('')
+const showCode = ref(false)
+const codeBoxes = ref<{ focus: () => void } | null>(null)
+const google = ref(false)
 const pending = ref(false)
+const codeBlocked = computed(() => !props.register && showCode.value && code.value.length < 6)
+
+onMounted(async () => {
+  try {
+    google.value = (await account.providers()).google
+  } catch {
+    google.value = false
+  }
+})
+
+watch(showCode, (value) => {
+  if (!value) return
+  void nextTick(() => codeBoxes.value?.focus())
+})
+
+function hideCode() {
+  showCode.value = false
+  code.value = ''
+}
 
 async function submit() {
   pending.value = true
   try {
     const path = props.register ? '/auth/register' : '/auth/login'
-    const { data } = await api.post<Session>(path, { email: email.value.trim(), password: password.value })
+    const body: { email: string; password: string; code?: string } = {
+      email: email.value.trim(),
+      password: password.value,
+    }
+    const totp = code.value.replace(/\D/g, '')
+    if (!props.register && showCode.value && totp.length === 6) body.code = totp
+    const { data } = await api.post<Session>(path, body)
     saveSession(data)
-    const next = typeof route.query.next === 'string' ? route.query.next : '/'
-    await router.replace(next.startsWith('/') ? next : '/')
+    const nextPath = typeof route.query.next === 'string' ? route.query.next : '/'
+    await router.replace(nextPath.startsWith('/') ? nextPath : '/')
   } finally {
     pending.value = false
   }

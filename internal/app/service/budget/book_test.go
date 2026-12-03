@@ -708,3 +708,107 @@ func TestApplyFillsNilLeftoverThenSixLimitsHold(t *testing.T) {
 		}
 	}
 }
+
+func TestEastRefillsOnlyThatOwner(t *testing.T) {
+	mem := NewMemory()
+	b := testBook(8, mem)
+	b.SetTime(time.Date(2026, 11, 25, 15, 0, 0, 0, time.UTC))
+	day := time.Date(2026, 11, 25, 0, 0, 0, 0, time.UTC)
+	left := DollarsToMicros(40)
+	msk := moneyCamp(1, 3, 100)
+	msk.Zone = "Europe/Moscow"
+	msk.ID = uuid.MustParse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1")
+	vlad := moneyCamp(2, 3, 100)
+	vlad.Zone = "Asia/Vladivostok"
+	vlad.ID = uuid.MustParse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2")
+	mem.Put(Row{CampaignID: msk.ID, MoneyDay: ptr(left), Day: day})
+	mem.Put(Row{CampaignID: vlad.ID, MoneyDay: ptr(left), Day: day})
+	b.Apply(msk)
+	b.Apply(vlad)
+	b.Tick(context.Background())
+	mskLeft := mem.Left(msk.ID)
+	if mskLeft.MoneyDay == nil || *mskLeft.MoneyDay > left || mskLeft.Day.Day() != 25 {
+		t.Fatalf("moscow %+v", mskLeft)
+	}
+	vladLeft := mem.Left(vlad.ID)
+	if vladLeft.Day.Day() != 26 || vladLeft.MoneyDay == nil || *vladLeft.MoneyDay < DollarsToMicros(90) {
+		t.Fatalf("vladivostok %+v", vladLeft)
+	}
+}
+
+func TestWestDoesNotRefill(t *testing.T) {
+	mem := NewMemory()
+	b := testBook(8, mem)
+	b.SetTime(time.Date(2026, 11, 25, 20, 0, 0, 0, time.UTC))
+	c := moneyCamp(1, 3, 100)
+	c.Zone = "America/Los_Angeles"
+	c.Limits.MoneyAll = 80
+	c.Limits.Set |= domain.LimitMoneyAll
+	left := DollarsToMicros(40)
+	all := DollarsToMicros(80)
+	mem.Put(Row{CampaignID: c.ID, MoneyDay: ptr(left), MoneyAll: ptr(all), Day: time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)})
+	b.Apply(c)
+	b.PutFree(c, 3_000, 0, 0)
+	if !b.Take(Key{ID: "hold"}, QuoteOf(c, 3)) {
+		t.Fatal("take")
+	}
+	b.Tick(context.Background())
+	got := mem.Left(c.ID)
+	if got.MoneyDay == nil || *got.MoneyDay > left {
+		t.Fatalf("refilled day %+v", got.MoneyDay)
+	}
+	if got.MoneyAll == nil || *got.MoneyAll > all {
+		t.Fatalf("all %d", *got.MoneyAll)
+	}
+	if got.Day.Day() != 26 {
+		t.Fatalf("day %v", got.Day)
+	}
+	if h := b.OpenHold(Key{ID: "hold"}); h.Money == 0 {
+		t.Fatal("hold dropped")
+	}
+}
+
+func TestMissedDaysOneCatchUp(t *testing.T) {
+	mem := NewMemory()
+	b := testBook(8, mem)
+	c := moneyCamp(1, 3, 100)
+	c.Limits.MoneyAll = 500
+	c.Limits.Set |= domain.LimitMoneyAll
+	allLeft := DollarsToMicros(40)
+	spent := int64(0)
+	mem.Put(Row{
+		CampaignID: c.ID,
+		MoneyDay:   &spent,
+		MoneyAll:   &allLeft,
+		Day:        b.today().AddDate(0, 0, -5),
+	})
+	if err := b.Open(context.Background(), []domain.Campaign{c}); err != nil {
+		t.Fatal(err)
+	}
+	row := mem.Left(c.ID)
+	if !truncateDay(row.Day).Equal(b.today()) {
+		t.Fatalf("day %v", row.Day)
+	}
+	full := DollarsToMicros(100)
+	if row.MoneyDay == nil || *row.MoneyDay > full || *row.MoneyDay < full-Micros(3)*2 {
+		t.Fatalf("one day %+v", row.MoneyDay)
+	}
+	if row.MoneyAll == nil || *row.MoneyAll > allLeft || *row.MoneyAll < allLeft-Micros(3)*2 {
+		t.Fatalf("all %+v", row.MoneyAll)
+	}
+}
+
+func TestEmptyZoneUsesBookLocation(t *testing.T) {
+	mem := NewMemory()
+	b := testBook(8, mem)
+	b.SetTime(time.Date(2026, 11, 25, 22, 0, 0, 0, time.UTC))
+	c := moneyCamp(1, 3, 100)
+	left := DollarsToMicros(40)
+	mem.Put(Row{CampaignID: c.ID, MoneyDay: ptr(left), Day: time.Date(2026, 11, 25, 0, 0, 0, 0, time.UTC)})
+	b.Apply(c)
+	b.Tick(context.Background())
+	got := mem.Left(c.ID)
+	if got.MoneyDay == nil || *got.MoneyDay > left || got.Day.Day() != 25 {
+		t.Fatalf("utc day %+v", got)
+	}
+}

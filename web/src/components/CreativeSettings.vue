@@ -11,6 +11,7 @@
     </div>
 
     <form v-if="format === 'url'" class="card grid gap-4" @submit.prevent="saveUrl">
+      <Actions :busy="busy" @remove="drop('url')" />
       <Field label="Redirect URL">
         <input v-model="url.redirect_url" class="input" type="url" required />
       </Field>
@@ -19,10 +20,10 @@
           <option v-for="item in TABS" :key="item" :value="item">{{ TAB_LABEL[item] }}</option>
         </select>
       </Field>
-      <Actions :busy="busy" @remove="drop('url')" />
     </form>
 
     <form v-else-if="format === 'video'" class="card grid gap-4" @submit.prevent="saveVideo">
+      <Actions :busy="busy" @remove="drop('video')" />
       <Field label="VAST URL">
         <input v-model="video.vast_url" class="input" type="url" required />
       </Field>
@@ -53,10 +54,10 @@
       <Field label="Pixels, JSON">
         <textarea v-model="video.pixels" class="input min-h-20 font-mono" placeholder="[]" />
       </Field>
-      <Actions :busy="busy" @remove="drop('video')" />
     </form>
 
     <form v-else-if="format === 'display'" class="card grid gap-4" @submit.prevent="saveDisplay">
+      <Actions :busy="busy" @remove="drop('display')" />
       <div class="grid gap-4 sm:grid-cols-2">
         <Field label="Ширина">
           <input v-model.number="display.width" class="input" type="number" min="1" required />
@@ -91,10 +92,10 @@
       <Field label="Pixels, JSON">
         <textarea v-model="display.pixels" class="input min-h-20 font-mono" placeholder="[]" />
       </Field>
-      <Actions :busy="busy" @remove="drop('display')" />
     </form>
 
     <form v-else class="card grid gap-4" @submit.prevent="saveNative">
+      <Actions :busy="busy" @remove="drop('native')" />
       <div class="grid gap-4 sm:grid-cols-2">
         <Field label="Версия native">
           <input v-model="native.native_version" class="input" required placeholder="1.2" />
@@ -106,7 +107,6 @@
       <Field label="Clicktrackers">
         <textarea v-model="native.clicktrackers" class="input min-h-20" placeholder="по одному URL в строке" />
       </Field>
-      <Actions :busy="busy" @remove="drop('native')" />
     </form>
   </section>
 </template>

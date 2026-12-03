@@ -61,6 +61,16 @@ export interface Person {
   username: string
 }
 
+export interface CampaignSchedule {
+  hours: string
+  timezone: string
+}
+
+export interface ProfileSettings {
+  timezone: string
+  zones: string[]
+}
+
 export interface Campaign {
   id: string
   bit_id: number

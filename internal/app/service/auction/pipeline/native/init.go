@@ -10,6 +10,7 @@ func init() {
 	Add(FilterCampaigns)
 	Add(CheckWSeat)
 	Add(CheckBSeat)
+	Add(CheckHours)
 	Add(FilterCreatives)
 	Add(FilterCPM)
 	Add(Draw)

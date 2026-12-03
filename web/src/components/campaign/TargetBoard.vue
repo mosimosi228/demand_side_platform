@@ -1,8 +1,11 @@
 <template>
   <form class="grid gap-4 lg:grid-cols-2" @submit.prevent="save">
-    <p class="lg:col-span-2 max-w-3xl text-sm text-white/45">
+    <div class="flex items-start justify-between gap-4 lg:col-span-2">
+      <p class="max-w-3xl text-sm text-white/45">
       Пустой список — без ограничения. «Только выбранным» — include, «всем, кроме выбранных» — exclude. Изменения записываются по кнопке «Сохранить».
-    </p>
+      </p>
+      <button class="btn btn-primary shrink-0" :disabled="busy">{{ busy ? 'Сохранение…' : 'Сохранить' }}</button>
+    </div>
     <section v-for="dim in dims" :key="dim.key" class="card space-y-3">
       <div>
         <h3 class="font-display text-lg">{{ dim.label }}</h3>
@@ -21,9 +24,6 @@
         />
       </Field>
     </section>
-    <div class="lg:col-span-2 flex justify-end">
-      <button class="btn btn-primary" :disabled="busy">{{ busy ? 'Сохранение…' : 'Сохранить' }}</button>
-    </div>
   </form>
 </template>
 

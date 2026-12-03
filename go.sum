@@ -138,8 +138,8 @@ github.com/moby/term v0.5.0/go.mod h1:8FzsFHVUBGZdbDsJw/ot+X+d5HLUbvklYLJ9uGfcI3
 github.com/montanaflynn/stats v0.0.0-20171201202039-1bf9dbcd8cbe/go.mod h1:wL8QJuTMNUDYhXwkmfOly8iTdp5TEcJFWZD2D7SIkUc=
 github.com/morikuni/aec v1.0.0 h1:nP9CBfwrvYnBRgY6qfDQkygYDmYwOilePFkwzv4dU8A=
 github.com/morikuni/aec v1.0.0/go.mod h1:BbKIizmSmc5MMPqRYbxO4ZU0S0+P200+tUnFx7PXmsc=
-github.com/mosimosi228/kit v1.1.6 h1:tpgqHvTh6fbQWeJ+iUBu9fuMng41trDmOKlqYC/DPY0=
-github.com/mosimosi228/kit v1.1.6/go.mod h1:Jq5zagD3wmmw57Vic84XdSJZW8/p9Q3+Ari/5xld00w=
+github.com/mosimosi228/kit v1.1.7 h1:lQlKu4eDY40n+Dk/SDUQMiZtB+BaOTYP6D6Yex/0DF4=
+github.com/mosimosi228/kit v1.1.7/go.mod h1:Jq5zagD3wmmw57Vic84XdSJZW8/p9Q3+Ari/5xld00w=
 github.com/mschoch/smat v0.2.0 h1:8imxQsjDm8yFEAVBe7azKmKSgzSkZXDuKkSq9374khM=
 github.com/mschoch/smat v0.2.0/go.mod h1:kc9mz7DoBKqDyiRL7VZN8KvXQMWeTaVnttLRXOlotKw=
 github.com/nats-io/nats.go v1.48.0 h1:pSFyXApG+yWU/TgbKCjmm5K4wrHu86231/w84qRVR+U=

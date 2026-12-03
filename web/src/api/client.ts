@@ -52,7 +52,13 @@ function refreshAccess() {
 }
 
 function authCall(url?: string) {
-  return url?.includes('/auth/login') || url?.includes('/auth/register') || url?.includes('/auth/refresh')
+  return (
+    url?.includes('/auth/login') ||
+    url?.includes('/auth/register') ||
+    url?.includes('/auth/refresh') ||
+    url?.includes('/auth/google') ||
+    url?.includes('/auth/providers')
+  )
 }
 
 api.interceptors.response.use(

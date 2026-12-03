@@ -3,8 +3,10 @@ package campaignstore
 import (
 	"context"
 	"math/big"
+	"strings"
 
 	"ad-network/demand/internal/app/service/budget"
+	"ad-network/demand/internal/app/service/usersettings"
 	"ad-network/demand/internal/domain"
 	"ad-network/demand/internal/infra/db"
 	"ad-network/demand/internal/infra/db/maps"
@@ -53,6 +55,13 @@ func Reload(ctx context.Context) error {
 		return err
 	}
 	limitRows, err := db.Q.ListAllCampaignLimits(ctx)
+	if err != nil {
+		return err
+	}
+	if err := usersettings.Reload(ctx); err != nil {
+		return err
+	}
+	hourRows, err := db.Q.ListCampaignHours(ctx)
 	if err != nil {
 		return err
 	}
@@ -140,6 +149,18 @@ func Reload(ctx context.Context) error {
 		limitsByCampaign[l.CampaignID] = lim
 	}
 
+	hoursByCampaign := make(map[uuid.UUID]domain.Hours, len(hourRows))
+	for _, row := range hourRows {
+		if row == nil {
+			continue
+		}
+		parsed, err := domain.ParseHours(strings.TrimSpace(row.Hours))
+		if err != nil {
+			parsed = domain.AllHours()
+		}
+		hoursByCampaign[row.CampaignID] = parsed
+	}
+
 	byID := make(map[uuid.UUID]*domain.Campaign, len(campaigns))
 	next := make(map[uint32]domain.Campaign, len(campaigns))
 	for _, row := range campaigns {
@@ -149,6 +170,11 @@ func Reload(ctx context.Context) error {
 		owner := uuid.Nil
 		if row.OwnerID != nil {
 			owner = *row.OwnerID
+		}
+		hours, known := hoursByCampaign[row.ID]
+		if !known {
+			hours = domain.AllHours()
+			known = true
 		}
 		c := domain.Campaign{
 			BitID:      uint32(row.BitID),
@@ -162,6 +188,9 @@ func Reload(ctx context.Context) error {
 			CPM:        row.Cpm,
 			Categories: categoriesOf(row.Categories),
 			Limits:     limitsByCampaign[row.ID],
+			Hours:      hours,
+			HoursKnown: known,
+			Zone:       zoneOf(owner),
 		}
 		next[c.BitID] = c
 		cp := next[c.BitID]
@@ -436,4 +465,12 @@ func categoriesOf(raw []mapping.IabCategoryType) domain.Categories {
 		}
 	}
 	return out
+}
+
+func zoneOf(owner uuid.UUID) string {
+	zone, ok := usersettings.Lookup(owner)
+	if !ok {
+		return ""
+	}
+	return zone
 }

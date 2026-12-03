@@ -4,6 +4,7 @@ import { api } from '@/api/client'
 export type Me = {
   id: string
   email: string
+  email_verified: boolean
   username: string
   role: string
   status: string
@@ -42,6 +43,10 @@ export function ensureMe() {
       })
   }
   return loading
+}
+
+export function patchMe(part: Partial<Me>) {
+  if (me.value) me.value = { ...me.value, ...part }
 }
 
 export function forgetMe() {

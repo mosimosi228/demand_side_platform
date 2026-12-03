@@ -1,12 +1,14 @@
 package auctiontest
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"testing"
 
 	"ad-network/demand/internal/app/service/budget"
 	"ad-network/demand/internal/domain"
+	mapping "ad-network/demand/internal/infra/db/maps"
 	"github.com/prebid/openrtb/v20/openrtb2"
 )
 
@@ -75,6 +77,93 @@ func TestParseBidRequestKeepsBody(t *testing.T) {
 	if req.Imp[0].Banner == nil || req.Imp[0].Banner.W == nil || *req.Imp[0].Banner.W != 300 {
 		t.Fatalf("banner: %#v", req.Imp[0].Banner)
 	}
+}
+
+func TestFillImpPos(t *testing.T) {
+	ctx := context.Background()
+	four := int32(4)
+	zero := int32(0)
+	bad := int32(18)
+
+	var shown applied
+	banner := &openrtb2.Imp{}
+	if err := fillImp(ctx, mapping.FormatTypeDisplay, Params{Pos: &four}, banner, &shown); err != nil {
+		t.Fatal(err)
+	}
+	if banner.Banner == nil || banner.Banner.Pos == nil || int32(*banner.Banner.Pos) != 4 {
+		t.Fatalf("banner pos: %#v", banner.Banner)
+	}
+	if !hasApplied(shown, "pos", "4 · В шапке страницы", originSpecified) {
+		t.Fatalf("applied: %#v", shown.list)
+	}
+
+	var omitted applied
+	empty := &openrtb2.Imp{}
+	if err := fillImp(ctx, mapping.FormatTypeDisplay, Params{}, empty, &omitted); err != nil {
+		t.Fatal(err)
+	}
+	if empty.Banner == nil || empty.Banner.Pos != nil {
+		t.Fatal("empty position must stay out of the request")
+	}
+	if !hasApplied(omitted, "pos", "—", originEmpty) {
+		t.Fatalf("applied empty: %#v", omitted.list)
+	}
+
+	var unknown applied
+	explicitZero := &openrtb2.Imp{}
+	if err := fillImp(ctx, mapping.FormatTypeVideo, Params{Pos: &zero}, explicitZero, &unknown); err != nil {
+		t.Fatal(err)
+	}
+	if explicitZero.Video == nil || explicitZero.Video.Pos == nil || int32(*explicitZero.Video.Pos) != 0 {
+		t.Fatalf("video pos: %#v", explicitZero.Video)
+	}
+
+	var nativeApplied applied
+	native := &openrtb2.Imp{}
+	if err := fillImp(ctx, mapping.FormatTypeNative, Params{Pos: &four}, native, &nativeApplied); err != nil {
+		t.Fatal(err)
+	}
+	if native.Native == nil {
+		t.Fatal("native missing")
+	}
+	var wrapped struct {
+		Native struct {
+			Pos *int32 `json:"pos"`
+		} `json:"native"`
+	}
+	if err := json.Unmarshal([]byte(native.Native.Request), &wrapped); err != nil {
+		t.Fatal(err)
+	}
+	if wrapped.Native.Pos == nil || *wrapped.Native.Pos != 4 {
+		t.Fatalf("native pos: %s", native.Native.Request)
+	}
+
+	var urlApplied applied
+	urlImp := &openrtb2.Imp{}
+	if err := fillImp(ctx, mapping.FormatTypeUrl, Params{Pos: &four}, urlImp, &urlApplied); err != nil {
+		t.Fatal(err)
+	}
+	if urlImp.Banner != nil || urlImp.Video != nil || urlImp.Native != nil {
+		t.Fatal("url request must not carry an impression object")
+	}
+	for _, item := range urlApplied.list {
+		if item.Key == "pos" {
+			t.Fatal("url request must not report position")
+		}
+	}
+
+	if err := fillImp(ctx, mapping.FormatTypeDisplay, Params{Pos: &bad}, &openrtb2.Imp{}, &applied{}); !errors.Is(err, domain.ErrValidation) {
+		t.Fatalf("bad pos: %v", err)
+	}
+}
+
+func hasApplied(list applied, key, value, origin string) bool {
+	for _, item := range list.list {
+		if item.Key == key && item.Value == value && item.Origin == origin {
+			return true
+		}
+	}
+	return false
 }
 
 func TestParseBidRequestRejectsNonObject(t *testing.T) {

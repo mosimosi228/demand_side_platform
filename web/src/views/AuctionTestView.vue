@@ -1,9 +1,7 @@
 <template>
   <div class="space-y-6">
     <PageHeader kicker="Подбор" title="Тест аукциона" subtitle="Кто выиграет показ на этом аукционе." />
-    <div
-      class="sticky top-0 z-20 !mt-0 -mx-4 flex flex-wrap items-center justify-end gap-2 border-b border-white/10 bg-page px-4 py-3 sm:-mx-8 sm:px-8 max-lg:top-[calc(3.75rem+env(safe-area-inset-top,0px))]"
-    >
+    <div class="flex flex-wrap items-center justify-end gap-2">
       <button type="button" class="btn btn-ghost" :disabled="running" @click="resetForm">Сбросить в «Любой»</button>
       <button type="button" class="btn btn-primary" :disabled="running || !form.auction_id" @click="runTest">
         {{ running ? 'Подбор…' : 'Запустить тест' }}
@@ -64,6 +62,12 @@
       <Field label="badv" hint="Домены через запятую. Пусто — без блокировки.">
         <input v-model="form.badv" class="input" placeholder="example.com, ads.example" />
       </Field>
+
+      <div v-if="showsPosition" class="grid items-end gap-4 md:grid-cols-3">
+        <Field label="Позиция" hint="Пусто — в запросе позиции нет, креатив по ней не режется.">
+          <SelectField v-model="form.pos" :options="positionOptions" placeholder="Не указана" />
+        </Field>
+      </div>
 
       <template v-if="selectedAuction?.format === 'display'">
         <h2 class="font-display text-lg">Display</h2>
@@ -281,6 +285,7 @@ import { useToast } from 'vue-toast-notification'
 import { allPages, demand } from '@/api/demand'
 import type { Auction, AuctionTestResult, AuctionTestStep, Source, TargetListItem, TargetLists } from '@/api/types'
 import {
+  AD_POSITIONS,
   FORMAT_LABEL,
   IAB_BANNER_SIZES,
   STATUS_LABEL,
@@ -335,6 +340,7 @@ type FormState = {
   categories: string[]
   bcat: string[]
   badv: string
+  pos: string
   banner_size: string
   banner_mime: string
   banner_no_iframe: string
@@ -375,6 +381,7 @@ function emptyForm(): FormState {
     categories: [],
     bcat: [],
     badv: '',
+    pos: '',
     banner_size: '',
     banner_mime: '',
     banner_no_iframe: '',
@@ -394,9 +401,14 @@ function emptyForm(): FormState {
 const form = reactive<FormState>(emptyForm())
 
 const selectedAuction = computed(() => auctions.value.find((item) => item.id === form.auction_id) || null)
+const showsPosition = computed(() => {
+  const format = selectedAuction.value?.format
+  return format === 'display' || format === 'video' || format === 'native'
+})
 function labeledIds(items: { id: number; name: string }[]) {
   return items.map((item) => ({ value: String(item.id), title: targetOptionLabel(item) }))
 }
+const positionOptions = labeledIds(AD_POSITIONS)
 
 const auctionOptions = computed(() =>
   auctions.value.map((item) => ({
@@ -537,6 +549,7 @@ function payload(): Record<string, unknown> {
   if (form.bcat.length) body.bcat = form.bcat
   const badv = form.badv.split(',').map((item) => item.trim()).filter(Boolean)
   if (badv.length) body.badv = badv
+  if (showsPosition.value) set('pos', num(form.pos))
   if (form.banner_size) {
     const [w, h] = form.banner_size.split('x').map(Number)
     if (w && h) {

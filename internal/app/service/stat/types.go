@@ -52,7 +52,8 @@ type BidDto struct {
 	Payment         domain.Payment
 	SpendMicros     int64
 	Day             time.Time
-	Advertise       string `json:"advertise,omitempty"`
+	EventAt         time.Time `json:"event_at,omitempty"`
+	Advertise       string    `json:"advertise,omitempty"`
 }
 
 // Event — строка stat_event. user_id только здесь.
@@ -101,6 +102,8 @@ type Query struct {
 	From             time.Time
 	To               time.Time
 	GroupBy          string
+	Zone             string
+	Since            time.Time
 	CreativeIDs      []uuid.UUID
 	AuctionIDs       []uuid.UUID
 	SourceIDs        []uuid.UUID

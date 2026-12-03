@@ -5,6 +5,7 @@ import type {
   BudgetSnapshot,
   BuyCheck,
   Campaign,
+  CampaignSchedule,
   CampaignAuction,
   CampaignLimit,
   CampaignList,
@@ -20,6 +21,7 @@ import type {
   NativeSettings,
   Page,
   Person,
+  ProfileSettings,
   Source,
   StatsPage,
   URLSettings,
@@ -86,6 +88,13 @@ export const demand = {
     remove: (id: string) => api.delete(`/campaigns/${id}`),
     buy: (id: string) => api.get<BuyCheck>(`/campaigns/${id}/buy`).then((r) => r.data),
     budget: (id: string) => api.get<BudgetSnapshot>(`/campaigns/${id}/budget`).then((r) => r.data),
+    schedule: (id: string) => api.get<CampaignSchedule>(`/campaigns/${id}/schedule`).then((r) => r.data),
+    saveSchedule: (id: string, hours: string) =>
+      api.put<CampaignSchedule>(`/campaigns/${id}/schedule`, { hours }).then((r) => r.data),
+  },
+  profile: {
+    get: () => api.get<ProfileSettings>('/profile').then((r) => r.data),
+    save: (timezone: string) => api.put<ProfileSettings>('/profile', { timezone }).then((r) => r.data),
   },
   links: {
     byAuction: (auctionId: string) =>

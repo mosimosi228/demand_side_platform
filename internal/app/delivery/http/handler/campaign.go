@@ -14,6 +14,7 @@ import (
 	"ad-network/demand/internal/domain"
 	mapping "ad-network/demand/internal/infra/db/maps"
 
+	"github.com/go-chi/render"
 	"github.com/google/uuid"
 	"github.com/mosimosi228/kit/http_processor"
 )
@@ -32,6 +33,10 @@ func CreateCampaign(w http.ResponseWriter, r *http.Request) {
 	}
 	caller, ok := ownerID(w, r)
 	if !ok {
+		return
+	}
+	if !callerEmailVerified(r) {
+		_ = render.Render(w, r, answer.ErrCode(http.StatusForbidden, "email_unverified", "Подтвердите почту, чтобы создать кампанию"))
 		return
 	}
 	updateAll, ok := permit(w, r, "campaign.update_all")
@@ -283,6 +288,11 @@ func campaignSame(current *mapping.Campaign, req request.CreateCampaign, cats []
 		return false
 	}
 	return true
+}
+
+func callerEmailVerified(r *http.Request) bool {
+	user, ok := mws.UserFromContext(r.Context())
+	return ok && user != nil && user.EmailVerified
 }
 
 func ownerID(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {

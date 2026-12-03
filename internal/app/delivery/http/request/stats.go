@@ -5,6 +5,7 @@ type GetStats struct {
 	From          string `query:"from" validate:"omitempty"`
 	To            string `query:"to" validate:"omitempty"`
 	GroupBy       string `query:"group_by" validate:"omitempty,max=32"`
+	Clock         string `query:"clock" validate:"omitempty,oneof=owner viewer"`
 	CampaignID    string `query:"campaign_id" validate:"omitempty,max=4096"`
 	CreativeID    string `query:"creative_id" validate:"omitempty,max=4096"`
 	AuctionID     string `query:"auction_id" validate:"omitempty,max=4096"`

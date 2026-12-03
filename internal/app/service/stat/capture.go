@@ -98,6 +98,7 @@ func snapshotOf(ctx context.Context, rt *Runtime, auction domain.Auction, req *o
 		Payment:         payment,
 		SpendMicros:     spend,
 		Day:             day,
+		EventAt:         time.Now().UTC(),
 		Advertise:       advertise,
 	}
 }

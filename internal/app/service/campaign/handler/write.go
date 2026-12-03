@@ -11,6 +11,7 @@ import (
 	"ad-network/demand/internal/app/service/auctionuser"
 	"ad-network/demand/internal/app/service/campaign/command"
 	"ad-network/demand/internal/app/service/campaign/query"
+	"ad-network/demand/internal/app/service/campaignhours"
 	"ad-network/demand/internal/app/service/targetfilter/bitmap"
 	"ad-network/demand/internal/domain"
 	"ad-network/demand/internal/infra/cache"
@@ -47,15 +48,26 @@ func create(ctx context.Context, b *eventbuslocal.Bus, msg eventbus.Message) (an
 	if err != nil {
 		return nil, err
 	}
-	row, err := db.Q.CreateCampaign(ctx, mapping.CreateCampaignParams{
-		Title:                title,
-		Format:               in.Format,
-		Status:               in.Status,
-		PaymentModel:         in.PaymentModel,
-		CreativeRotationType: in.CreativeRotationType,
-		Categories:           in.Categories,
-		OwnerID:              &in.OwnerID,
-		Cpm:                  in.CPM,
+	var row *mapping.Campaign
+	err = db.InTx(ctx, func(q *mapping.Queries) error {
+		var e error
+		row, e = q.CreateCampaign(ctx, mapping.CreateCampaignParams{
+			Title:                title,
+			Format:               in.Format,
+			Status:               in.Status,
+			PaymentModel:         in.PaymentModel,
+			CreativeRotationType: in.CreativeRotationType,
+			Categories:           in.Categories,
+			OwnerID:              &in.OwnerID,
+			Cpm:                  in.CPM,
+		})
+		if e != nil {
+			return e
+		}
+		return q.UpsertCampaignHours(ctx, mapping.UpsertCampaignHoursParams{
+			CampaignID: row.ID,
+			Hours:      campaignhours.DefaultMask(),
+		})
 	})
 	if err != nil {
 		return nil, db.MapWrite(err)
@@ -114,6 +126,15 @@ func update(ctx context.Context, b *eventbuslocal.Bus, msg eventbus.Message) (an
 	}
 	if err != nil {
 		return nil, db.MapRead(db.MapWrite(err))
+	}
+	oldOwner := uuid.Nil
+	if before.OwnerID != nil {
+		oldOwner = *before.OwnerID
+	}
+	if oldOwner != in.OwnerID {
+		if err = campaignhours.ShiftOwner(ctx, row.ID, oldOwner, in.OwnerID); err != nil {
+			return nil, err
+		}
 	}
 	auctionIDs, err := db.Q.DeleteMismatchedCampaignAuctions(ctx, row.ID)
 	if err != nil {

@@ -4,7 +4,7 @@
       title="Источники"
       subtitle="Кто прислал запрос на показ."
     >
-      <button v-if="canCreate" type="button" class="btn btn-primary" @click="openCreate">Новый источник</button>
+      <button v-if="canCreate" type="button" class="btn btn-primary" @click="openCreate">+ Новый источник</button>
     </PageHeader>
 
     <DataTable
@@ -55,6 +55,11 @@
               <XMarkIcon class="h-5 w-5" />
             </button>
           </div>
+          <div class="flex justify-end">
+            <button type="submit" class="btn btn-primary" :disabled="saving">
+              {{ saving ? 'Сохранение…' : editingId ? 'Сохранить' : '+ Создать' }}
+            </button>
+          </div>
 
           <Field label="Идентификатор источника (source_id)" hint="Уникальный ключ из source.ext.id входящего запроса.">
             <input
@@ -81,12 +86,6 @@
             <SelectField v-model="form.status" :options="statusFieldOptions" :allow-empty="false" />
           </Field>
 
-          <div class="flex justify-end gap-2 pt-2">
-            <button type="button" class="btn btn-ghost" :disabled="saving" @click="closeModal">Отмена</button>
-            <button type="submit" class="btn btn-primary" :disabled="saving">
-              {{ saving ? 'Сохранение…' : editingId ? 'Сохранить' : 'Создать' }}
-            </button>
-          </div>
         </form>
       </div>
     </Teleport>

@@ -64,7 +64,7 @@
             <input :id="`file-${row.key}`" class="hidden" type="file" accept="video/mp4,video/webm" @change="onFile(row, $event)" />
           </Field>
           <label class="mb-2 flex items-center gap-2 text-sm text-white/70">
-            <input v-model="row.required" type="checkbox" class="accent-[#ff2d8a]" />
+            <input v-model="row.required" type="checkbox" class="accent-primary" />
             Обязательный
           </label>
         </div>
@@ -97,7 +97,7 @@
           <p class="text-sm font-semibold leading-5">{{ title || 'Заголовок' }}</p>
           <p v-if="description" class="text-sm leading-5 text-black/70">{{ description }}</p>
           <p v-if="extraLine" class="text-xs leading-4 text-black/45">{{ extraLine }}</p>
-          <span v-if="cta" class="text-on-accent inline-flex rounded-full bg-[#ff2d8a] px-3 py-1 text-xs font-medium">{{ cta }}</span>
+          <span v-if="cta" class="text-on-accent inline-flex rounded-full bg-primary px-3 py-1 text-xs font-medium">{{ cta }}</span>
         </div>
       </article>
     </div>

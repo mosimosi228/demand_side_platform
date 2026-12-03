@@ -14,6 +14,7 @@ func TestRunKeepsEveryCheck(t *testing.T) {
 		Add(HasCreatives)
 		Add(HasAuction)
 		Add(ClearsMinBid)
+		Add(WithinSchedule)
 	})
 	Add(func(_ context.Context, state *State) error {
 		state.Checks = append(state.Checks, Check{Code: "creatives", OK: false, Detail: "Нет креативов"})

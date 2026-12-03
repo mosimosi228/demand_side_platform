@@ -60,7 +60,7 @@ function dimOpts(key: string) {
   }))
 }
 
-const extra = computed(() => (props.campaignId ? { campaign_id: props.campaignId } : {}))
+const extra = computed(() => (props.campaignId ? { campaign_id: props.campaignId, clock: 'owner' } : {}))
 
 const columns: Column[] = [
   { key: 'group_key', header: 'Срез' },
@@ -75,6 +75,7 @@ const columns: Column[] = [
 const groupOptions = computed(() => {
   const all = [
     { value: 'date', title: 'По дням' },
+    { value: 'hour', title: 'Час' },
     { value: 'campaign', title: 'Кампания' },
     { value: 'creative', title: 'Креатив' },
     { value: 'auction', title: 'Аукцион' },

@@ -47,6 +47,9 @@
               <XMarkIcon class="h-5 w-5" />
             </button>
           </div>
+          <div class="flex justify-end">
+            <button type="submit" class="btn btn-primary" :disabled="saving">{{ saving ? 'Сохранение…' : 'Сохранить' }}</button>
+          </div>
 
           <Field v-if="editable" label="Код">
             <input :value="form.code" class="input font-mono" type="text" readonly />
@@ -65,10 +68,6 @@
             </select>
           </Field>
 
-          <div class="flex justify-end gap-2 pt-2">
-            <button type="button" class="btn btn-ghost" :disabled="saving" @click="closeModal">Отмена</button>
-            <button type="submit" class="btn btn-primary" :disabled="saving">{{ saving ? 'Сохранение…' : 'Сохранить' }}</button>
-          </div>
         </form>
       </div>
     </Teleport>

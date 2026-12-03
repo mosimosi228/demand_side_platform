@@ -28,6 +28,8 @@ type camp struct {
 	tookMoney atomic.Int64
 	tookShow  atomic.Int64
 	tookClick atomic.Int64
+	zone      string
+	shardDay  time.Time
 }
 
 func (c *camp) freeze() {
@@ -66,6 +68,14 @@ func New(settings Settings, lease Lease) *Book {
 		clock:    now,
 		day:      truncateDay(now),
 	}
+}
+
+// DayLocation — пояс полночи кампаний без своего пояса.
+func (b *Book) DayLocation() *time.Location {
+	if b == nil || b.settings.DayLocation == nil {
+		return time.UTC
+	}
+	return b.settings.DayLocation
 }
 
 func (b *Book) Now() time.Time {
@@ -128,16 +138,23 @@ func (b *Book) Apply(c domain.Campaign) {
 	b.mu.Lock()
 	old := b.camps[c.BitID]
 	var oldCaps domain.Limits
+	prevZone := ""
+	existed := old != nil
 	if old != nil {
 		oldCaps = old.caps
+		prevZone = old.zone
 	}
 	camp := b.ensureLocked(c)
+	camp.zone = c.Zone
 	camp.payment = c.Payment
 	camp.caps = c.Limits
 	b.rebuildMeters(camp, c)
 	b.mu.Unlock()
 	if old != nil && b.lease != nil {
 		b.syncLeft(context.Background(), oldCaps, c)
+	}
+	if existed && prevZone != c.Zone {
+		_ = b.alignZone(context.Background(), camp, b.Now())
 	}
 	b.refreshStop(camp)
 }
@@ -206,7 +223,9 @@ func (b *Book) syncLeft(ctx context.Context, old domain.Limits, c domain.Campaig
 	}
 	row, _ := b.rowOf(c.ID)
 	row.CampaignID = c.ID
-	row.Day = b.today()
+	if row.Day.IsZero() {
+		row.Day = civilUTC(b.Now().In(b.location(c.Zone)))
+	}
 	row.MoneyDay = shiftMoney(old.Set&domain.LimitMoneyDay != 0, old.MoneyDay, c.Limits.Set&domain.LimitMoneyDay != 0, c.Limits.MoneyDay, row.MoneyDay)
 	row.MoneyAll = shiftMoney(old.Set&domain.LimitMoneyAll != 0, old.MoneyAll, c.Limits.Set&domain.LimitMoneyAll != 0, c.Limits.MoneyAll, row.MoneyAll)
 	row.ShowDay = shiftCount(old.Set&domain.LimitShowDay != 0, old.ShowDay, c.Limits.Set&domain.LimitShowDay != 0, c.Limits.ShowDay, row.ShowDay)
@@ -765,56 +784,116 @@ func (b *Book) Tick(ctx context.Context) {
 	b.balance(ctx)
 }
 
-// rollDay сбрасывает дневные шарды и leftover, если курсор дня позади календаря.
-// budget_day раньше сегодня — полный дневной лимит, один раз, даже если полночь процесс пропустил.
-// *_all не трогает. Ошибка лиза курсор не двигает: следующий тик повторяет.
+// rollDay сбрасывает дневной лимит кампании, если календарный день её пояса впереди budget_day.
+// Пояс пустой — день Book. *_all и открытые удержания не трогает. Несколько пропущенных суток — один догон.
 func (b *Book) rollDay(ctx context.Context, now time.Time) error {
-	today := truncateDay(now.In(b.settings.DayLocation))
-	b.mu.Lock()
-	same := !b.day.IsZero() && !b.day.Before(today)
-	if same {
-		b.mu.Unlock()
+	if b.lease == nil {
 		return nil
 	}
+	b.mu.Lock()
 	camps := make([]*camp, 0, len(b.camps))
 	for _, c := range b.camps {
 		camps = append(camps, c)
 	}
 	b.mu.Unlock()
 	for _, c := range camps {
-		c.freeze()
-		if c.moneyDay != nil {
-			c.moneyDay.dump()
-		}
-		if c.showDay != nil {
-			c.showDay.dump()
-		}
-		if c.clickDay != nil {
-			c.clickDay.dump()
-		}
-		c.unfreeze()
-	}
-	if b.lease != nil {
-		n, err := b.lease.RollDay(ctx, today)
-		if err != nil {
+		if err := b.rollCamp(ctx, c, now); err != nil {
 			return err
-		}
-		if n > 0 {
-			for _, c := range camps {
-				row, _ := b.rowOf(c.id)
-				row.CampaignID = c.id
-				row.Day = today
-				row.MoneyDay = capMoney(c.caps.Set&domain.LimitMoneyDay != 0, c.caps.MoneyDay)
-				row.ShowDay = capCount(c.caps.Set&domain.LimitShowDay != 0, c.caps.ShowDay)
-				row.ClickDay = capCount(c.caps.Set&domain.LimitClickDay != 0, c.caps.ClickDay)
-				_ = b.lease.SetLeft(ctx, row)
-			}
 		}
 	}
 	b.mu.Lock()
-	b.day = today
+	b.day = civilUTC(now.In(b.location("")))
 	b.mu.Unlock()
 	return nil
+}
+
+func (b *Book) rollCamp(ctx context.Context, c *camp, now time.Time) error {
+	today := civilUTC(now.In(b.location(c.zone)))
+	if !c.shardDay.IsZero() && !c.shardDay.Before(today) {
+		return nil
+	}
+	row, err := b.lease.Get(ctx, c.id)
+	if err != nil {
+		return err
+	}
+	if row.Day.IsZero() {
+		c.shardDay = today
+		return nil
+	}
+	if domain.DayAction(row.Day, today) != domain.DayCatchUp {
+		c.shardDay = today
+		return nil
+	}
+	return b.catchUp(ctx, c, today, row)
+}
+
+func (b *Book) alignZone(ctx context.Context, c *camp, now time.Time) error {
+	if b.lease == nil || c == nil {
+		return nil
+	}
+	today := civilUTC(now.In(b.location(c.zone)))
+	row, err := b.lease.Get(ctx, c.id)
+	if err != nil {
+		return err
+	}
+	if domain.DayAction(row.Day, today) == domain.DayCatchUp {
+		return b.catchUp(ctx, c, today, row)
+	}
+	if !c.shardDay.IsZero() && civilUTC(row.Day).After(c.shardDay) {
+		b.dumpDay(c)
+		c.shardDay = civilUTC(row.Day)
+	}
+	return nil
+}
+
+func (b *Book) catchUp(ctx context.Context, c *camp, today time.Time, row Row) error {
+	b.dumpDay(c)
+	row.CampaignID = c.id
+	row.Day = today
+	row.MoneyDay = capMoney(c.caps.Set&domain.LimitMoneyDay != 0, c.caps.MoneyDay)
+	row.ShowDay = capCount(c.caps.Set&domain.LimitShowDay != 0, c.caps.ShowDay)
+	row.ClickDay = capCount(c.caps.Set&domain.LimitClickDay != 0, c.caps.ClickDay)
+	if err := b.lease.SetLeft(ctx, row); err != nil {
+		return err
+	}
+	c.shardDay = today
+	return nil
+}
+
+func (b *Book) dumpDay(c *camp) {
+	c.freeze()
+	if c.moneyDay != nil {
+		c.moneyDay.dump()
+	}
+	if c.showDay != nil {
+		c.showDay.dump()
+	}
+	if c.clickDay != nil {
+		c.clickDay.dump()
+	}
+	c.unfreeze()
+}
+
+func (b *Book) location(zone string) *time.Location {
+	if zone == "" {
+		if b.settings.DayLocation != nil {
+			return b.settings.DayLocation
+		}
+		return time.UTC
+	}
+	loc, err := time.LoadLocation(zone)
+	if err != nil {
+		if b.settings.DayLocation != nil {
+			return b.settings.DayLocation
+		}
+		return time.UTC
+	}
+	return loc
+}
+
+func civilUTC(t time.Time) time.Time {
+	y, m, d := t.Date()
+	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
 }
 
 func capMoney(on bool, dollars int64) *int64 {

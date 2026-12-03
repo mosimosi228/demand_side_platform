@@ -11,7 +11,7 @@ require (
 	github.com/golang-migrate/migrate/v4 v4.19.1
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.13.0
-	github.com/mosimosi228/kit v1.1.6
+	github.com/mosimosi228/kit v1.1.7
 	github.com/nats-io/nats.go v1.48.0
 	github.com/prebid/openrtb/v20 v20.3.0
 	golang.org/x/net v0.56.0

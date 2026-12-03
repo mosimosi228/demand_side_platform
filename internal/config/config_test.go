@@ -271,6 +271,36 @@ ctr:
 	}
 }
 
+func TestOAuthRedirectOptional(t *testing.T) {
+	p := writeCfg(t, `
+listen: 127.0.0.1:1
+postgres:
+  dsn: postgres://x
+iam:
+  oauth_redirect_uri: "http://127.0.0.1:5174/login/google"
+`+origins())
+	cfg, err := Load(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.IAM.OAuthRedirectURI != "http://127.0.0.1:5174/login/google" {
+		t.Fatalf("%q", cfg.IAM.OAuthRedirectURI)
+	}
+}
+
+func TestOAuthRedirectRejectsQuery(t *testing.T) {
+	p := writeCfg(t, `
+listen: 127.0.0.1:1
+postgres:
+  dsn: postgres://x
+iam:
+  oauth_redirect_uri: "http://127.0.0.1:5174/login/google?code=1"
+`+origins())
+	if _, err := Load(p); err == nil || !strings.Contains(err.Error(), "oauth_redirect_uri") {
+		t.Fatal(err)
+	}
+}
+
 func TestBudgetBadTTL(t *testing.T) {
 	p := writeCfg(t, `
 listen: 127.0.0.1:1

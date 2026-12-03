@@ -2,7 +2,7 @@
   <div>
     <PageHeader v-if="campaign" :kicker="FORMAT_LABEL[campaign.format]" :title="titleOf(campaign.title)" :subtitle="campaign.id">
       <StatusPill :status="campaign.status" />
-      <router-link :to="`/campaigns/${campaign.id}/creatives/new`" class="btn btn-primary">Креатив</router-link>
+      <router-link v-if="tab === 'creatives'" :to="`/campaigns/${campaign.id}/creatives/new`" class="btn btn-primary">+ Новый креатив</router-link>
       <button v-if="canRemove" class="btn btn-danger" @click="remove">Удалить</button>
     </PageHeader>
     <p v-else-if="loading" class="text-sm text-white/45">Загрузка…</p>
@@ -17,7 +17,11 @@
       </nav>
 
       <section v-if="tab === 'general'" class="space-y-6">
-        <form class="card grid gap-4" @submit.prevent="saveCampaign">
+        <form class="grid gap-4" @submit.prevent="saveCampaign">
+          <div class="flex justify-end">
+            <button class="btn btn-primary" :disabled="busy">Сохранить</button>
+          </div>
+          <div class="card grid gap-4">
           <Field label="Название">
             <input v-model="form.title" class="input" maxlength="255" :placeholder="titlePlaceholder" />
           </Field>
@@ -45,8 +49,6 @@
             <CategorySelect v-model="form.categories" />
             <p class="text-xs text-white/40">Если ничего не выбрать, кампания сохранится как «порно».</p>
           </Field>
-          <div class="flex justify-end">
-            <button class="btn btn-primary" :disabled="busy">Сохранить</button>
           </div>
         </form>
         <section class="grid gap-6 lg:grid-cols-2">
@@ -93,6 +95,7 @@
 
       <TargetBoard v-else-if="tab === 'targets'" :campaign-id="campaign.id" :format="campaign.format" :targets="targets" @changed="reloadTargets" />
       <LimitBoard v-else-if="tab === 'limits'" :campaign-id="campaign.id" :limits="limits" @changed="reloadLimits" />
+      <ScheduleBoard v-else-if="tab === 'schedule'" :campaign-id="campaign.id" />
       <ListBoard v-else-if="tab === 'lists'" :campaign-id="campaign.id" :rows="lists" :targets="targets" @changed="reloadLists" />
       <StatsBoard v-else-if="tab === 'stats'" :campaign-id="campaign.id" />
 
@@ -157,6 +160,7 @@ import Field from '@/components/Field.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import StatusPill from '@/components/StatusPill.vue'
 import LimitBoard from '@/components/campaign/LimitBoard.vue'
+import ScheduleBoard from '@/components/campaign/ScheduleBoard.vue'
 import ListBoard from '@/components/campaign/ListBoard.vue'
 import StatsBoard from '@/components/campaign/StatsBoard.vue'
 import TargetBoard from '@/components/campaign/TargetBoard.vue'
@@ -168,11 +172,12 @@ const campaign = ref<Campaign | null>(null)
 const loading = ref(true)
 const error = ref('')
 const busy = ref(false)
-const tab = ref<'general' | 'targets' | 'limits' | 'lists' | 'creatives' | 'stats'>('general')
+const tab = ref<'general' | 'targets' | 'limits' | 'schedule' | 'lists' | 'creatives' | 'stats'>('general')
 const tabs = [
   { id: 'general' as const, label: 'Общее' },
   { id: 'targets' as const, label: 'Таргеты' },
   { id: 'limits' as const, label: 'Лимиты' },
+  { id: 'schedule' as const, label: 'Расписание' },
   { id: 'lists' as const, label: 'Списки' },
   { id: 'creatives' as const, label: 'Креативы' },
   { id: 'stats' as const, label: 'Статистика' },

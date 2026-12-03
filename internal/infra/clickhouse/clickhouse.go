@@ -102,7 +102,7 @@ var insertSQL = `INSERT INTO stat_event (
 	site_id, country_id, os_id, device_model_id, device_lang_id,
 	isp_id, carrier_id, client_id, client_version_id,
 	device_type, is_ipv6, is_mobile,
-	format, auction_format, payment, spend_micros
+	format, auction_format, payment, spend_micros, event_time
 )`
 
 // Insert пишет батч в stat_event. Без соединения — no-op.
@@ -146,6 +146,7 @@ func (d *DB) Insert(batch []stat.Event) {
 			auctionFormatName(e.AuctionFormat),
 			paymentName(e.Payment),
 			e.SpendMicros,
+			eventAt(e.EventAt),
 		); err != nil {
 			slog.Error("stat insert row", slog.Any("err", err))
 			return
@@ -156,10 +157,20 @@ func (d *DB) Insert(batch []stat.Event) {
 	}
 }
 
-// Aggregate читает stat_daily. Нет CH или нет кампаний — [].
+func eventAt(t time.Time) time.Time {
+	if t.IsZero() {
+		return time.Unix(0, 0).UTC()
+	}
+	return t.UTC()
+}
+
+// Aggregate читает stat_daily или stat_hour. Нет CH или нет кампаний — [].
 func (d *DB) Aggregate(q stat.Query, campaignIDs []uuid.UUID) []stat.Row {
 	if d == nil || d.conn == nil || len(campaignIDs) == 0 {
 		return []stat.Row{}
+	}
+	if stat.SourceTable(q.GroupBy, q.From, q.Since) == "stat_hour" {
+		return d.aggregateHour(q, campaignIDs)
 	}
 	group, ok := groupExpr(q.GroupBy)
 	if !ok {
@@ -195,6 +206,71 @@ ORDER BY group_key`, group, where)
 		out = append(out, row)
 	}
 	return out
+}
+
+func (d *DB) aggregateHour(q stat.Query, campaignIDs []uuid.UUID) []stat.Row {
+	zone := q.Zone
+	if zone == "" || !domain.WholeHour(zone, time.Now().Year()) {
+		zone = "UTC"
+	}
+	expr := "formatDateTime(toTimeZone(hour_utc, ?), '%Y-%m-%d')"
+	if q.GroupBy == "hour" {
+		expr = "formatDateTime(toTimeZone(hour_utc, ?), '" + stat.HourGroupFormat + "')"
+	} else if q.GroupBy != "date" {
+		return []stat.Row{}
+	}
+	where, args := hourWhere(q, campaignIDs, zone)
+	sqlText := fmt.Sprintf(`
+SELECT %s AS group_key,
+	sum(bids) AS bids,
+	sum(nurls) AS nurls,
+	sum(impressions) AS impressions,
+	sum(clicks) AS clicks,
+	sum(spend_micros) AS spend_micros
+FROM stat_hour
+WHERE %s
+GROUP BY group_key
+ORDER BY group_key`, expr, where)
+	args = append([]any{zone}, args...)
+	return d.queryRows(sqlText, args)
+}
+
+func (d *DB) queryRows(sqlText string, args []any) []stat.Row {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	rows, err := d.conn.Query(ctx, sqlText, args...)
+	if err != nil {
+		slog.Error("stat aggregate", slog.Any("err", err))
+		return []stat.Row{}
+	}
+	defer rows.Close()
+	out := []stat.Row{}
+	for rows.Next() {
+		var row stat.Row
+		if err := rows.Scan(&row.GroupKey, &row.Bids, &row.Nurls, &row.Impressions, &row.Clicks, &row.SpendMicros); err != nil {
+			slog.Error("stat aggregate scan", slog.Any("err", err))
+			return []stat.Row{}
+		}
+		out = append(out, row)
+	}
+	return out
+}
+
+func hourWhere(q stat.Query, campaignIDs []uuid.UUID, zone string) (string, []any) {
+	q.From = time.Date(q.From.Year(), q.From.Month(), q.From.Day(), 0, 0, 0, 0, time.UTC)
+	q.To = time.Date(q.To.Year(), q.To.Month(), q.To.Day(), 0, 0, 0, 0, time.UTC)
+	cond := []string{
+		"toDate(toTimeZone(hour_utc, ?)) >= ?",
+		"toDate(toTimeZone(hour_utc, ?)) <= ?",
+		"campaign_id IN ?",
+	}
+	args := []any{zone, q.From, zone, q.To, campaignIDs}
+	where, rest := filterTail(q)
+	if where != "" {
+		cond = append(cond, where)
+		args = append(args, rest...)
+	}
+	return strings.Join(cond, " AND "), args
 }
 
 func groupExpr(groupBy string) (string, bool) {
@@ -251,6 +327,17 @@ func groupExpr(groupBy string) (string, bool) {
 func filterWhere(q stat.Query, campaignIDs []uuid.UUID) (string, []any) {
 	cond := []string{"event_date >= ?", "event_date <= ?", "campaign_id IN ?"}
 	args := []any{q.From, q.To, campaignIDs}
+	tail, rest := filterTail(q)
+	if tail != "" {
+		cond = append(cond, tail)
+		args = append(args, rest...)
+	}
+	return strings.Join(cond, " AND "), args
+}
+
+func filterTail(q stat.Query) (string, []any) {
+	var cond []string
+	var args []any
 	addUUID := func(col string, ids []uuid.UUID) {
 		if len(ids) == 0 {
 			return

@@ -1,7 +1,7 @@
 <template>
   <div>
     <PageHeader title="Аукционы" subtitle="Слот инвентаря: кампании соревнуются за показ.">
-      <router-link v-if="canCreate" to="/auctions/new" class="btn btn-primary">Новый аукцион</router-link>
+      <router-link v-if="canCreate" to="/auctions/new" class="btn btn-primary">+ Новый аукцион</router-link>
     </PageHeader>
     <DataTable ref="table" :client="api" data-url="/auctions" :columns="columns" :actions="actions" :filters-config="filters" row-key="id">
       <template #title="{ item }">

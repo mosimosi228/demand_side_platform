@@ -1,5 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { ensureMe, allowed, allowedAny } from '@/api/access'
+import { ensureMe, allowed, allowedAny, currentMe } from '@/api/access'
 import { session } from '@/api/session'
 
 const SOURCE_PERMISSIONS = ['source.create', 'source.update', 'source.delete']
@@ -8,7 +8,9 @@ const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: '/login', component: () => import('@/views/AuthView.vue'), meta: { public: true } },
+    { path: '/login/google', component: () => import('@/views/GoogleReturnView.vue'), meta: { public: true } },
     { path: '/register', component: () => import('@/views/AuthView.vue'), props: { register: true }, meta: { public: true } },
+    { path: '/email/confirm', component: () => import('@/views/EmailConfirmView.vue'), meta: { public: true } },
     {
       path: '/',
       component: () => import('@/layouts/AppLayout.vue'),
@@ -23,7 +25,11 @@ const router = createRouter({
         },
         { path: 'auctions/:id', component: () => import('@/views/AuctionDetailView.vue') },
         { path: 'campaigns', component: () => import('@/views/CampaignsView.vue') },
-        { path: 'campaigns/new', component: () => import('@/views/CampaignFormView.vue') },
+        {
+          path: 'campaigns/new',
+          component: () => import('@/views/CampaignFormView.vue'),
+          beforeEnter: () => (currentMe().value?.email_verified === true ? true : '/campaigns'),
+        },
         { path: 'campaigns/:id/edit', component: () => import('@/views/CampaignDetailView.vue') },
         { path: 'campaigns/:id', component: () => import('@/views/CampaignDetailView.vue') },
         { path: 'auction-test', component: () => import('@/views/AuctionTestView.vue'), meta: { permission: 'auction.test' } },
@@ -33,6 +39,7 @@ const router = createRouter({
         { path: 'sources', component: () => import('@/views/SourcesView.vue'), meta: { permissionsAny: SOURCE_PERMISSIONS } },
         { path: 'targets', component: () => import('@/views/TargetsView.vue'), meta: { permission: 'target_dictionary.access' } },
         { path: 'stats', component: () => import('@/views/StatsView.vue') },
+        { path: 'profile', component: () => import('@/views/ProfileView.vue') },
       ],
     },
   ],

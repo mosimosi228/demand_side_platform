@@ -1,8 +1,12 @@
 <template>
   <div>
     <PageHeader title="Кампании" subtitle="Объявления, ставка и кому их показывать.">
-      <router-link to="/campaigns/new" class="btn btn-primary">Новая кампания</router-link>
+      <router-link v-if="!unverified" to="/campaigns/new" class="btn btn-primary">+ Новая кампания</router-link>
     </PageHeader>
+    <section v-if="unverified" class="card mb-4 flex flex-wrap items-center justify-between gap-3">
+      <p class="text-sm text-white/70">Подтвердите почту, чтобы создать кампанию.</p>
+      <button class="btn btn-primary" type="button" :disabled="mailBusy" @click="sendMail">Отправить ещё раз</button>
+    </section>
     <DataTable v-if="ready" ref="table" :client="api" data-url="/campaigns" :columns="columns" :actions="actions" :filters-config="filters" row-key="id" row-clickable @row-click="open">
       <template #title="{ item }">
         <router-link :to="`/campaigns/${item.id}`" class="font-medium text-white hover:text-pink-200">
@@ -25,6 +29,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useToast } from 'vue-toast-notification'
+import { account } from '@/api/account'
 import { allowed, currentMe } from '@/api/access'
 import { api } from '@/api/client'
 import { demand } from '@/api/demand'
@@ -42,6 +47,18 @@ const table = ref<{ refresh: () => Promise<void> } | null>(null)
 const ready = ref(false)
 const people = ref<Person[]>([])
 const seeAll = computed(() => allowed('campaign.see_all'))
+const unverified = computed(() => currentMe().value?.email_verified !== true)
+const mailBusy = ref(false)
+
+async function sendMail() {
+  mailBusy.value = true
+  try {
+    await account.sendEmail()
+    toast.success('Письмо отправлено. После перехода по ссылке обновите страницу.', { position: 'top-right' })
+  } finally {
+    mailBusy.value = false
+  }
+}
 function open(item: Campaign) {
   router.push(`/campaigns/${item.id}`)
 }

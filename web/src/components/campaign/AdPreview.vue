@@ -97,7 +97,7 @@
             <p class="text-sm font-semibold leading-5">{{ nativeCard.title || 'Без заголовка' }}</p>
             <p v-if="nativeCard.description" class="text-sm leading-5 text-black/70">{{ nativeCard.description }}</p>
             <p v-if="nativeCard.extra" class="text-xs leading-4 text-black/45">{{ nativeCard.extra }}</p>
-            <span v-if="nativeCard.cta" class="text-on-accent inline-flex rounded-full bg-[#ff2d8a] px-3 py-1 text-xs font-medium">
+            <span v-if="nativeCard.cta" class="text-on-accent inline-flex rounded-full bg-primary px-3 py-1 text-xs font-medium">
               {{ nativeCard.cta }}
             </span>
           </div>

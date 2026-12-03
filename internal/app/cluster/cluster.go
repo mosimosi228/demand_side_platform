@@ -21,6 +21,8 @@ var catalogEntities = []string{
 	domain.EntityCampaign,
 	domain.EntityCampaignAuction,
 	domain.EntityCampaignLimit,
+	domain.EntityCampaignHours,
+	domain.EntityUserSettings,
 	domain.EntityCreative,
 	domain.EntityVideoCreativeSettings,
 	domain.EntityURLCreativeSettings,
@@ -75,7 +77,7 @@ func Apply(self string, msg kitevent.Message) {
 		reloadFilter(ctx)
 	case domain.EntityCampaignList:
 		reloadLists(ctx)
-	case domain.EntityCampaignLimit, domain.EntityCreative,
+	case domain.EntityCampaignLimit, domain.EntityCampaignHours, domain.EntityUserSettings, domain.EntityCreative,
 		domain.EntityVideoCreativeSettings, domain.EntityURLCreativeSettings,
 		domain.EntityDisplayCreativeSettings, domain.EntityNativeCreativeSettings,
 		domain.EntityNativeCreativeEventtracker, domain.EntityNativeAssetType,

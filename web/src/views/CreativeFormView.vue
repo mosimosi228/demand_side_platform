@@ -8,7 +8,11 @@
       <router-link :to="`/campaigns/${campaignId}`" class="btn btn-ghost">К кампании</router-link>
     </PageHeader>
     <p v-if="loading" class="text-sm text-white/45">Загрузка…</p>
-    <form v-else class="card grid gap-4" @submit.prevent="submit">
+    <form v-else class="grid gap-4" @submit.prevent="submit">
+      <div class="flex justify-end">
+        <button class="btn btn-primary" :disabled="busy || !format">{{ busy ? 'Сохранение…' : editing ? 'Сохранить' : '+ Создать' }}</button>
+      </div>
+      <div class="card grid gap-4">
       <div class="grid items-end gap-4 sm:grid-cols-2">
         <Field label="Статус" :hint="statusHint">
           <SelectField v-model="form.status" :options="statusFieldOptions" :allow-empty="false" :disabled="statusLocked" />
@@ -183,8 +187,6 @@
         />
       </template>
 
-      <div class="flex justify-end">
-        <button class="btn btn-primary" :disabled="busy || !format">{{ busy ? 'Сохранение…' : editing ? 'Сохранить' : 'Создать' }}</button>
       </div>
     </form>
   </div>

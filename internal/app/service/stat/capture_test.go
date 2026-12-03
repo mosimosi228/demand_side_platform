@@ -76,7 +76,7 @@ func TestOnBidPutsAndEmits(t *testing.T) {
 		User: &openrtb2.User{ID: "u-1"},
 	}, &openrtb2.BidResponse{SeatBid: []openrtb2.SeatBid{{Bid: []openrtb2.Bid{{ID: "b1", ImpID: "i1", CID: camp.String(), CrID: cr.String(), Price: 2}}}}})
 	snap, ok := mem.Get("b1")
-	if !ok || snap.UserID != "u-1" || snap.CampaignID != camp {
+	if !ok || snap.UserID != "u-1" || snap.CampaignID != camp || snap.EventAt.IsZero() || snap.EventAt.Location() != time.UTC {
 		t.Fatalf("%+v ok %v", snap, ok)
 	}
 	buf.Flush()

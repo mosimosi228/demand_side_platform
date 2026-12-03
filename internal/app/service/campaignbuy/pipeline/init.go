@@ -5,4 +5,5 @@ func init() {
 	Add(HasCreatives)
 	Add(HasAuction)
 	Add(ClearsMinBid)
+	Add(WithinSchedule)
 }
