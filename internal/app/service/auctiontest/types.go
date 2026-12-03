@@ -80,6 +80,7 @@ type Winner struct {
 	ID          uuid.UUID             `json:"id"`
 	Title       string                `json:"title"`
 	CPM         float64               `json:"cpm"`
+	BidCPM      float64               `json:"bid_cpm"`
 	CreativeID  uuid.UUID             `json:"creative_id"`
 	Price       float64               `json:"price"`
 	BidResponse *openrtb2.BidResponse `json:"bid_response"`

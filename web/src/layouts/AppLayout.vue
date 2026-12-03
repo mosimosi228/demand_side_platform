@@ -1,5 +1,5 @@
 <template>
-  <div class="flex min-h-dvh bg-page">
+  <div class="flex min-h-dvh">
     <div v-if="menuOpen" class="fixed inset-0 z-40 bg-black/60 lg:hidden" @click="menuOpen = false"></div>
     <aside
       class="shell-side fixed inset-y-0 left-0 z-50 flex w-60 flex-col px-3 py-5 transition-[transform,width] duration-200 lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0"

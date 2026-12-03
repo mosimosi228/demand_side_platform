@@ -13,6 +13,7 @@ import (
 	campaignlimithandler "ad-network/demand/internal/app/service/campaignlimit/handler"
 	"ad-network/demand/internal/app/service/campaignlist"
 	campaignlisthandler "ad-network/demand/internal/app/service/campaignlist/handler"
+	"ad-network/demand/internal/app/service/campaignprice"
 	campaigntargethandler "ad-network/demand/internal/app/service/campaigntarget/handler"
 	creativehandler "ad-network/demand/internal/app/service/creative/handler"
 	"ad-network/demand/internal/app/service/ctr"
@@ -72,6 +73,9 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	infracache.Init()
 
 	if err = campaignlist.Reload(ctx); err != nil {
+		return err
+	}
+	if err = campaignprice.Reload(ctx); err != nil {
 		return err
 	}
 	if err = campaignstore.Reload(ctx); err != nil {

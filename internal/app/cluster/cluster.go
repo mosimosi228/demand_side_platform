@@ -7,6 +7,7 @@ import (
 
 	"ad-network/demand/internal/app/service/auction/campaignstore"
 	"ad-network/demand/internal/app/service/campaignlist"
+	"ad-network/demand/internal/app/service/campaignprice"
 	"ad-network/demand/internal/app/service/targetfilter/bitmap"
 	"ad-network/demand/internal/domain"
 	infracache "ad-network/demand/internal/infra/cache"
@@ -33,6 +34,7 @@ var catalogEntities = []string{
 	domain.EntityNativeCreativeAsset,
 	domain.EntityCampaignTarget,
 	domain.EntityCampaignList,
+	domain.EntityCampaignPrice,
 	domain.EntitySource,
 }
 
@@ -77,6 +79,8 @@ func Apply(self string, msg kitevent.Message) {
 		reloadFilter(ctx)
 	case domain.EntityCampaignList:
 		reloadLists(ctx)
+	case domain.EntityCampaignPrice:
+		reloadPrices(ctx)
 	case domain.EntityCampaignLimit, domain.EntityCampaignHours, domain.EntityUserSettings, domain.EntityCreative,
 		domain.EntityVideoCreativeSettings, domain.EntityURLCreativeSettings,
 		domain.EntityDisplayCreativeSettings, domain.EntityNativeCreativeSettings,
@@ -91,6 +95,7 @@ func ReloadAll() {
 	ctx := context.Background()
 	reloadStore(ctx)
 	reloadLists(ctx)
+	reloadPrices(ctx)
 	reloadFilter(ctx)
 	infracache.InvalidateAll()
 }
@@ -104,6 +109,12 @@ func reloadStore(ctx context.Context) {
 func reloadLists(ctx context.Context) {
 	if err := campaignlist.Reload(ctx); err != nil {
 		slog.Error("cluster campaignlist reload", slog.Any("err", err))
+	}
+}
+
+func reloadPrices(ctx context.Context) {
+	if err := campaignprice.Reload(ctx); err != nil {
+		slog.Error("cluster campaignprice reload", slog.Any("err", err))
 	}
 }
 

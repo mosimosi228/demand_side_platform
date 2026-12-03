@@ -1,5 +1,5 @@
 <template>
-  <div class="relative flex min-h-dvh items-center justify-center bg-page px-4 py-8">
+  <div class="relative flex min-h-dvh items-center justify-center px-4 py-8">
     <ThemeToggle class="absolute right-4 top-4" />
     <div class="sheet sheet-glass w-full max-w-md rounded-3xl p-6 sm:p-8">
       <BrandLockup class="mb-6" />

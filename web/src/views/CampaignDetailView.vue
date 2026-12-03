@@ -42,7 +42,8 @@
               <SelectField v-model="form.creative_rotation_type" :options="rotationOptions" :allow-empty="false" />
             </Field>
             <Field label="Ставка (CPM, $)" hint="Кампании ниже max(floor аукциона, bidfloor) не участвуют. Побеждает максимальный CPM.">
-              <input v-model.number="form.cpm" class="input" type="number" min="0" step="0.001" required />
+              <input v-model.number="form.cpm" class="input" type="number" min="0.001" step="0.001" required />
+              <p v-if="cpmError" class="mt-1.5 text-sm text-red-300">{{ cpmError }}</p>
             </Field>
           </div>
           <Field label="О чём реклама">
@@ -97,6 +98,7 @@
       <LimitBoard v-else-if="tab === 'limits'" :campaign-id="campaign.id" :limits="limits" @changed="reloadLimits" />
       <ScheduleBoard v-else-if="tab === 'schedule'" :campaign-id="campaign.id" />
       <ListBoard v-else-if="tab === 'lists'" :campaign-id="campaign.id" :rows="lists" :targets="targets" @changed="reloadLists" />
+      <PriceBoard v-else-if="tab === 'prices'" :campaign-id="campaign.id" />
       <StatsBoard v-else-if="tab === 'stats'" :campaign-id="campaign.id" />
 
       <DataTable
@@ -143,6 +145,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
+import axios from 'axios'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from 'vue-toast-notification'
 import { LinkIcon } from '@heroicons/vue/24/outline'
@@ -162,6 +165,7 @@ import StatusPill from '@/components/StatusPill.vue'
 import LimitBoard from '@/components/campaign/LimitBoard.vue'
 import ScheduleBoard from '@/components/campaign/ScheduleBoard.vue'
 import ListBoard from '@/components/campaign/ListBoard.vue'
+import PriceBoard from '@/components/campaign/PriceBoard.vue'
 import StatsBoard from '@/components/campaign/StatsBoard.vue'
 import TargetBoard from '@/components/campaign/TargetBoard.vue'
 
@@ -172,16 +176,18 @@ const campaign = ref<Campaign | null>(null)
 const loading = ref(true)
 const error = ref('')
 const busy = ref(false)
-const tab = ref<'general' | 'targets' | 'limits' | 'schedule' | 'lists' | 'creatives' | 'stats'>('general')
+const tab = ref<'general' | 'targets' | 'limits' | 'schedule' | 'lists' | 'prices' | 'creatives' | 'stats'>('general')
 const tabs = [
   { id: 'general' as const, label: 'Общее' },
   { id: 'targets' as const, label: 'Таргеты' },
   { id: 'limits' as const, label: 'Лимиты' },
   { id: 'schedule' as const, label: 'Расписание' },
   { id: 'lists' as const, label: 'Списки' },
+  { id: 'prices' as const, label: 'Индивидуальные ставки' },
   { id: 'creatives' as const, label: 'Креативы' },
   { id: 'stats' as const, label: 'Статистика' },
 ]
+const cpmError = ref('')
 const links = ref<CampaignAuction[]>([])
 const auctions = ref<Auction[]>([])
 const limits = ref<CampaignLimit[]>([])
@@ -287,8 +293,21 @@ watch(() => form.owner_id, (ownerId) => {
   void loadOwned(ownerId)
 })
 
+function saveError(err: unknown) {
+  if (axios.isAxiosError(err)) {
+    const data = err.response?.data as { error?: string } | undefined
+    if (data?.error) return data.error
+  }
+  return 'Не удалось сохранить кампанию.'
+}
+
 async function saveCampaign() {
   if (!campaign.value) return
+  cpmError.value = ''
+  if (!Number.isFinite(form.cpm) || form.cpm <= 0) {
+    cpmError.value = 'Ставка должна быть больше нуля.'
+    return
+  }
   busy.value = true
   try {
     campaign.value = await demand.campaigns.update(campaign.value.id, {
@@ -298,12 +317,14 @@ async function saveCampaign() {
       payment_model: form.payment_model,
       ...(canAssign.value ? { owner_id: form.owner_id } : {}),
       creative_rotation_type: form.creative_rotation_type,
-      cpm: Number.isFinite(form.cpm) && form.cpm >= 0 ? form.cpm : 0,
+      cpm: form.cpm,
       categories: form.categories,
     })
     fillForm(campaign.value)
     links.value = await demand.links.byCampaign(campaign.value.id)
     toast.success('Кампания сохранена', { position: 'top-right' })
+  } catch (err) {
+    cpmError.value = saveError(err)
   } finally {
     busy.value = false
   }

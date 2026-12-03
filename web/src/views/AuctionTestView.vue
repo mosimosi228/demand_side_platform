@@ -155,16 +155,16 @@
               <router-link :to="`/campaigns/${result.winner.id}`" class="hover:text-pink-200">{{ titleOf(result.winner.title) }}</router-link>
             </p>
             <div class="flex flex-wrap items-baseline gap-4 text-sm text-white/80">
-              <span>CPM {{ money(result.winner.cpm) }}</span>
+              <span>{{ bidRate(result.winner) }}</span>
               <span v-if="winnerChance != null" class="font-semibold text-pink-200">шанс {{ percent(winnerChance) }}</span>
               <span>
-                цена в ответе {{ money(winningBid.price ?? result.winner.price) }}
+                ставка (CPM, $) в ответе {{ money(winningBid.price ?? result.winner.price) }}
                 <template v-if="result.auction.is_fixed_price"> · фикс. floor {{ money(result.auction.floor_price) }}</template>
               </span>
               <span v-if="result.winner.creative_id" class="font-mono">креатив {{ result.winner.creative_id }}</span>
             </div>
             <p v-if="result.auction.is_fixed_price" class="text-xs text-white/45">
-              У аукциона включена фиксированная цена: в OpenRTB Bid.Price уходит floor, а не CPM кампании. У кампаний, прошедших порог, шансы равные.
+              У аукциона включена фиксированная ставка (CPM, $): в ответе уходит floor, а не ставка (CPM, $) кампании. У кампаний, прошедших порог, шансы равные.
             </p>
             <AdPreview :format="result.auction.format" :bid="winningBid" />
           </template>
@@ -203,7 +203,7 @@
 
       <section class="card space-y-4">
         <h2 class="font-display text-xl">Шансы кампаний</h2>
-        <p v-if="result.auction.is_fixed_price" class="text-sm text-white/45">На фиксированной цене шансы равные среди тех, кто прошёл floor.</p>
+        <p v-if="result.auction.is_fixed_price" class="text-sm text-white/45">На фиксированной ставке (CPM, $) шансы равные среди тех, кто прошёл floor.</p>
         <p v-else class="text-sm text-white/45">Вес — доля CPM среди тех, кто прошёл floor. Кто платит больше, выпадает чаще.</p>
         <ul v-if="chanceRows.length" class="space-y-3">
           <li v-for="item in chanceRows" :key="item.bit_id" class="space-y-1">
@@ -211,7 +211,7 @@
               <router-link :to="`/campaigns/${item.campaign_id}`" class="hover:text-pink-200">{{ titleOf(item.title) }}</router-link>
               <span class="font-mono text-base font-semibold text-pink-200">{{ percent(item.chance) }}</span>
             </div>
-            <p class="text-xs text-white/45">CPM {{ money(item.cpm) }}</p>
+            <p class="text-xs text-white/45">{{ bidRate(item) }}</p>
             <div class="h-1.5 overflow-hidden rounded-full bg-white/10">
               <div class="h-full rounded-full bg-pink-400" :style="{ width: percent(item.chance) }" />
             </div>
@@ -233,14 +233,14 @@
               <li v-for="item in step.chances" :key="`${step.code}-chance-${item.bit_id}`" class="flex items-center justify-between gap-3 px-3 py-2 text-sm">
                 <router-link v-if="item.campaign_id" :to="`/campaigns/${item.campaign_id}`" class="hover:text-pink-200">{{ titleOf(item.title) }}</router-link>
                 <span v-else>{{ titleOf(item.title) }}</span>
-                <span class="shrink-0 font-mono text-base font-semibold text-pink-200">{{ percent(item.chance) }}</span>
+                <span class="shrink-0 text-right text-sm text-white/70">{{ bidRate(item) }} · <span class="font-mono text-base font-semibold text-pink-200">{{ percent(item.chance) }}</span></span>
               </li>
             </ul>
             <ul v-if="step.dropped?.length && !step.chances?.length" class="mt-2 space-y-1 text-xs text-white/65">
               <li v-for="drop in step.dropped" :key="`${step.code}-${drop.bit_id}`">
                 <router-link v-if="drop.campaign_id" :to="`/campaigns/${drop.campaign_id}`" class="text-pink-200 hover:text-white">{{ titleOf(drop.title) }}</router-link>
                 <span v-else>{{ titleOf(drop.title) }}</span>
-                <span class="text-white/40"> · {{ money(drop.cpm) }}</span>
+                <span class="text-white/40"> · {{ bidRate(drop) }}</span>
                 — {{ drop.reason }}
               </li>
             </ul>
@@ -254,7 +254,7 @@
           <ul v-if="result.passed_campaigns?.length" class="space-y-2 text-sm">
             <li v-for="item in result.passed_campaigns" :key="item.bit_id" class="flex justify-between gap-3">
               <router-link :to="`/campaigns/${item.campaign_id}`" class="hover:text-pink-200">{{ titleOf(item.title) }}</router-link>
-              <span class="text-white/55">{{ money(item.cpm) }}<template v-if="chanceOf(item.bit_id) != null"> · {{ percent(chanceOf(item.bit_id)!) }}</template></span>
+              <span class="text-white/55">{{ bidRate(item) }}<template v-if="chanceOf(item.bit_id) != null"> · {{ percent(chanceOf(item.bit_id)!) }}</template></span>
             </li>
           </ul>
           <EmptyNote v-else>Никто не дошёл до выбора победителя.</EmptyNote>
@@ -500,6 +500,13 @@ function chanceOf(bitId: number): number | null {
 
 function percent(share: number): string {
   return `${(share * 100).toFixed(1)}%`
+}
+
+function bidRate(item: { cpm?: number; bid_cpm?: number }) {
+  const card = Number(item.cpm)
+  const bid = item.bid_cpm
+  if (bid == null || !Number.isFinite(Number(bid)) || Number(bid) === card) return money(card)
+  return `${money(bid)} · CPM ${money(card)}`
 }
 
 function stepClass(step: AuctionTestStep) {

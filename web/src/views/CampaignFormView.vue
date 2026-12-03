@@ -28,7 +28,8 @@
           <SelectField v-model="form.creative_rotation_type" :options="rotationOptions" :allow-empty="false" />
         </Field>
         <Field label="Ставка (CPM, $)" hint="Кампании ниже max(floor аукциона, bidfloor) не участвуют. Побеждает максимальный CPM.">
-          <input v-model.number="form.cpm" class="input" type="number" min="0" step="0.001" required />
+          <input v-model.number="form.cpm" class="input" type="number" min="0.001" step="0.001" required />
+          <p v-if="cpmError" class="mt-1.5 text-sm text-red-300">{{ cpmError }}</p>
         </Field>
       </div>
       <Field label="Категории">
@@ -41,6 +42,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
+import axios from 'axios'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from 'vue-toast-notification'
 import { allowed, currentMe } from '@/api/access'
@@ -56,6 +58,7 @@ const route = useRoute()
 const router = useRouter()
 const toast = useToast()
 const busy = ref(false)
+const cpmError = ref('')
 const people = ref<Person[]>([])
 const savedStatus = ref<Status>('moderated')
 const editing = computed(() => route.name == null && Boolean(route.params.id) && route.path.endsWith('/edit'))
@@ -94,12 +97,25 @@ const body = () => ({
   status: form.status,
   payment_model: form.payment_model,
   creative_rotation_type: form.creative_rotation_type,
-  cpm: Number.isFinite(form.cpm) && form.cpm >= 0 ? form.cpm : 0,
+  cpm: form.cpm,
   categories: form.categories,
   ...(canAssign.value ? { owner_id: form.owner_id } : {}),
 })
 
+function saveError(err: unknown) {
+  if (axios.isAxiosError(err)) {
+    const data = err.response?.data as { error?: string } | undefined
+    if (data?.error) return data.error
+  }
+  return 'Не удалось сохранить кампанию.'
+}
+
 async function submit() {
+  cpmError.value = ''
+  if (!Number.isFinite(form.cpm) || form.cpm <= 0) {
+    cpmError.value = 'Ставка должна быть больше нуля.'
+    return
+  }
   busy.value = true
   try {
     if (editing.value) {
@@ -112,6 +128,8 @@ async function submit() {
     const row = await demand.campaigns.create(body())
     toast.success('Кампания создана', { position: 'top-right' })
     router.push(`/campaigns/${row.id}`)
+  } catch (err) {
+    cpmError.value = saveError(err)
   } finally {
     busy.value = false
   }

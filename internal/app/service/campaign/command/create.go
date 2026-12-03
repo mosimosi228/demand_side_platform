@@ -27,7 +27,7 @@ type CreateInput struct {
 
 // Create сохраняет кампанию и возвращает строку.
 func Create(ctx context.Context, in CreateInput) (*mapping.Campaign, error) {
-	if in.OwnerID == uuid.Nil || in.CPM < 0 || !in.Format.Valid() || !in.Status.Valid() || !in.PaymentModel.Valid() || !in.CreativeRotationType.Valid() {
+	if in.OwnerID == uuid.Nil || in.CPM <= 0 || !in.Format.Valid() || !in.Status.Valid() || !in.PaymentModel.Valid() || !in.CreativeRotationType.Valid() {
 		return nil, fmt.Errorf("%w: campaign enum", domain.ErrValidation)
 	}
 	res, err := bus.Submit(ctx, eventbus.Message{

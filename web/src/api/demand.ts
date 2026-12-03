@@ -5,6 +5,7 @@ import type {
   BudgetSnapshot,
   BuyCheck,
   Campaign,
+  CampaignPrice,
   CampaignSchedule,
   CampaignAuction,
   CampaignLimit,
@@ -91,6 +92,9 @@ export const demand = {
     schedule: (id: string) => api.get<CampaignSchedule>(`/campaigns/${id}/schedule`).then((r) => r.data),
     saveSchedule: (id: string, hours: string) =>
       api.put<CampaignSchedule>(`/campaigns/${id}/schedule`, { hours }).then((r) => r.data),
+    prices: (id: string) => api.get<CampaignPrice[] | null>(`/campaigns/${id}/prices`).then((r) => r.data ?? []),
+    savePrices: (id: string, rows: CampaignPrice[]) =>
+      api.put<CampaignPrice[] | null>(`/campaigns/${id}/prices`, { rows }).then((r) => r.data ?? []),
   },
   profile: {
     get: () => api.get<ProfileSettings>('/profile').then((r) => r.data),

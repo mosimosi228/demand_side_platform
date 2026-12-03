@@ -28,6 +28,7 @@ func FilterCPM(ctx context.Context, displayAuction *Auction) error {
 	minFloor := bid.MinFloor(displayAuction.Auction, displayAuction.BidRequest.Imp[0])
 	kept := make([]Candidate, 0, len(displayAuction.Candidates))
 	for _, item := range displayAuction.Candidates {
+		item.Campaign = bid.StampRequestPrice(tr, displayAuction.Auction, item.Campaign, displayAuction.BidRequest)
 		if bid.DropBelowFloor(tr, item.Campaign.BitID, item.Campaign.CPM, minFloor) {
 			continue
 		}

@@ -37,6 +37,7 @@ type Querier interface {
 	CreateCampaignAuction(ctx context.Context, arg CreateCampaignAuctionParams) (*CampaignsAuction, error)
 	CreateCampaignLimit(ctx context.Context, arg CreateCampaignLimitParams) (*CampaignLimit, error)
 	CreateCampaignList(ctx context.Context, arg CreateCampaignListParams) (*CampaignList, error)
+	CreateCampaignPrice(ctx context.Context, arg CreateCampaignPriceParams) (*CreateCampaignPriceRow, error)
 	CreateCampaignTarget(ctx context.Context, arg CreateCampaignTargetParams) (*CampaignTarget, error)
 	CreateCreative(ctx context.Context, arg CreateCreativeParams) (*CampaignsCreative, error)
 	CreateDisplayCreativeSettings(ctx context.Context, arg CreateDisplayCreativeSettingsParams) (*DisplayCreativeSetting, error)
@@ -55,6 +56,7 @@ type Querier interface {
 	DeleteCampaignLimit(ctx context.Context, id uuid.UUID) (int64, error)
 	DeleteCampaignList(ctx context.Context, arg DeleteCampaignListParams) (int64, error)
 	DeleteCampaignListsByTypeValue(ctx context.Context, arg DeleteCampaignListsByTypeValueParams) error
+	DeleteCampaignPricesByCampaign(ctx context.Context, campaignID uuid.UUID) error
 	DeleteCampaignTarget(ctx context.Context, arg DeleteCampaignTargetParams) (int64, error)
 	DeleteCreative(ctx context.Context, id uuid.UUID) (int64, error)
 	DeleteDisplayCreativeSettings(ctx context.Context, creativeID uuid.UUID) (int64, error)
@@ -136,6 +138,8 @@ type Querier interface {
 	ListCampaignLists(ctx context.Context) ([]*ListCampaignListsRow, error)
 	ListCampaignListsByCampaign(ctx context.Context, campaignID uuid.UUID) ([]*CampaignList, error)
 	ListCampaignOwnerIDsByAuction(ctx context.Context, auctionID uuid.UUID) ([]*uuid.UUID, error)
+	ListCampaignPrices(ctx context.Context) ([]*ListCampaignPricesRow, error)
+	ListCampaignPricesByCampaign(ctx context.Context, campaignID uuid.UUID) ([]*ListCampaignPricesByCampaignRow, error)
 	ListCampaignTargets(ctx context.Context) ([]*ListCampaignTargetsRow, error)
 	ListCampaignTargetsByCampaign(ctx context.Context, campaignID uuid.UUID) ([]*CampaignTarget, error)
 	ListCampaigns(ctx context.Context, arg ListCampaignsParams) ([]*Campaign, error)

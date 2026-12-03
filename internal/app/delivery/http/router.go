@@ -99,6 +99,8 @@ func apiV1() http.Handler {
 			r.Get("/campaigns/{id}/budget", handler.GetCampaignBudget)
 			r.Get("/campaigns/{id}/schedule", handler.GetCampaignSchedule)
 			r.Put("/campaigns/{id}/schedule", handler.PutCampaignSchedule)
+			r.Get("/campaigns/{id}/prices", handler.GetCampaignPrices)
+			r.Put("/campaigns/{id}/prices", handler.PutCampaignPrices)
 			r.Get("/profile", handler.GetProfile)
 			r.Put("/profile", handler.PutProfile)
 			r.Get("/stats", handler.GetStats)

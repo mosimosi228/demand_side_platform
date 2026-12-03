@@ -38,7 +38,7 @@
         </Field>
           <label class="flex items-end gap-2 pb-2 text-sm text-white/80">
             <input v-model="form.is_fixed_price" class="chk" type="checkbox" />
-            Фиксированная цена
+            Фиксированная ставка (CPM, $)
           </label>
           <label class="flex items-end gap-2 pb-2 text-sm text-white/80">
             <input v-model="form.is_private" class="chk" type="checkbox" />

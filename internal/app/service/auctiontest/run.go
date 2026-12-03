@@ -123,6 +123,7 @@ func winnerOf(campaignID uuid.UUID, creativeID *uuid.UUID, passed []trace.Campai
 		if item.CampaignID == campaignID {
 			w.Title = item.Title
 			w.CPM = item.CPM
+			w.BidCPM = item.BidCPM
 			break
 		}
 	}

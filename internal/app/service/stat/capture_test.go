@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"ad-network/demand/internal/app/bus"
+	"ad-network/demand/internal/app/service/auction/campaignstore"
 	"ad-network/demand/internal/app/service/auction/trace"
 	"ad-network/demand/internal/app/service/budget"
 	"ad-network/demand/internal/domain"
@@ -82,6 +83,43 @@ func TestOnBidPutsAndEmits(t *testing.T) {
 	buf.Flush()
 	if len(sink.items) != 1 || sink.items[0].Kind != KindBid || sink.items[0].SpendMicros != 0 {
 		t.Fatalf("%+v", sink.items)
+	}
+}
+
+func TestOnBidSpendFollowsBidPrice(t *testing.T) {
+	local := eventbuslocal.Open(eventbuslocal.Options{})
+	t.Cleanup(func() { _ = local.Close() })
+	bus.Set(local)
+	t.Cleanup(func() { bus.Set(nil) })
+	mem := NewMemory(time.Minute)
+	buf := NewBuffer(&recSink{}, 10, 10)
+	look := &Lookup{Local: mem}
+	local.RegisterFanout(domain.EntityStat, Handler(look, buf))
+	withRuntime(t, look, buf)
+	camp := uuid.MustParse("11111111-1111-1111-1111-111111111111")
+	cr := uuid.MustParse("22222222-2222-2222-2222-222222222222")
+	campaignstore.Replace(map[uint32]domain.Campaign{
+		1: {BitID: 1, ID: camp, CPM: 0.1, Payment: domain.PaymentPerShow},
+	})
+	t.Cleanup(func() { campaignstore.Replace(nil) })
+
+	send := func(id string, price float64) BidDto {
+		t.Helper()
+		OnBid(context.Background(), domain.Auction{ID: uuid.New(), Format: domain.FormatDisplay, Payment: domain.PaymentPerShow}, &openrtb2.BidRequest{
+			ID:  id,
+			Imp: []openrtb2.Imp{{ID: "i1"}},
+		}, &openrtb2.BidResponse{SeatBid: []openrtb2.SeatBid{{Bid: []openrtb2.Bid{{ID: id, ImpID: "i1", CID: camp.String(), CrID: cr.String(), Price: price}}}}})
+		snap, ok := mem.Get(id)
+		if !ok {
+			t.Fatalf("missing %s", id)
+		}
+		return snap
+	}
+	if got := send("tiny", 0.0004); got.SpendMicros != 0 {
+		t.Fatalf("tiny %d", got.SpendMicros)
+	}
+	if got := send("zero", 0); got.SpendMicros != budget.Micros(0.1) {
+		t.Fatalf("zero %d", got.SpendMicros)
 	}
 }
 

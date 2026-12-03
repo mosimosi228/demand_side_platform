@@ -852,6 +852,16 @@ type CampaignList struct {
 	Value      string           `json:"value"`
 }
 
+type CampaignPrice struct {
+	ID         uuid.UUID `json:"id"`
+	CampaignID uuid.UUID `json:"campaign_id"`
+	SiteID     string    `json:"site_id"`
+	SpotID     string    `json:"spot_id"`
+	Price      float64   `json:"price"`
+	CreatedAt  time.Time `json:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at"`
+}
+
 type CampaignTarget struct {
 	CampaignID uuid.UUID `json:"campaign_id"`
 	Dimension  string    `json:"dimension"`

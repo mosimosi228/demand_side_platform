@@ -19,6 +19,7 @@ type CampaignRef struct {
 	CampaignID uuid.UUID `json:"campaign_id"`
 	Title      string    `json:"title"`
 	CPM        float64   `json:"cpm"`
+	BidCPM     float64   `json:"bid_cpm"`
 }
 
 // Chance — вероятность выпадения кампании после порога CPM.
@@ -66,6 +67,7 @@ type Collector struct {
 	pendingReason    string
 	pendingDropped   []DroppedCampaign
 	pendingChances   []Chance
+	bidCPM           map[uint32]float64
 }
 
 // New создаёт коллектор трассировки. targetBitID может быть 0 для теста аукциона с несколькими кампаниями.
@@ -148,9 +150,31 @@ func (c *Collector) Drop(bitID uint32, reason string) {
 		reason = "Кампания отсеяна"
 	}
 	c.pendingDropped = append(c.pendingDropped, DroppedCampaign{
-		CampaignRef: RefOf(bitID),
+		CampaignRef: c.withBid(RefOf(bitID)),
 		Reason:      reason,
 	})
+}
+
+// NoteBid запоминает ставку запроса, с которой кампания вошла в порог и розыгрыш.
+func (c *Collector) NoteBid(bitID uint32, price float64) {
+	if c == nil {
+		return
+	}
+	if c.bidCPM == nil {
+		c.bidCPM = map[uint32]float64{}
+	}
+	c.bidCPM[bitID] = price
+}
+
+func (c *Collector) withBid(ref CampaignRef) CampaignRef {
+	if c != nil && c.bidCPM != nil {
+		if price, ok := c.bidCPM[ref.BitID]; ok {
+			ref.BidCPM = price
+			return ref
+		}
+	}
+	ref.BidCPM = ref.CPM
+	return ref
 }
 
 // DropAll записывает каждый бит как выбывший на текущем шаге.
@@ -191,7 +215,7 @@ func (c *Collector) SetPassed(bits []uint32) {
 	}
 	passed := make([]CampaignRef, 0, len(bits))
 	for _, bitID := range bits {
-		passed = append(passed, RefOf(bitID))
+		passed = append(passed, c.withBid(RefOf(bitID)))
 	}
 	c.Passed = passed
 }
@@ -200,6 +224,9 @@ func (c *Collector) SetPassed(bits []uint32) {
 func (c *Collector) SetChances(chances []Chance) {
 	if c == nil {
 		return
+	}
+	for i := range chances {
+		chances[i].CampaignRef = c.withBid(chances[i].CampaignRef)
 	}
 	c.Chances = chances
 	c.pendingChances = chances

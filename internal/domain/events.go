@@ -64,6 +64,7 @@ const (
 	EntityNativeCreativeAsset        = "native_creative_asset"
 	EntityCampaignTarget             = "campaign_target"
 	EntityCampaignList               = "campaign_list"
+	EntityCampaignPrice              = "campaign_price"
 	EntitySource                     = "source"
 	EntityStat                       = "stat"
 

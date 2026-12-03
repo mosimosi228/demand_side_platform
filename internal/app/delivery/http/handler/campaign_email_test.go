@@ -13,7 +13,7 @@ import (
 )
 
 func TestCreateCampaignRequiresVerifiedEmail(t *testing.T) {
-	body := `{"format":"display","status":"moderated","payment_model":"per_show","creative_rotation_type":"weight","cpm":0}`
+	body := `{"format":"display","status":"moderated","payment_model":"per_show","creative_rotation_type":"weight","cpm":1}`
 	unverified := campaignRequest(t, body, false)
 	rr := httptest.NewRecorder()
 	CreateCampaign(rr, unverified)

@@ -107,6 +107,12 @@ export interface CampaignList {
   value: string
 }
 
+export interface CampaignPrice {
+  site_id: string
+  spot_id: string
+  price: number
+}
+
 export interface CampaignTarget {
   campaign_id: string
   dimension: string
@@ -275,6 +281,7 @@ export interface AuctionTestCampaignRef {
   campaign_id: string
   title: string
   cpm: number
+  bid_cpm?: number
 }
 
 export interface AuctionTestChance extends AuctionTestCampaignRef {
@@ -313,6 +320,7 @@ export interface AuctionTestWinner {
   id: string
   title: string
   cpm: number
+  bid_cpm?: number
   creative_id: string
   price: number
   bid_response: OpenRTBBidResponse | null

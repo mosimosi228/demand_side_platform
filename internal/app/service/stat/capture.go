@@ -46,7 +46,7 @@ func snapshotOf(ctx context.Context, rt *Runtime, auction domain.Auction, req *o
 		if camp.Payment != 0 {
 			payment = camp.Payment
 		}
-		if spend == 0 {
+		if bid.Price <= 0 {
 			spend = budget.Micros(camp.CPM)
 		}
 	}
