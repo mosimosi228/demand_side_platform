@@ -1,6 +1,6 @@
 <template>
   <div class="flex min-h-dvh">
-    <div v-if="menuOpen" class="fixed inset-0 z-40 bg-black/60 lg:hidden" @click="menuOpen = false"></div>
+    <div v-if="menuOpen" class="nav-scrim fixed inset-0 z-40 bg-black/60 lg:hidden" @click="menuOpen = false"></div>
     <aside
       class="shell-side fixed inset-y-0 left-0 z-50 flex w-60 flex-col px-3 py-5 transition-[transform,width] duration-200 lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0"
       :class="[menuOpen ? 'translate-x-0' : '-translate-x-full', compact ? 'nav-compact' : '']"
@@ -50,36 +50,74 @@
     </aside>
     <div class="app-shell flex min-h-dvh min-w-0 flex-1 flex-col">
       <header
-        class="shell-bar sticky top-0 z-30 flex flex-wrap items-center gap-3 px-4 py-3"
+        class="shell-bar app-header sticky top-0 z-30 px-4 py-3"
         :style="{ paddingTop: 'calc(0.75rem + env(safe-area-inset-top, 0px))' }"
       >
-        <button type="button" class="btn btn-ghost btn-icon nav-open" aria-label="Меню" @click="menuOpen = true">
-          <Bars3Icon class="h-5 w-5" />
-        </button>
-        <p class="font-mono text-sm text-white/80">{{ clock }}</p>
-        <ThemeToggle />
-        <BrandLockup class="lg:hidden" to="/" />
-        <div class="ml-auto flex min-w-0 items-center justify-end">
-          <router-link v-if="me" to="/profile" class="flex min-w-0 items-center gap-2">
-            <span class="min-w-0 text-right">
-              <p v-if="me.username" class="truncate text-sm text-white/80">{{ me.username }}</p>
-              <p class="truncate text-xs text-white/55">{{ me.email }}</p>
-            </span>
-            <Avatar :name="me.username || me.email" />
-          </router-link>
+        <div class="app-header__mobile">
+          <div class="app-header__top">
+            <BrandLockup to="/" />
+            <ThemeToggle />
+          </div>
+          <p class="app-header__clock">{{ clock }}</p>
+        </div>
+        <div class="app-header__desktop">
+          <p class="font-mono text-sm text-white/80">{{ clock }}</p>
+          <ThemeToggle />
+          <div class="ml-auto flex min-w-0 items-center justify-end">
+            <router-link v-if="me" to="/profile" class="flex min-w-0 items-center gap-2">
+              <span class="min-w-0 text-right">
+                <p v-if="me.username" class="truncate text-sm text-white/80">{{ me.username }}</p>
+                <p class="truncate text-xs text-white/55">{{ me.email }}</p>
+              </span>
+              <Avatar :name="me.username || me.email" />
+            </router-link>
+          </div>
         </div>
       </header>
-      <main class="flex-1 px-4 py-4 sm:px-8 sm:py-6" :style="{ paddingBottom: 'calc(1.5rem + env(safe-area-inset-bottom, 0px))' }">
+      <main class="app-main flex-1 px-4 py-4 sm:px-8 sm:py-6">
         <router-view />
       </main>
+      <nav class="app-dock lg:hidden" aria-label="Разделы">
+        <div ref="dockEl" class="app-dock__scroll">
+        <template v-for="item in dockItems" :key="item.key">
+          <router-link
+            v-if="item.to"
+            :to="item.to"
+            class="app-dock__item"
+            :class="{ 'is-active': isActive(item.to) }"
+            :title="item.title || item.label"
+          >
+            <Avatar v-if="item.avatar" size="sm" :name="me?.username || me?.email" />
+            <component :is="item.icon" v-else class="h-5 w-5 shrink-0" />
+            <span class="app-dock__label">{{ item.label }}</span>
+          </router-link>
+          <a
+            v-else-if="item.href"
+            class="app-dock__item"
+            :href="item.href"
+            target="_blank"
+            rel="noreferrer"
+            :title="item.title || item.label"
+          >
+            <component :is="item.icon" class="h-5 w-5 shrink-0" />
+            <span class="app-dock__label">{{ item.label }}</span>
+          </a>
+          <button v-else type="button" class="app-dock__item" :title="item.title || item.label" @click="logout">
+            <component :is="item.icon" class="h-5 w-5 shrink-0" />
+            <span class="app-dock__label">{{ item.label }}</span>
+          </button>
+        </template>
+        </div>
+      </nav>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowRightOnRectangleIcon, Bars3Icon, BeakerIcon, ChartBarIcon, ChatBubbleLeftEllipsisIcon, GlobeAltIcon, MegaphoneIcon, RectangleStackIcon, TagIcon, XMarkIcon } from '@heroicons/vue/24/solid'
+import { ArrowRightOnRectangleIcon, BeakerIcon, ChartBarIcon, ChatBubbleLeftEllipsisIcon, GlobeAltIcon, MegaphoneIcon, RectangleStackIcon, TagIcon, XMarkIcon } from '@heroicons/vue/24/solid'
+import type { Component } from 'vue'
 import Avatar from '@/components/Avatar.vue'
 import ThemeToggle from '@/components/ThemeToggle.vue'
 import BrandLockup from '@/components/BrandLockup.vue'
@@ -94,6 +132,11 @@ const route = useRoute()
 const router = useRouter()
 const menuOpen = ref(false)
 const compact = ref(localStorage.getItem('dsp-nav-compact') === '1')
+const dockEl = ref<HTMLElement | null>(null)
+
+function showActiveDock() {
+  dockEl.value?.querySelector('.is-active')?.scrollIntoView({ inline: 'start', block: 'nearest', behavior: 'smooth' })
+}
 
 function toggleCompact() {
   compact.value = !compact.value
@@ -117,6 +160,8 @@ onMounted(async () => {
   timer = window.setInterval(() => {
     now.value = new Date()
   }, 1000)
+  await nextTick()
+  showActiveDock()
   try {
     const profile = await demand.profile.get()
     setProfileZone(profile.timezone)
@@ -157,10 +202,43 @@ const items = computed(() => {
   return list
 })
 
+type DockItem = {
+  key: string
+  label: string
+  title?: string
+  icon?: Component
+  avatar?: boolean
+  to?: string
+  href?: string
+}
+
+const dockItems = computed<DockItem[]>(() => {
+  const list: DockItem[] = items.value.map((item) => ({
+    key: item.to,
+    label: item.label,
+    icon: item.icon,
+    to: item.to,
+  }))
+  list.push({ key: 'profile', label: 'Профиль', avatar: true, to: '/profile' })
+  if (managerLink) {
+    list.push({
+      key: 'manager',
+      label: managerName,
+      title: `${managerName} @${managerTelegram}`,
+      icon: ChatBubbleLeftEllipsisIcon,
+      href: managerLink,
+    })
+  }
+  list.push({ key: 'logout', label: 'Выйти', icon: ArrowRightOnRectangleIcon })
+  return list
+})
+
 watch(
   () => route.path,
-  () => {
+  async () => {
     menuOpen.value = false
+    await nextTick()
+    showActiveDock()
   },
 )
 
@@ -199,5 +277,117 @@ function isActive(to: string) {
     padding-left: 0;
     padding-right: 0;
   }
+}
+@media (max-width: 1023px) {
+  .shell-side,
+  .nav-open,
+  .nav-scrim {
+    display: none !important;
+  }
+}
+.app-header__mobile,
+.app-header__top {
+  display: flex;
+  width: 100%;
+}
+.app-header__mobile {
+  flex-direction: column;
+  gap: 0.2rem;
+}
+.app-header__top {
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2.5rem;
+}
+.app-header__clock {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  line-height: 1;
+  color: color-mix(in oklab, var(--color-fg) 80%, transparent);
+}
+.app-header__desktop {
+  display: none;
+  width: 100%;
+  align-items: center;
+  gap: 0.75rem;
+}
+@media (min-width: 1024px) {
+  .app-header__mobile {
+    display: none;
+  }
+  .app-header__desktop {
+    display: flex;
+  }
+}
+.app-main {
+  padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+}
+@media (max-width: 1023px) {
+  .app-main {
+    padding-bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+.app-dock {
+  position: fixed;
+  z-index: 35;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  overflow: visible;
+  border-top: 1px solid var(--plane-line);
+  background: color-mix(in oklab, var(--color-page) 72%, transparent);
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.2);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.2);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.app-dock__scroll {
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x;
+  scrollbar-width: none;
+  background: transparent;
+}
+.app-dock__scroll::-webkit-scrollbar {
+  display: none;
+}
+.app-dock__item {
+  display: flex;
+  width: 25%;
+  height: 4.25rem;
+  flex: 0 0 25%;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  box-sizing: border-box;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  padding: 0.35rem 0.55rem;
+  border: 0;
+  background: transparent;
+  color: color-mix(in oklab, var(--color-fg) 62%, transparent);
+  font: inherit;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.app-dock__item.is-active {
+  color: var(--color-primary);
+}
+.app-dock__item:active {
+  transform: scale(0.96);
+}
+.app-dock__label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.65rem;
+  font-weight: 600;
+  line-height: 1.1;
 }
 </style>

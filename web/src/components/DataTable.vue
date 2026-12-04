@@ -654,7 +654,7 @@
               <div v-if="subrowEnabled" class="flex my-2">
                 <button
                     type="button"
-                    class="btn ui-btn-submit btn-xs w-full btn-square"
+                    class="btn btn-primary btn-xs w-full"
                     :aria-expanded="isSubrowExpanded(item)"
                     :aria-label="t('table.toggleSubrow', 'Развернуть')"
                     @click.stop="toggleSubrow(item)"
@@ -3012,21 +3012,21 @@ defineExpose({ refresh, buildFilterParams, applyExternalFilters, removeExternalF
 .dt-toolbar-row {
   overflow: visible;
   position: relative;
-  z-index: 40;
+  z-index: 1;
 }
 .dt-control {
   --dt-h: 2.5rem; /* h-10 */
   position: relative;
-  z-index: 30;
+  z-index: 1;
   overflow: visible;
 }
 .dt-control--refresh {
-  z-index: 50;
+  z-index: 2;
   overflow: visible !important;
 }
 .dt-control:has(.multiselect--active),
 .dt-control--refresh:has(.multiselect--active) {
-  z-index: 80;
+  z-index: 3;
 }
 .dt-refresh-select.multiselect,
 .dt-control .dt-refresh-select.multiselect {
@@ -3130,6 +3130,79 @@ defineExpose({ refresh, buildFilterParams, applyExternalFilters, removeExternalF
   font-size: 0.75rem;
   border-radius: 0.75rem;
 }
+@media (max-width: 767.98px) {
+  .dsp-dt .dt-toolbar-row {
+    min-width: 0;
+  }
+  .dsp-dt .dt-control > span {
+    flex-shrink: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .dsp-dt .dt-toolbar .btn {
+    overflow: hidden;
+    padding-inline: 0.45rem;
+  }
+  .dsp-dt .dt-toolbar .btn > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .dsp-dt .dt-refresh-pick {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+  .dsp-dt .dt-refresh-native {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding-inline: 0.4rem;
+  }
+  .dsp-dt .join {
+    display: flex;
+    width: 100%;
+    max-width: 100%;
+  }
+  .dsp-dt .join > .btn {
+    display: block;
+    flex: 1 1 auto;
+    min-width: max-content;
+    overflow: visible;
+    text-align: center;
+    padding-inline: 0.85rem;
+    white-space: nowrap;
+  }
+  .dsp-dt .join > input,
+  .dsp-dt .join > .input {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+  }
+  .dsp-dt .join > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .dsp-dt .dt-load-more .btn {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: center;
+    padding-inline: 0.85rem;
+  }
+  .dsp-dt .dt-mini {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    text-align: center;
+  }
+}
 .dsp-dt .btn-xs {
   min-height: 1.75rem;
   padding: 0.2rem 0.55rem;
@@ -3206,7 +3279,14 @@ defineExpose({ refresh, buildFilterParams, applyExternalFilters, removeExternalF
   position: relative;
   display: flex;
   align-items: stretch;
-  min-width: 6.5rem;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+@media (min-width: 768px) {
+  .dsp-dt .dt-refresh-pick {
+    min-width: 6.5rem;
+    flex: none;
+  }
 }
 .dsp-dt .dt-refresh-native {
   height: 100%;
@@ -3225,7 +3305,7 @@ defineExpose({ refresh, buildFilterParams, applyExternalFilters, removeExternalF
   position: absolute;
   top: calc(100% + 6px);
   right: 0;
-  z-index: 40;
+  z-index: 4;
   min-width: 100%;
   padding: 0.25rem;
   border-radius: 0.75rem;
