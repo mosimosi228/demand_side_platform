@@ -17,6 +17,23 @@ import (
 	"github.com/google/uuid"
 )
 
+var walletLoss = func(id string) {}
+var walletShow = func(id string, user, campaign uuid.UUID, payment domain.Payment, micros int64) {}
+var walletClick = func(id string, user, campaign uuid.UUID, payment domain.Payment, micros int64) {}
+
+// UseWallet подключает журнал кошелька. Формулы баланса остаются в модуле.
+func UseWallet(loss func(id string), show, click func(id string, user, campaign uuid.UUID, payment domain.Payment, micros int64)) {
+	if loss != nil {
+		walletLoss = loss
+	}
+	if show != nil {
+		walletShow = show
+	}
+	if click != nil {
+		walletClick = click
+	}
+}
+
 var hopTimeout = 2 * time.Second
 
 // runAfter уносит работу с владельцем с ответа клиенту. Тесты вызывают сразу.
@@ -156,12 +173,15 @@ func applyLocal(kind, id string, dto stat.BidDto) {
 		stat.Notice(stat.KindNurl, key)
 	case "loss":
 		b.Release(key)
+		walletLoss(id)
 	case "show":
 		b.CommitShow(key)
 		stat.Notice(stat.KindShow, key)
+		walletShow(id, ownerOf(dto), dto.CampaignID, dto.Payment, dto.SpendMicros)
 	case "click":
 		b.CommitClick(key)
 		stat.Notice(stat.KindClick, key)
+		walletClick(id, ownerOf(dto), dto.CampaignID, dto.Payment, dto.SpendMicros)
 	case "direct":
 		pay := dto.Payment
 		if p := b.OpenHold(key).Payment; p != 0 {
@@ -170,11 +190,20 @@ func applyLocal(kind, id string, dto stat.BidDto) {
 		if pay == domain.PaymentPerShow {
 			b.CommitShow(key)
 			stat.Notice(stat.KindShow, key)
+			walletShow(id, ownerOf(dto), dto.CampaignID, pay, dto.SpendMicros)
 			return
 		}
 		b.CommitClick(key)
 		stat.Notice(stat.KindClick, key)
+		walletClick(id, ownerOf(dto), dto.CampaignID, pay, dto.SpendMicros)
 	}
+}
+
+func ownerOf(dto stat.BidDto) uuid.UUID {
+	if c, ok := campaignstore.ByID(dto.CampaignID); ok {
+		return c.OwnerID
+	}
+	return uuid.Nil
 }
 
 func writeInternal(w http.ResponseWriter, r *http.Request, kind string) {

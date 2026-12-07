@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"ad-network/demand/internal/app/service/auction/trace"
 	"ad-network/demand/internal/app/service/budget"
 	"ad-network/demand/internal/domain"
 	"github.com/google/uuid"
@@ -298,5 +299,91 @@ func TestFixedPriceQuote(t *testing.T) {
 	q := budget.QuoteOf(c, price)
 	if q.Money != budget.Micros(1.5) {
 		t.Fatalf("floor %d", q.Money)
+	}
+}
+
+func restoreWallet(t *testing.T) {
+	t.Helper()
+	prevReserve := walletReserve
+	prevRelease := walletRelease
+	t.Cleanup(func() {
+		walletReserve = prevReserve
+		walletRelease = prevRelease
+	})
+}
+
+func clickCamp() domain.Campaign {
+	return domain.Campaign{
+		BitID:   3,
+		ID:      uuid.New(),
+		OwnerID: uuid.New(),
+		Status:  domain.StatusActive,
+		Format:  domain.FormatDisplay,
+		Payment: domain.PaymentPerClick,
+		CPM:     3,
+		Limits:  domain.Limits{ClickDay: 1, Set: domain.LimitClickDay},
+	}
+}
+
+func TestPickFundedReleasesLimitWhenWalletRefuses(t *testing.T) {
+	restoreWallet(t)
+	book := budget.New(budget.Defaults(), budget.NewMemory())
+	c := clickCamp()
+	book.PutFree(c, 0, 0, 1)
+	budget.Set(book)
+	t.Cleanup(func() { budget.Set(nil) })
+	var released []string
+	walletReserve = func(uuid.UUID, uuid.UUID, string, domain.Payment, int64) bool { return false }
+	walletRelease = func(id string) { released = append(released, id) }
+	a := domain.Auction{Status: domain.StatusActive, Format: domain.FormatDisplay, Payment: domain.PaymentPerClick}
+	if idx, _ := PickFundedCampaign(nil, a, []domain.Campaign{c}); idx != -1 {
+		t.Fatal("won without money")
+	}
+	if len(released) == 0 {
+		t.Fatal("wallet release")
+	}
+	walletReserve = func(user, campaign uuid.UUID, bidID string, payment domain.Payment, micros int64) bool {
+		if micros != budget.Micros(3) {
+			t.Fatalf("micros %d", micros)
+		}
+		return true
+	}
+	if idx, id := PickFundedCampaign(nil, a, []domain.Campaign{c}); idx != 0 || id == "" {
+		t.Fatalf("limit was not returned idx %d id %s", idx, id)
+	}
+}
+
+func TestPickFundedKeepsWalletReserve(t *testing.T) {
+	restoreWallet(t)
+	book := budget.New(budget.Defaults(), budget.NewMemory())
+	c := clickCamp()
+	book.PutFree(c, 0, 0, 1)
+	budget.Set(book)
+	t.Cleanup(func() { budget.Set(nil) })
+	walletReserve = func(uuid.UUID, uuid.UUID, string, domain.Payment, int64) bool { return true }
+	a := domain.Auction{Status: domain.StatusActive, Format: domain.FormatDisplay, Payment: domain.PaymentPerClick}
+	if idx, id := PickFundedCampaign(nil, a, []domain.Campaign{c}); idx != 0 || id == "" {
+		t.Fatal("first bid")
+	}
+	if idx, _ := PickFundedCampaign(nil, a, []domain.Campaign{c}); idx != -1 {
+		t.Fatal("second bid should stay on the limit hold")
+	}
+}
+
+func TestPickFundedTraceNamesMissingMoney(t *testing.T) {
+	restoreWallet(t)
+	book := budget.New(budget.Defaults(), budget.NewMemory())
+	c := clickCamp()
+	book.PutFree(c, 0, 0, 1)
+	budget.Set(book)
+	t.Cleanup(func() { budget.Set(nil) })
+	walletReserve = func(uuid.UUID, uuid.UUID, string, domain.Payment, int64) bool { return false }
+	tr := trace.New(c.BitID, c.ID)
+	a := domain.Auction{Status: domain.StatusActive, Format: domain.FormatDisplay, Payment: domain.PaymentPerClick}
+	if idx, _ := PickFundedCampaign(tr, a, []domain.Campaign{c}); idx != -1 {
+		t.Fatal("won")
+	}
+	if tr.TakeReason() != reasonNoMoney {
+		t.Fatal("reason")
 	}
 }

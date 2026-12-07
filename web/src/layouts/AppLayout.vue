@@ -63,7 +63,16 @@
         <div class="app-header__desktop">
           <p class="font-mono text-sm text-white/80">{{ clock }}</p>
           <ThemeToggle />
-          <div class="ml-auto flex min-w-0 items-center justify-end">
+          <div class="ml-auto flex min-w-0 items-center justify-end gap-4">
+            <router-link
+              v-if="ownTotal !== null"
+              to="/balance"
+              class="flex items-baseline gap-2"
+              title="Свободно и зарезервировано под ставки"
+            >
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-white/45">Баланс</span>
+              <span class="font-mono text-sm text-white">{{ money(ownTotal) }}</span>
+            </router-link>
             <router-link v-if="me" to="/profile" class="flex min-w-0 items-center gap-2">
               <span class="min-w-0 text-right">
                 <p v-if="me.username" class="truncate text-sm text-white/80">{{ me.username }}</p>
@@ -116,7 +125,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowRightOnRectangleIcon, BeakerIcon, ChartBarIcon, ChatBubbleLeftEllipsisIcon, GlobeAltIcon, MegaphoneIcon, RectangleStackIcon, TagIcon, XMarkIcon } from '@heroicons/vue/24/solid'
+import { ArrowRightOnRectangleIcon, BanknotesIcon, BeakerIcon, ChartBarIcon, ChatBubbleLeftEllipsisIcon, GlobeAltIcon, MegaphoneIcon, RectangleStackIcon, TagIcon, WalletIcon, XMarkIcon } from '@heroicons/vue/24/solid'
 import type { Component } from 'vue'
 import Avatar from '@/components/Avatar.vue'
 import ThemeToggle from '@/components/ThemeToggle.vue'
@@ -126,6 +135,8 @@ import { api } from '@/api/client'
 import { demand } from '@/api/demand'
 import { clearSession, session } from '@/api/session'
 import { managerLink, managerName, managerTelegram } from '@/brand'
+import { money } from '@/catalog'
+import { clearOwnBalance, ownTotal, refreshOwnBalance } from '@/ownBalance'
 import { clockLabel, profileZone, setProfileZone } from '@/profile'
 
 const route = useRoute()
@@ -155,6 +166,7 @@ const me = currentMe()
 const now = ref(new Date())
 const clock = computed(() => clockLabel(profileZone.value, now.value))
 let timer = 0
+let balanceTimer = 0
 
 onMounted(async () => {
   timer = window.setInterval(() => {
@@ -168,10 +180,15 @@ onMounted(async () => {
   } catch {
     setProfileZone('Europe/Moscow')
   }
+  await refreshOwnBalance()
+  balanceTimer = window.setInterval(() => {
+    void refreshOwnBalance()
+  }, 15000)
 })
 
 onUnmounted(() => {
   window.clearInterval(timer)
+  window.clearInterval(balanceTimer)
 })
 
 async function logout() {
@@ -181,6 +198,7 @@ async function logout() {
   }
   clearSession()
   forgetMe()
+  clearOwnBalance()
   await router.push('/login')
 }
 
@@ -189,7 +207,11 @@ const items = computed(() => {
     { to: '/', label: 'Аукционы', icon: RectangleStackIcon },
     { to: '/campaigns', label: 'Кампании', icon: MegaphoneIcon },
     { to: '/stats', label: 'Статистика', icon: ChartBarIcon },
+    { to: '/balance', label: 'Баланс', icon: WalletIcon },
   ]
+  if (allowed('finance.full_access')) {
+    list.push({ to: '/finance', label: 'Финансы', icon: BanknotesIcon })
+  }
   if (allowedAny('source.create', 'source.update', 'source.delete')) {
     list.push({ to: '/sources', label: 'Источники', icon: GlobeAltIcon })
   }

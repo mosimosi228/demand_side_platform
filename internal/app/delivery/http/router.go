@@ -3,6 +3,7 @@ package http
 import (
 	"ad-network/demand/internal/app/delivery/http/handler"
 	"ad-network/demand/internal/app/delivery/http/mws"
+	finance "ad-network/demand/modules/finance/adapter"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/httplog/v3"
@@ -167,6 +168,8 @@ func apiV1() http.Handler {
 			r.Get("/native-asset-types", handler.ListNativeAssetTypes)
 			r.Put("/native-asset-types/{id}", handler.UpdateNativeAssetType)
 			r.Delete("/native-asset-types/{id}", handler.DeleteNativeAssetType)
+
+			finance.Mount(r)
 
 			r.Post("/native-assets", handler.CreateNativeAsset)
 			r.Get("/native-assets", handler.ListNativeAssets)

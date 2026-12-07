@@ -16,6 +16,11 @@ type iamPerson struct {
 	Username string `json:"username"`
 }
 
+// userListAllowed пускает список людей для владельца кампании и для финансов.
+func userListAllowed(seeAll, updateAll, auctionUpdate, finance bool) bool {
+	return seeAll || updateAll || auctionUpdate || finance
+}
+
 // ListUsers возвращает активных людей организации IAM для поля владельца.
 func ListUsers(w http.ResponseWriter, r *http.Request) {
 	seeAll, ok := permit(w, r, "campaign.see_all")
@@ -30,7 +35,11 @@ func ListUsers(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !seeAll && !updateAll && !auctionUpdate {
+	finance, ok := permit(w, r, "finance.full_access")
+	if !ok {
+		return
+	}
+	if !userListAllowed(seeAll, updateAll, auctionUpdate, finance) {
 		answer.Err(w, r, errForbidden("users"))
 		return
 	}

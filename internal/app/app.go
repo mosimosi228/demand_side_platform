@@ -5,8 +5,10 @@ import (
 	"ad-network/demand/internal/app/cluster"
 	httpdelivery "ad-network/demand/internal/app/delivery/http"
 	"ad-network/demand/internal/app/delivery/http/handler"
+	auctionbid "ad-network/demand/internal/app/service/auction/bid"
 	"ad-network/demand/internal/app/service/auction/campaignstore"
 	auctionhandler "ad-network/demand/internal/app/service/auction/handler"
+	"ad-network/demand/internal/app/service/auctiontest"
 	"ad-network/demand/internal/app/service/budget"
 	campaignhandler "ad-network/demand/internal/app/service/campaign/handler"
 	campaignauctionhandler "ad-network/demand/internal/app/service/campaignauction/handler"
@@ -33,8 +35,10 @@ import (
 	"ad-network/demand/internal/infra/clickhouse"
 	"ad-network/demand/internal/infra/db"
 	nsevent "ad-network/demand/internal/infra/eventbus"
+	finance "ad-network/demand/modules/finance/adapter"
 	"context"
 	"errors"
+	"github.com/google/uuid"
 	"github.com/mosimosi228/kit/eventbuslocal"
 	"github.com/mosimosi228/kit/iam"
 	"github.com/mosimosi228/kit/postgres"
@@ -42,6 +46,18 @@ import (
 	"net/http"
 	"time"
 )
+
+func noteShow(id string, user, campaign uuid.UUID, payment domain.Payment, micros int64) {
+	if err := finance.CommitShow(id, user, campaign, payment, micros); err != nil {
+		slog.Error("finance show", "err", err, "bid", id)
+	}
+}
+
+func noteClick(id string, user, campaign uuid.UUID, payment domain.Payment, micros int64) {
+	if err := finance.CommitClick(id, user, campaign, payment, micros); err != nil {
+		slog.Error("finance click", "err", err, "bid", id)
+	}
+}
 
 // Run проверяет миграции, затем отдаёт HTTP, пока ctx не отменён.
 func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
@@ -70,6 +86,19 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 
 	defer pool.Close()
 	db.Set(pool)
+
+	if err = finance.RequireMigrated(cfg.Postgres.DSN); err != nil {
+		return err
+	}
+	fin, err := finance.Open(ctx, pool, "modules/finance/config.yaml", cfg.NATS.Name)
+	if err != nil {
+		return err
+	}
+	defer fin.Close(context.Background())
+	auctionbid.UseWallet(finance.Reserve, finance.Release)
+	handler.UseWallet(finance.Release, noteShow, noteClick)
+	auctiontest.UseWallet(finance.Release)
+	auctiontest.UseFund(finance.Ensure)
 	infracache.Init()
 
 	if err = campaignlist.Reload(ctx); err != nil {

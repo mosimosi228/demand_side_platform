@@ -39,6 +39,8 @@ const router = createRouter({
         { path: 'sources', component: () => import('@/views/SourcesView.vue'), meta: { permissionsAny: SOURCE_PERMISSIONS } },
         { path: 'targets', component: () => import('@/views/TargetsView.vue'), meta: { permission: 'target_dictionary.access' } },
         { path: 'stats', component: () => import('@/views/StatsView.vue') },
+        { path: 'balance', component: () => import('@/views/BalanceView.vue') },
+        { path: 'finance', component: () => import('@/views/FinanceView.vue'), meta: { permission: 'finance.full_access' } },
         { path: 'profile', component: () => import('@/views/ProfileView.vue') },
       ],
     },

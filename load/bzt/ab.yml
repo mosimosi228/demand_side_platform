@@ -9,7 +9,7 @@
 settings:
   env:
     DSP_URL: http://127.0.0.1:2211
-    AUCTION_ID: ""
+    AUCTION_ID: "a29db42a-85dd-4e0c-9ede-e93e6f8ff394"
 
 execution:
   - executor: jmeter

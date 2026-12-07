@@ -22,6 +22,7 @@ import type {
   NativeSettings,
   Page,
   Person,
+  FinanceBalance,
   ProfileSettings,
   Source,
   StatsPage,
@@ -221,6 +222,14 @@ export const demand = {
   stats: {
     list: (params: Record<string, string | number | undefined> = {}) =>
       api.get<StatsPage>('/stats', { params }).then((r) => r.data),
+  },
+  finance: {
+    balance: () => api.get<FinanceBalance>('/finance/balance').then((r) => r.data),
+    userBalance: (id: string) => api.get<FinanceBalance>(`/finance/users/${id}/balance`).then((r) => r.data),
+    credit: (id: string, body: { amount: string; idempotency_key: string; comment?: string }) =>
+      api.post<FinanceBalance>(`/finance/users/${id}/credit`, body).then((r) => r.data),
+    debit: (id: string, body: { amount: string; idempotency_key: string; comment?: string }) =>
+      api.post<FinanceBalance>(`/finance/users/${id}/debit`, body).then((r) => r.data),
   },
 }
 

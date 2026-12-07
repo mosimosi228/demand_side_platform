@@ -6,4 +6,5 @@ func init() {
 	Add(HasAuction)
 	Add(ClearsMinBid)
 	Add(WithinSchedule)
+	Add(HasBalance)
 }

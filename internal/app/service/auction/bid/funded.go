@@ -8,6 +8,26 @@ import (
 	"github.com/prebid/openrtb/v20/openrtb2"
 )
 
+const reasonNoMoney = "На счету не хватило денег"
+
+// walletReserve — проверка кошелька. Пока процесс её не подставил, ставка не режется.
+var walletReserve = func(user, campaign uuid.UUID, bidID string, payment domain.Payment, micros int64) bool {
+	return true
+}
+
+// walletRelease снимает резерв, если ставка не заняла лимит.
+var walletRelease = func(bidID string) {}
+
+// UseWallet подключает кошелёк процесса. Логика денег остаётся в модуле.
+func UseWallet(reserve func(user, campaign uuid.UUID, bidID string, payment domain.Payment, micros int64) bool, release func(bidID string)) {
+	if reserve != nil {
+		walletReserve = reserve
+	}
+	if release != nil {
+		walletRelease = release
+	}
+}
+
 // PickFunded выбирает индекс с весом CPM среди тех, у кого Take прошёл.
 // Пустой список — -1.
 func PickFunded(cpms []float64, take func(i int) bool) int {
@@ -52,6 +72,7 @@ func PickFundedCampaign(tr *trace.Collector, auction domain.Auction, campaigns [
 		bits[i] = c.BitID
 	}
 	bidID := ""
+	moneyMiss := false
 	idx := PickFunded(cpms, func(i int) bool {
 		price := BidPriceOf(auction, campaigns[i].CPM)
 		if price <= 0 {
@@ -61,12 +82,26 @@ func PickFundedCampaign(tr *trace.Collector, auction domain.Auction, campaigns [
 		if !budget.Take(budget.Key{ID: id}, budget.QuoteOf(campaigns[i], price)) {
 			return false
 		}
+		micros := budget.Micros(price)
+		if !walletReserve(campaigns[i].OwnerID, campaigns[i].ID, id, campaigns[i].Payment, micros) {
+			budget.Release(budget.Key{ID: id})
+			walletRelease(id)
+			moneyMiss = true
+			if tr != nil {
+				tr.Drop(campaigns[i].BitID, reasonNoMoney)
+			}
+			return false
+		}
 		bidID = id
 		return true
 	})
 	if idx < 0 {
 		if tr != nil {
-			tr.SetReason("Ни у одной кампании не хватило лимита")
+			if moneyMiss {
+				tr.SetReason(reasonNoMoney)
+			} else {
+				tr.SetReason("Ни у одной кампании не хватило лимита")
+			}
 		}
 		return -1, ""
 	}

@@ -5,12 +5,79 @@ import (
 	"time"
 
 	"ad-network/demand/internal/app/service/auction"
+	"ad-network/demand/internal/app/service/auction/bid"
 	"ad-network/demand/internal/app/service/auction/campaignstore"
+	"ad-network/demand/internal/app/service/auction/load"
 	"ad-network/demand/internal/app/service/auction/trace"
 	"ad-network/demand/internal/app/service/budget"
+	"ad-network/demand/internal/domain"
+	"ad-network/demand/internal/infra/cache"
 	"github.com/google/uuid"
 	"github.com/prebid/openrtb/v20/openrtb2"
 )
+
+// releaseReserve снимает резерв кошелька после теста. Журнал тест не пишет.
+var releaseReserve = func(id string) {}
+
+// fundPurse забирает порцию на цену ставки до прогона. На боевом bid path пусто.
+var fundPurse = func(context.Context, uuid.UUID, int64) error { return nil }
+
+// UseWallet подключает снятие резерва. Пока кошелёк не подставлен, вызов пустой.
+func UseWallet(release func(id string)) {
+	if release != nil {
+		releaseReserve = release
+	}
+}
+
+// UseFund подключает добор порции перед тестом аукциона.
+func UseFund(fund func(context.Context, uuid.UUID, int64) error) {
+	if fund != nil {
+		fundPurse = fund
+	}
+}
+
+func releaseFinance(resp *openrtb2.BidResponse) {
+	if resp == nil {
+		return
+	}
+	for i := range resp.SeatBid {
+		for j := range resp.SeatBid[i].Bid {
+			if resp.SeatBid[i].Bid[j].ID != "" {
+				releaseReserve(resp.SeatBid[i].Bid[j].ID)
+			}
+		}
+	}
+}
+
+// primePurses добирает порцию на цену ставки до прогона теста.
+// Боевой bid path сюда не заходит: там порцию забирает фоновый тик.
+func primePurses(ctx context.Context, auctionID uuid.UUID, req *openrtb2.BidRequest) {
+	auc, err := cache.Auction(auctionID, func() (domain.Auction, error) {
+		return load.Auction(ctx, auctionID)
+	})
+	if err != nil {
+		return
+	}
+	need := map[uuid.UUID]int64{}
+	for _, bit := range auc.CampaignBits {
+		camp, ok := campaignstore.Get(bit)
+		if !ok || camp.OwnerID == uuid.Nil {
+			continue
+		}
+		stamped := bid.StampRequestPrice(nil, auc, camp, req)
+		price := bid.BidPriceOf(auc, stamped.CPM)
+		if price <= 0 {
+			price = stamped.CPM
+		}
+		micros := budget.Micros(price)
+		if micros > need[camp.OwnerID] {
+			need[camp.OwnerID] = micros
+		}
+	}
+	for user, micros := range need {
+		_ = fundPurse(ctx, user, micros)
+	}
+}
 
 // Run собирает внутренний BidRequest и вызывает auction.Run с read-only трассировкой нескольких кампаний.
 // Заполненный params.BidRequest идёт как тело запроса, поля Params в него не подмешиваются.
@@ -26,10 +93,12 @@ func Run(ctx context.Context, auctionID uuid.UUID, params Params) (Result, error
 		return Result{}, err
 	}
 	applyPublicSecure(&built.Request)
+	primePurses(ctx, auctionID, &built.Request)
 
 	collector := trace.New(0, uuid.Nil)
 	start := time.Now()
 	resp, err := auction.Run(trace.With(ctx, collector), auctionID, &built.Request)
+	releaseFinance(resp)
 	elapsed := float64(time.Since(start).Microseconds()) / 1000.0
 	if err != nil {
 		return Result{}, err

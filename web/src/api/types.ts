@@ -61,6 +61,27 @@ export interface Person {
   username: string
 }
 
+export interface FinanceBalance {
+  free: string
+  leased: string
+  balance: string
+}
+
+export interface FinanceLine {
+  campaign_id: string
+  amount: string
+}
+
+export interface FinanceTx {
+  id: string
+  kind: string
+  amount: string
+  comment: string
+  created_at: string
+  window_start?: string
+  campaigns: FinanceLine[]
+}
+
 export interface CampaignSchedule {
   hours: string
   timezone: string
