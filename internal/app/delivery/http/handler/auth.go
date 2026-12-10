@@ -10,6 +10,7 @@ import (
 	"ad-network/demand/internal/app/delivery/http/answer"
 	"ad-network/demand/internal/app/delivery/http/mws"
 	"ad-network/demand/internal/app/delivery/http/request"
+	"ad-network/demand/internal/app/service/budget"
 
 	"github.com/go-chi/render"
 	"github.com/mosimosi228/kit/http_processor"
@@ -139,6 +140,7 @@ func Me(w http.ResponseWriter, r *http.Request) {
 		"role":           user.Role,
 		"status":         user.Status,
 		"permissions":    permissions,
+		"public_origin":  budget.PublicOrigin(),
 	})
 }
 

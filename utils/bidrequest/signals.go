@@ -43,7 +43,7 @@ func SignalsOf(bidRequest *openrtb2.BidRequest) Signals {
 		signals.ISP = ispOf(device)
 		signals.Carrier = trim(device.Carrier)
 		signals.OS = trim(device.OS)
-		signals.OSV = trim(device.OSV)
+		signals.OSV = versionKey(device.OSV)
 		signals.Model = modelOf(device.Make, device.Model)
 		signals.Language = lower(device.Language)
 
@@ -69,7 +69,7 @@ func SignalsOf(bidRequest *openrtb2.BidRequest) Signals {
 		}
 
 		signals.Browser = browser
-		signals.BrowserVersion = version
+		signals.BrowserVersion = versionKey(version)
 	}
 
 	return signals
@@ -134,6 +134,56 @@ func modelOf(make, model string) string {
 	}
 
 	return make + " " + model
+}
+
+// versionKey оставляет первые две числовые части.
+// Разделители — точка, подчёркивание и дефис. Буквы из части выбрасываются, нули в начале остаются.
+// Цифр нет — пустая строка, в справочник она не пишется.
+func versionKey(raw string) string {
+	raw = trim(raw)
+	if raw == "" {
+		return ""
+	}
+
+	var parts [2]string
+	n := 0
+	start := 0
+	take := func(end int) {
+		if n == 2 {
+			return
+		}
+		digits := digitsOf(raw[start:end])
+		if digits == "" {
+			return
+		}
+		parts[n] = digits
+		n++
+	}
+	for i := 0; i < len(raw); i++ {
+		switch raw[i] {
+		case '.', '_', '-':
+			take(i)
+			start = i + 1
+		}
+	}
+	take(len(raw))
+	if n == 0 {
+		return ""
+	}
+	if n == 1 {
+		return parts[0]
+	}
+	return parts[0] + "." + parts[1]
+}
+
+func digitsOf(part string) string {
+	var b strings.Builder
+	for i := 0; i < len(part); i++ {
+		if part[i] >= '0' && part[i] <= '9' {
+			b.WriteByte(part[i])
+		}
+	}
+	return b.String()
 }
 
 func trim(value string) string {

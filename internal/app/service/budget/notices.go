@@ -74,8 +74,7 @@ func BuildNotices(publicBase string, key Key) Notices {
 	show := publicBase + "/bid/show" + join
 	click := publicBase + "/bid/click" + join
 	direct := publicBase + "/bid/direct" + join
-	q.Set("ping", "1")
-	clickPing := publicBase + "/bid/click?" + q.Encode()
+	clickPing := publicBase + "/bid/track/click" + join
 	return Notices{Win: win, Loss: loss, Show: show, Click: click, ClickPing: clickPing, Direct: direct}
 }
 

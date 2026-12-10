@@ -22,7 +22,10 @@ type UpdateInput struct {
 
 // Update сохраняет поля кампании и возвращает строку.
 func Update(ctx context.Context, in UpdateInput) (*mapping.Campaign, error) {
-	if in.ID == uuid.Nil || in.OwnerID == uuid.Nil || in.CPM <= 0 || !in.Format.Valid() || !in.Status.Valid() || !in.PaymentModel.Valid() || !in.CreativeRotationType.Valid() {
+	if err := domain.RejectCampaignBid(in.CPM, 0); err != nil {
+		return nil, err
+	}
+	if in.ID == uuid.Nil || in.OwnerID == uuid.Nil || !in.Format.Valid() || !in.Status.Valid() || !in.PaymentModel.Valid() || !in.CreativeRotationType.Valid() {
 		return nil, fmt.Errorf("%w: campaign enum", domain.ErrValidation)
 	}
 	res, err := bus.Submit(ctx, eventbus.Message{

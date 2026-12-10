@@ -211,6 +211,135 @@ func (q *Queries) CountTargetSites(ctx context.Context, q_ string) (int64, error
 	return count, err
 }
 
+const deleteTargetBrowser = `-- name: DeleteTargetBrowser :one
+DELETE FROM target_browsers WHERE id = $1 RETURNING id, name, status
+`
+
+func (q *Queries) DeleteTargetBrowser(ctx context.Context, id int64) (*TargetBrowser, error) {
+	row := q.db.QueryRow(ctx, deleteTargetBrowser, id)
+	var i TargetBrowser
+	err := row.Scan(&i.ID, &i.Name, &i.Status)
+	return &i, err
+}
+
+const deleteTargetBrowserVersion = `-- name: DeleteTargetBrowserVersion :one
+DELETE FROM target_browser_versions WHERE id = $1 RETURNING id, browser_id, version, status
+`
+
+func (q *Queries) DeleteTargetBrowserVersion(ctx context.Context, id int64) (*TargetBrowserVersion, error) {
+	row := q.db.QueryRow(ctx, deleteTargetBrowserVersion, id)
+	var i TargetBrowserVersion
+	err := row.Scan(
+		&i.ID,
+		&i.BrowserID,
+		&i.Version,
+		&i.Status,
+	)
+	return &i, err
+}
+
+const deleteTargetCarrier = `-- name: DeleteTargetCarrier :one
+DELETE FROM target_carriers WHERE id = $1 RETURNING id, name, country_id, status
+`
+
+func (q *Queries) DeleteTargetCarrier(ctx context.Context, id int64) (*TargetCarrier, error) {
+	row := q.db.QueryRow(ctx, deleteTargetCarrier, id)
+	var i TargetCarrier
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.CountryID,
+		&i.Status,
+	)
+	return &i, err
+}
+
+const deleteTargetCountry = `-- name: DeleteTargetCountry :one
+DELETE FROM target_countries WHERE id = $1 RETURNING id, code, name, status
+`
+
+func (q *Queries) DeleteTargetCountry(ctx context.Context, id int64) (*TargetCountry, error) {
+	row := q.db.QueryRow(ctx, deleteTargetCountry, id)
+	var i TargetCountry
+	err := row.Scan(
+		&i.ID,
+		&i.Code,
+		&i.Name,
+		&i.Status,
+	)
+	return &i, err
+}
+
+const deleteTargetDeviceLanguage = `-- name: DeleteTargetDeviceLanguage :one
+DELETE FROM target_device_languages WHERE id = $1 RETURNING id, code, name, status
+`
+
+func (q *Queries) DeleteTargetDeviceLanguage(ctx context.Context, id int64) (*TargetDeviceLanguage, error) {
+	row := q.db.QueryRow(ctx, deleteTargetDeviceLanguage, id)
+	var i TargetDeviceLanguage
+	err := row.Scan(
+		&i.ID,
+		&i.Code,
+		&i.Name,
+		&i.Status,
+	)
+	return &i, err
+}
+
+const deleteTargetDeviceModel = `-- name: DeleteTargetDeviceModel :one
+DELETE FROM target_device_models WHERE id = $1 RETURNING id, name, status
+`
+
+func (q *Queries) DeleteTargetDeviceModel(ctx context.Context, id int64) (*TargetDeviceModel, error) {
+	row := q.db.QueryRow(ctx, deleteTargetDeviceModel, id)
+	var i TargetDeviceModel
+	err := row.Scan(&i.ID, &i.Name, &i.Status)
+	return &i, err
+}
+
+const deleteTargetISP = `-- name: DeleteTargetISP :one
+DELETE FROM target_isps WHERE id = $1 RETURNING id, name, country_id, status
+`
+
+func (q *Queries) DeleteTargetISP(ctx context.Context, id int64) (*TargetIsp, error) {
+	row := q.db.QueryRow(ctx, deleteTargetISP, id)
+	var i TargetIsp
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.CountryID,
+		&i.Status,
+	)
+	return &i, err
+}
+
+const deleteTargetOperatingSystem = `-- name: DeleteTargetOperatingSystem :one
+DELETE FROM target_operating_systems WHERE id = $1 RETURNING id, name, status
+`
+
+func (q *Queries) DeleteTargetOperatingSystem(ctx context.Context, id int64) (*TargetOperatingSystem, error) {
+	row := q.db.QueryRow(ctx, deleteTargetOperatingSystem, id)
+	var i TargetOperatingSystem
+	err := row.Scan(&i.ID, &i.Name, &i.Status)
+	return &i, err
+}
+
+const deleteTargetOperatingSystemVersion = `-- name: DeleteTargetOperatingSystemVersion :one
+DELETE FROM target_operating_system_versions WHERE id = $1 RETURNING id, os_id, version, status
+`
+
+func (q *Queries) DeleteTargetOperatingSystemVersion(ctx context.Context, id int64) (*TargetOperatingSystemVersion, error) {
+	row := q.db.QueryRow(ctx, deleteTargetOperatingSystemVersion, id)
+	var i TargetOperatingSystemVersion
+	err := row.Scan(
+		&i.ID,
+		&i.OsID,
+		&i.Version,
+		&i.Status,
+	)
+	return &i, err
+}
+
 const getOrCreateTargetBrowser = `-- name: GetOrCreateTargetBrowser :one
 INSERT INTO target_browsers (name)
 VALUES ($1)

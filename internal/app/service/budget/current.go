@@ -70,6 +70,15 @@ func NoticesOf(req *openrtb2.BidRequest, key Key, creativeID uuid.UUID) Notices 
 	return Notices{}
 }
 
+// PublicOrigin — scheme и host из budget.public, без схемы конкретного бида.
+func PublicOrigin() string {
+	b := Current()
+	if b == nil || b.settings.PublicScheme == "" || b.settings.PublicHost == "" {
+		return ""
+	}
+	return b.settings.PublicScheme + "://" + b.settings.PublicHost
+}
+
 // PublicBaseOf — origin ссылок бида из настроек этого процесса.
 func PublicBaseOf(req *openrtb2.BidRequest) string {
 	if b := Current(); b != nil {

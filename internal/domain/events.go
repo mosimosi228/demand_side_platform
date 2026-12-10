@@ -14,6 +14,7 @@ var (
 	ErrInUse        = errors.New("in use")
 	ErrNoBid        = errors.New("no bid")
 	ErrForbidden    = errors.New("forbidden")
+	ErrRateLimit    = errors.New("rate limit")
 )
 
 // InUseError называет таблицу, которая ещё ссылается на строку.

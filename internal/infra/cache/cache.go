@@ -5,6 +5,7 @@ import (
 	"sync"
 
 	"ad-network/demand/internal/domain"
+	"ad-network/demand/internal/infra/ratelimit"
 	"github.com/google/uuid"
 	"github.com/mosimosi228/kit/cache"
 )
@@ -41,11 +42,13 @@ func Auction(id uuid.UUID, load func() (domain.Auction, error)) (domain.Auction,
 
 // InvalidateAuction снимает один аукцион из кеша после записи.
 func InvalidateAuction(id uuid.UUID) {
-	if auction == nil || id == uuid.Nil {
+	if id == uuid.Nil {
 		return
 	}
-
-	auction.Invalidate(id)
+	if auction != nil {
+		auction.Invalidate(id)
+	}
+	ratelimit.Forget(id)
 }
 
 // Source возвращает источник из кеша; при промахе загружает его один раз.

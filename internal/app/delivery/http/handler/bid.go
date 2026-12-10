@@ -272,15 +272,17 @@ func BidShow(w http.ResponseWriter, r *http.Request) {
 	runAfter(func() { deliver("show", id) })
 }
 
+// BidTrackClick отвечает 204 и коммитит клик после ответа. Редиректа нет.
+func BidTrackClick(w http.ResponseWriter, r *http.Request) {
+	id := bidID(r)
+	w.WriteHeader(http.StatusNoContent)
+	flush(w)
+	runAfter(func() { deliver("click", id) })
+}
+
 // BidClick сразу отдаёт 302 на target_url креатива. URL из запроса не берём.
 func BidClick(w http.ResponseWriter, r *http.Request) {
 	id := bidID(r)
-	if r.URL.Query().Get("ping") == "1" {
-		w.WriteHeader(http.StatusNoContent)
-		flush(w)
-		runAfter(func() { deliver("click", id) })
-		return
-	}
 	dto, ok := deliver("click", id)
 	if dest, land := landingOfDTO(dto); ok && land {
 		http.Redirect(w, r, dest, http.StatusFound)

@@ -36,6 +36,8 @@ func Err(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, domain.ErrForbidden):
 		msg := strings.TrimPrefix(err.Error(), domain.ErrForbidden.Error()+": ")
 		_ = render.Render(w, r, ErrCode(http.StatusForbidden, "forbidden", msg))
+	case errors.Is(err, domain.ErrRateLimit):
+		_ = render.Render(w, r, ErrRateLimit)
 	case errors.Is(err, domain.ErrValidation):
 		msg := strings.TrimPrefix(err.Error(), domain.ErrValidation.Error()+": ")
 		_ = render.Render(w, r, ErrCode(http.StatusBadRequest, "validation", msg))

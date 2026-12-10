@@ -2,6 +2,7 @@ package targetdict
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"strings"
@@ -9,6 +10,7 @@ import (
 	"ad-network/demand/internal/domain"
 	"ad-network/demand/internal/infra/db"
 	"ad-network/demand/internal/infra/db/maps"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -196,6 +198,100 @@ func SetStatus(ctx context.Context, dimension string, id int64, status mapping.S
 		}
 		Forget(dimDeviceLang, row.Code)
 		return Entry{ID: row.ID, Code: row.Code, Name: row.Name, Status: string(row.Status)}, nil
+	}
+}
+
+// Remove удаляет строку справочника и снимает её ключ в кеше этого процесса.
+// Строка, на которую ссылаются дочерние справочники, остаётся.
+func Remove(ctx context.Context, dimension string, id int64) error {
+	if !known(dimension) {
+		return fmt.Errorf("%w: dimension", domain.ErrValidation)
+	}
+	if id <= 0 {
+		return fmt.Errorf("%w: id", domain.ErrValidation)
+	}
+	if err := ready(); err != nil {
+		return err
+	}
+
+	var err error
+	switch dimension {
+	case dimCountry:
+		row, delErr := db.Q.DeleteTargetCountry(ctx, id)
+		err = removed(delErr)
+		if err == nil && row != nil {
+			Forget(dimCountry, row.Code)
+		}
+	case dimISP:
+		row, delErr := db.Q.DeleteTargetISP(ctx, id)
+		err = removed(delErr)
+		if err == nil && row != nil {
+			forgetPlace(dimISP, row.CountryID, row.Name)
+		}
+	case dimCarrier:
+		row, delErr := db.Q.DeleteTargetCarrier(ctx, id)
+		err = removed(delErr)
+		if err == nil && row != nil {
+			forgetPlace(dimCarrier, row.CountryID, row.Name)
+		}
+	case dimOS:
+		row, delErr := db.Q.DeleteTargetOperatingSystem(ctx, id)
+		err = removed(delErr)
+		if err == nil && row != nil {
+			Forget(dimOS, row.Name)
+		}
+	case dimOSVersion:
+		row, delErr := db.Q.DeleteTargetOperatingSystemVersion(ctx, id)
+		err = removed(delErr)
+		if err == nil && row != nil {
+			Forget(dimOSVersion, placeKey(uint64(row.OsID), row.Version))
+		}
+	case dimClient:
+		row, delErr := db.Q.DeleteTargetBrowser(ctx, id)
+		err = removed(delErr)
+		if err == nil && row != nil {
+			Forget(dimClient, row.Name)
+		}
+	case dimClientVersion:
+		row, delErr := db.Q.DeleteTargetBrowserVersion(ctx, id)
+		err = removed(delErr)
+		if err == nil && row != nil {
+			Forget(dimClientVersion, placeKey(uint64(row.BrowserID), row.Version))
+		}
+	case dimDeviceModel:
+		row, delErr := db.Q.DeleteTargetDeviceModel(ctx, id)
+		err = removed(delErr)
+		if err == nil && row != nil {
+			Forget(dimDeviceModel, row.Name)
+		}
+	default:
+		row, delErr := db.Q.DeleteTargetDeviceLanguage(ctx, id)
+		err = removed(delErr)
+		if err == nil && row != nil {
+			Forget(dimDeviceLang, row.Code)
+		}
+	}
+	return err
+}
+
+func removed(err error) error {
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, pgx.ErrNoRows) {
+		return fmt.Errorf("%w: target dictionary", domain.ErrNotFound)
+	}
+	mapped := db.MapWrite(err)
+	if errors.Is(mapped, domain.ErrReference) {
+		return &domain.InUseError{Ref: "строка ещё используется"}
+	}
+	return mapped
+}
+
+func forgetPlace(dimension string, country pgtype.Int8, name string) {
+	Forget(dimension, placeKey(uintID(country), name))
+	if !country.Valid && name == sharedUnknown {
+		Forget(dimension, "shared")
 	}
 }
 

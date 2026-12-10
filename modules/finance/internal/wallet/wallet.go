@@ -32,9 +32,11 @@ type Wallet struct {
 	holds  map[string]hold
 	hits   []hit
 
-	stop chan struct{}
-	once sync.Once
-	wg   sync.WaitGroup
+	stop     chan struct{}
+	wake     chan struct{}
+	refillMu sync.Mutex
+	once     sync.Once
+	wg       sync.WaitGroup
 }
 
 type acc struct {
@@ -73,6 +75,7 @@ func New(cfg config.Config, st store.Store, box *outbox.Log) *Wallet {
 		users: map[uuid.UUID]*acc{},
 		holds: map[string]hold{},
 		stop:  make(chan struct{}),
+		wake:  make(chan struct{}, 1),
 	}
 }
 
@@ -104,12 +107,13 @@ func (w *Wallet) Boot(ctx context.Context) error {
 
 // Loop крутит пополнение порции, heartbeat, возврат протухших порций и минутную пачку.
 func (w *Wallet) Loop(ctx context.Context) {
-	w.wg.Add(3)
+	w.wg.Add(4)
 	go w.every(ctx, w.cfg.Refill, func() {
 		_ = w.Refill(ctx)
 		_ = w.Heartbeat(ctx)
 		_ = w.Sweep(ctx)
 	})
+	go w.wakeRefill(ctx)
 	go w.every(ctx, w.cfg.Flush, func() {
 		_ = w.Flush(ctx)
 		_ = w.ReturnIdle(ctx)
@@ -117,6 +121,33 @@ func (w *Wallet) Loop(ctx context.Context) {
 	go w.every(ctx, w.cfg.OutboxSync, func() {
 		_ = w.box.Sync()
 	})
+}
+
+func (w *Wallet) wakeRefill(ctx context.Context) {
+	defer w.wg.Done()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-w.stop:
+			return
+		case <-w.wake:
+			_ = w.Refill(ctx)
+		}
+	}
+}
+
+func (w *Wallet) kickRefill() {
+	select {
+	case w.wake <- struct{}{}:
+	default:
+	}
+}
+
+func (w *Wallet) noteHit(user uuid.UUID, micros int64) {
+	w.mu.Lock()
+	w.hits = append(w.hits, hit{at: w.now(), user: user, micro: micros})
+	w.mu.Unlock()
 }
 
 func (w *Wallet) every(ctx context.Context, every time.Duration, fn func()) {
@@ -143,7 +174,7 @@ func (w *Wallet) Shutdown(ctx context.Context) error {
 	if err := w.Flush(ctx); err != nil {
 		return err
 	}
-	if err := w.ReturnIdle(ctx); err != nil {
+	if err := w.returnIdle(ctx, false); err != nil {
 		return err
 	}
 	return w.box.Sync()
@@ -194,6 +225,7 @@ func (w *Wallet) Reserve(user, campaign uuid.UUID, bid string, payment uint8, mi
 	if user == uuid.Nil || bid == "" {
 		return false
 	}
+	w.noteHit(user, micros)
 	acc := w.account(user)
 	acc.mu.Lock()
 	defer acc.mu.Unlock()
@@ -207,6 +239,7 @@ func (w *Wallet) Reserve(user, campaign uuid.UUID, bid string, payment uint8, mi
 	}
 	if acc.available() < micros {
 		w.holdMu.Unlock()
+		w.kickRefill()
 		return false
 	}
 	acc.reserved += micros
@@ -299,9 +332,6 @@ func (w *Wallet) commit(kind, bid string, user, campaign uuid.UUID, payment uint
 	}
 	acc.unsettled += micros
 	acc.mu.Unlock()
-	w.mu.Lock()
-	w.hits = append(w.hits, hit{at: w.now(), user: user, micro: micros})
-	w.mu.Unlock()
 	return nil
 }
 
@@ -342,8 +372,11 @@ func (w *Wallet) History(ctx context.Context, user uuid.UUID, limit, offset int3
 	return w.store.History(ctx, user, limit, offset)
 }
 
-// Refill добирает порцию, если локально доступного меньше цены ставки и короткого запаса.
+// Refill добирает порцию, если локально доступного меньше запаса на ставки за horizon.
+// Ставка этот метод не ждёт и в базу не ходит.
 func (w *Wallet) Refill(ctx context.Context) error {
+	w.refillMu.Lock()
+	defer w.refillMu.Unlock()
 	now := w.now()
 	hits := w.recent(now)
 	for _, id := range w.ids() {
@@ -440,12 +473,21 @@ func (w *Wallet) Sweep(ctx context.Context) error {
 	return w.store.Sweep(ctx, w.now())
 }
 
-// ReturnIdle отдаёт на счёт часть порции, которая не в резерве и не в журнале.
+// ReturnIdle отдаёт на счёт простаивающую часть порции сверх запаса на ставки.
 func (w *Wallet) ReturnIdle(ctx context.Context) error {
+	return w.returnIdle(ctx, true)
+}
+
+func (w *Wallet) returnIdle(ctx context.Context, keepCushion bool) error {
+	now := w.now()
+	hits := w.recent(now)
 	for _, id := range w.ids() {
 		acc := w.account(id)
 		acc.mu.Lock()
 		idle := acc.available()
+		if keepCushion {
+			idle -= acc.target(hits, id)
+		}
 		if idle < 0 {
 			idle = 0
 		}

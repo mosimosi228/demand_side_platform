@@ -581,6 +581,15 @@ func MinFloor(a domain.Auction, imp openrtb2.Imp) float64 {
 	return floor
 }
 
+// GateFloor поднимает порог до минимальной ставки кампании.
+func GateFloor(a domain.Auction, imp openrtb2.Imp) float64 {
+	floor := MinFloor(a, imp)
+	if floor < domain.MinCampaignCPM {
+		return domain.MinCampaignCPM
+	}
+	return floor
+}
+
 // CPMOK сообщает, проходит ли CPM кампании порог minFloor.
 func CPMOK(cpm, minFloor float64) bool {
 	return cpm >= minFloor

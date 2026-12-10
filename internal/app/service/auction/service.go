@@ -15,10 +15,25 @@ import (
 	"ad-network/demand/internal/app/service/stat"
 	"ad-network/demand/internal/domain"
 	"ad-network/demand/internal/infra/cache"
+	"ad-network/demand/internal/infra/ratelimit"
 	"ad-network/demand/utils/bidrequest"
 	"github.com/google/uuid"
 	"github.com/prebid/openrtb/v20/openrtb2"
 )
+
+// Ask — тот же проход, что Run. Формат в пути должен совпасть с аукционом, иначе адреса нет.
+func Ask(ctx context.Context, id uuid.UUID, format string, bidRequest *openrtb2.BidRequest) (*openrtb2.BidResponse, error) {
+	row, err := cache.Auction(id, func() (domain.Auction, error) {
+		return load.Auction(ctx, id)
+	})
+	if err != nil {
+		return nil, err
+	}
+	if row.Format.Path() != format {
+		return nil, domain.ErrNotFound
+	}
+	return Run(ctx, id, bidRequest)
+}
 
 // Run читает аукцион из кеша, требует статус active и запускает пайплайн формата.
 // Пустой ответ — нет ставки.
@@ -64,6 +79,32 @@ func Run(ctx context.Context, id uuid.UUID, bidRequest *openrtb2.BidRequest) (*o
 			tr.Record(trace.Step{
 				Code:           "auction_status",
 				Title:          "Статус аукциона",
+				BeforeCount:    total,
+				AfterCount:     0,
+				DroppedCount:   total,
+				TargetIn:       linked,
+				TargetOut:      false,
+				TargetDropped:  linked,
+				StoppedAuction: true,
+				Reason:         reason,
+			})
+		}
+		return nil, nil
+	}
+
+	if !ratelimit.Allow(auction.ID, auction.RateLimit, auction.RateWindow) {
+		return nil, domain.ErrRateLimit
+	}
+
+	if auction.FixedPrice && auction.Floor <= 0 {
+		if tr != nil {
+			total := len(auction.CampaignBits)
+			linked := trace.Contains(auction.CampaignBits, tr.TargetBitID)
+			reason := "Фиксированная цена равна нулю, ставка не выставляется"
+			tr.DropAll(auction.CampaignBits, reason)
+			tr.Record(trace.Step{
+				Code:           "fixed_zero",
+				Title:          "Фиксированная цена",
 				BeforeCount:    total,
 				AfterCount:     0,
 				DroppedCount:   total,

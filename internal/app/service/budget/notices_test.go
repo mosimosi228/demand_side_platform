@@ -73,11 +73,11 @@ func TestBuildNoticesQuery(t *testing.T) {
 
 func TestBuildNoticesClickPing(t *testing.T) {
 	n := BuildNotices("https://dsp.example", Key{ID: "bid-1"})
-	if !strings.Contains(n.ClickPing, "ping=1") || !strings.Contains(n.ClickPing, "/bid/click") {
-		t.Fatalf("ping %s", n.ClickPing)
+	if !strings.Contains(n.ClickPing, "/bid/track/click") || strings.Contains(n.ClickPing, "ping=") {
+		t.Fatalf("track %s", n.ClickPing)
 	}
-	if strings.Contains(n.Click, "ping=") || strings.Contains(n.Win, "ping=") {
-		t.Fatal("ping on other")
+	if strings.Contains(n.Click, "/bid/track/") || strings.Contains(n.Click, "ping=") {
+		t.Fatal("track on click")
 	}
 }
 

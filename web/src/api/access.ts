@@ -9,6 +9,7 @@ export type Me = {
   role: string
   status: string
   permissions: string[]
+  public_origin?: string
 }
 
 const me = ref<Me | null>(null)

@@ -4,8 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math"
 	"strings"
+
+	"ad-network/demand/internal/app/service/bidrule"
 
 	"ad-network/demand/internal/app/bus"
 	"ad-network/demand/internal/domain"
@@ -22,7 +23,7 @@ type Row struct {
 	Price  float64 `json:"price"`
 }
 
-// Prepare снимает пробелы и отвергает пустую площадку, цену не больше нуля и повтор ключа.
+// Prepare снимает пробелы и отвергает пустую площадку, ставку ниже 0.1 или не на шаге 0.0001 и повтор ключа.
 func Prepare(in []Row) ([]Row, error) {
 	out := make([]Row, 0, len(in))
 	seen := make(map[string]struct{}, len(in))
@@ -32,8 +33,8 @@ func Prepare(in []Row) ([]Row, error) {
 		if row.SiteID == "" {
 			return nil, fmt.Errorf("%w: площадка пустая", domain.ErrValidation)
 		}
-		if row.Price <= 0 || math.IsNaN(row.Price) || math.IsInf(row.Price, 0) {
-			return nil, fmt.Errorf("%w: цена должна быть больше нуля", domain.ErrValidation)
+		if err := domain.RejectCampaignBid(row.Price, 0); err != nil {
+			return nil, err
 		}
 		key := row.SiteID + "\x00" + row.SpotID
 		if _, ok := seen[key]; ok {
@@ -68,6 +69,13 @@ func List(ctx context.Context, campaignID uuid.UUID) ([]Row, error) {
 func Save(ctx context.Context, campaignID uuid.UUID, rows []Row) error {
 	prepared, err := Prepare(rows)
 	if err != nil {
+		return err
+	}
+	prices := make([]float64, len(prepared))
+	for i, row := range prepared {
+		prices[i] = row.Price
+	}
+	if err := bidrule.Cover(ctx, campaignID, prices...); err != nil {
 		return err
 	}
 	if db.Q == nil {

@@ -98,11 +98,11 @@ func TestQuoteUnset(t *testing.T) {
 	}
 }
 
-func TestQuoteOfZeroPriceUsesCPM(t *testing.T) {
+func TestQuoteOfZeroPriceHoldsNothing(t *testing.T) {
 	c := moneyCamp(1, 0.1, 10)
 	q := QuoteOf(c, 0)
-	if q.Money != Micros(0.1) {
-		t.Fatalf("money %d want %d", q.Money, Micros(0.1))
+	if q.Money != 0 {
+		t.Fatalf("money %d", q.Money)
 	}
 }
 

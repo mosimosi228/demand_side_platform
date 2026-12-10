@@ -418,3 +418,30 @@ UPDATE target_browser_versions SET status = $2 WHERE id = $1 RETURNING *;
 
 -- name: UpdateTargetOperatingSystemVersionStatus :one
 UPDATE target_operating_system_versions SET status = $2 WHERE id = $1 RETURNING *;
+
+-- name: DeleteTargetCountry :one
+DELETE FROM target_countries WHERE id = $1 RETURNING *;
+
+-- name: DeleteTargetISP :one
+DELETE FROM target_isps WHERE id = $1 RETURNING *;
+
+-- name: DeleteTargetCarrier :one
+DELETE FROM target_carriers WHERE id = $1 RETURNING *;
+
+-- name: DeleteTargetOperatingSystem :one
+DELETE FROM target_operating_systems WHERE id = $1 RETURNING *;
+
+-- name: DeleteTargetOperatingSystemVersion :one
+DELETE FROM target_operating_system_versions WHERE id = $1 RETURNING *;
+
+-- name: DeleteTargetBrowser :one
+DELETE FROM target_browsers WHERE id = $1 RETURNING *;
+
+-- name: DeleteTargetBrowserVersion :one
+DELETE FROM target_browser_versions WHERE id = $1 RETURNING *;
+
+-- name: DeleteTargetDeviceModel :one
+DELETE FROM target_device_models WHERE id = $1 RETURNING *;
+
+-- name: DeleteTargetDeviceLanguage :one
+DELETE FROM target_device_languages WHERE id = $1 RETURNING *;

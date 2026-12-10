@@ -12,6 +12,22 @@ const (
 	FormatDisplay
 )
 
+// Path — сегмент пути ask: url, video, native или display.
+func (f Format) Path() string {
+	switch f {
+	case FormatURL:
+		return "url"
+	case FormatVideo:
+		return "video"
+	case FormatNative:
+		return "native"
+	case FormatDisplay:
+		return "display"
+	default:
+		return ""
+	}
+}
+
 // AuctionKind — pmp, открытый аукцион или programmatic guaranteed.
 type AuctionKind uint8
 

@@ -27,8 +27,8 @@
         <Field label="Ротация креативов">
           <SelectField v-model="form.creative_rotation_type" :options="rotationOptions" :allow-empty="false" />
         </Field>
-        <Field label="Ставка (CPM, $)" hint="Кампании ниже max(floor аукциона, bidfloor) не участвуют. Побеждает максимальный CPM.">
-          <input v-model.number="form.cpm" class="input" type="number" min="0.001" step="0.001" required />
+        <Field label="Ставка (CPM, $)" hint="Минимум 0.1000 CPM, шаг 0.0001, и не ниже самого высокого floor уже привязанных аукционов. Победитель выпадает по доле ставки.">
+          <input v-model.number="form.cpm" class="input" type="number" min="0.1" step="0.0001" required />
           <p v-if="cpmError" class="mt-1.5 text-sm text-red-300">{{ cpmError }}</p>
         </Field>
       </div>
@@ -48,7 +48,7 @@ import { useToast } from 'vue-toast-notification'
 import { allowed, currentMe } from '@/api/access'
 import { allPages, demand } from '@/api/demand'
 import type { Campaign, Format, PaymentModel, Person, Rotation, Status } from '@/api/types'
-import { FORMAT_LABEL, FORMATS, PAYMENT_LABEL, PAYMENTS, ROTATION_LABEL, ROTATIONS, STATUS_LABEL, campaignKind, placeByCreated, statusChoices, statusFieldLocked } from '@/catalog'
+import { FORMAT_LABEL, FORMATS, PAYMENT_LABEL, PAYMENTS, ROTATION_LABEL, ROTATIONS, STATUS_LABEL, bidStepError, campaignKind, placeByCreated, statusChoices, statusFieldLocked } from '@/catalog'
 import CategorySelect from '@/components/CategorySelect.vue'
 import Field from '@/components/Field.vue'
 import PageHeader from '@/components/PageHeader.vue'
@@ -112,10 +112,8 @@ function saveError(err: unknown) {
 
 async function submit() {
   cpmError.value = ''
-  if (!Number.isFinite(form.cpm) || form.cpm <= 0) {
-    cpmError.value = 'Ставка должна быть больше нуля.'
-    return
-  }
+  cpmError.value = bidStepError(form.cpm)
+  if (cpmError.value) return
   busy.value = true
   try {
     if (editing.value) {

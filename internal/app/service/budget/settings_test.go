@@ -14,6 +14,15 @@ func TestParseSettingsRequiresAdvertise(t *testing.T) {
 	}
 }
 
+func TestPublicOriginUsesConfiguredScheme(t *testing.T) {
+	prev := Current()
+	t.Cleanup(func() { Set(prev) })
+	Set(New(Settings{PublicScheme: "http", PublicHost: "127.0.0.1:2211"}, nil))
+	if PublicOrigin() != "http://127.0.0.1:2211" {
+		t.Fatal(PublicOrigin())
+	}
+}
+
 func TestParseSettingsStoresPublicHost(t *testing.T) {
 	s, err := ParseSettings(0, "", "", "", "", "http://127.0.0.1:2211", "https://dsp.example:8443")
 	if err != nil {

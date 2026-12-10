@@ -118,7 +118,7 @@ func TestOnBidSpendFollowsBidPrice(t *testing.T) {
 	if got := send("tiny", 0.0004); got.SpendMicros != 0 {
 		t.Fatalf("tiny %d", got.SpendMicros)
 	}
-	if got := send("zero", 0); got.SpendMicros != budget.Micros(0.1) {
+	if got := send("zero", 0); got.SpendMicros != 0 {
 		t.Fatalf("zero %d", got.SpendMicros)
 	}
 }

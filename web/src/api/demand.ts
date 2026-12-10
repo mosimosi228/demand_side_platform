@@ -133,6 +133,7 @@ export const demand = {
   targetDictionaries: {
     update: (dimension: string, id: number, body: { name?: string; status?: string }) =>
       api.put<TargetDictionaryRow>(`/target-dictionaries/${dimension}/${id}`, body).then((r) => r.data),
+    remove: (dimension: string, id: number) => api.delete(`/target-dictionaries/${dimension}/${id}`),
   },
   lists: {
     list: (campaignId: string) =>

@@ -79,6 +79,23 @@ func UpdateTargetDictionaryName(w http.ResponseWriter, r *http.Request) {
 	answer.JSON(w, r, row)
 }
 
+// DeleteTargetDictionary удаляет строку справочника.
+func DeleteTargetDictionary(w http.ResponseWriter, r *http.Request) {
+	var path request.TargetDictionaryItem
+	if err := http_processor.GetSafeQuery(&path)(r); err != nil {
+		answer.Validation(w, r, err)
+		return
+	}
+
+	id, err := dictionaryID(path.ID)
+	if err != nil {
+		answer.Err(w, r, err)
+		return
+	}
+
+	answer.Removed(w, r, targetdict.Remove(r.Context(), path.Dimension, id))
+}
+
 func dictionaryID(raw string) (int64, error) {
 	id, err := strconv.ParseInt(raw, 10, 64)
 

@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -26,6 +27,24 @@ func TestRouterPublicBidPaths(t *testing.T) {
 		if rr.Code == http.StatusNotFound || rr.Code == http.StatusUnauthorized {
 			t.Fatalf("%s %d", path, rr.Code)
 		}
+	}
+}
+
+func TestAskPathRegistered(t *testing.T) {
+	h := testRouter()
+	id := "11111111-1111-4111-8111-111111111111"
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/display/ask/"+id, strings.NewReader(`{}`))
+	req.Header.Set("Content-Type", "application/json")
+	h.ServeHTTP(rr, req)
+	if rr.Code != http.StatusNotFound || !strings.Contains(rr.Body.String(), `"code":"not_found"`) {
+		t.Fatalf("ask %d %s", rr.Code, rr.Body.String())
+	}
+
+	rr = httptest.NewRecorder()
+	h.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/banner/ask/"+id, strings.NewReader(`{}`)))
+	if rr.Code != http.StatusNotFound || strings.Contains(rr.Body.String(), `"code":"not_found"`) {
+		t.Fatalf("banner %d %s", rr.Code, rr.Body.String())
 	}
 }
 

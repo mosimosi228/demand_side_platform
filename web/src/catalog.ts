@@ -363,14 +363,21 @@ export function ctrPercent(value: number | null | undefined): string {
 export function money(value: number | null | undefined): string {
   const amount = Number(value)
   const n = Number.isFinite(amount) ? amount : 0
-  if (n === 0) return '0.000$'
-  const abs = Math.abs(n)
-  let digits = 3
-  if (abs < 0.001) digits = 6
-  if (abs < 0.000001) digits = 9
-  const shown = n.toFixed(digits)
-  if (Number(shown) === 0) return `${n.toFixed(9)}$`
+  if (n === 0) return '0.0000$'
+  let digits = 4
+  let shown = n.toFixed(digits)
+  while (Number(shown) === 0 && digits < 9) {
+    digits += 1
+    shown = n.toFixed(digits)
+  }
   return `${shown}$`
+}
+
+export function bidStepError(value: number): string {
+  if (!Number.isFinite(value) || value < 0.1) return 'Ставка не ниже 0.1000 CPM, шаг 0.0001.'
+  const scaled = value * 10000
+  if (Math.abs(scaled - Math.round(scaled)) > 1e-6) return 'Шаг ставки 0.0001.'
+  return ''
 }
 
 export function titleOf(title: string | null | undefined, fallback = 'Без названия'): string {

@@ -150,6 +150,32 @@ func TestRefillAtLeastOneBid(t *testing.T) {
 	}
 }
 
+func TestRefillCoversBidBurst(t *testing.T) {
+	w, _ := newWallet(t, "n1")
+	user := uuid.New()
+	camp := uuid.New()
+	credit(t, w, user, 100_000)
+	const price = int64(1000)
+	const n = 20
+	for i := 0; i < n; i++ {
+		if w.Reserve(user, camp, uuid.NewString(), PayShow, price) {
+			t.Fatal("lease is empty")
+		}
+	}
+	if err := w.Refill(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	ok := 0
+	for i := 0; i < n; i++ {
+		if w.Reserve(user, camp, uuid.NewString(), PayShow, price) {
+			ok++
+		}
+	}
+	if ok != n {
+		t.Fatalf("got %d of %d", ok, n)
+	}
+}
+
 func TestEmptyAccountGivesNoLease(t *testing.T) {
 	w, _ := newWallet(t, "n1")
 	user := uuid.New()

@@ -23,6 +23,7 @@
       :columns="columns"
       :filters-config="filters"
       :extra-params="{ dimension }"
+      :actions="actions"
       row-key="id"
       row-clickable
       empty-text="Строк пока нет"
@@ -81,7 +82,7 @@ import { useToast } from 'vue-toast-notification'
 import { api } from '@/api/client'
 import { demand } from '@/api/demand'
 import type { TargetDictionaryRow, TargetLists } from '@/api/types'
-import DataTable, { type Column, type FilterConfig } from '@/components/DataTable.vue'
+import DataTable, { type Action, type Column, type FilterConfig } from '@/components/DataTable.vue'
 import Field from '@/components/Field.vue'
 import PageHeader from '@/components/PageHeader.vue'
 
@@ -188,6 +189,24 @@ function statusLabel(status?: string) {
 function labelOf(item: TargetDictionaryRow) {
   return item.name || ''
 }
+
+function rowLabel(item: TargetDictionaryRow) {
+  return item.name || item.version || item.code || String(item.id)
+}
+
+const actions = computed<Action<TargetDictionaryRow>[]>(() => [
+  {
+    id: 'delete',
+    label: 'Удалить',
+    class: 'btn-danger',
+    handler: async (item) => {
+      if (!window.confirm(`Удалить «${rowLabel(item)}»?`)) return
+      await demand.targetDictionaries.remove(dimension.value, item.id)
+      toast.success('Строка удалена', { position: 'top-right' })
+      await table.value?.refresh()
+    },
+  },
+])
 
 function openEdit(item: TargetDictionaryRow) {
   form.id = item.id

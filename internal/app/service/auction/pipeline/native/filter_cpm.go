@@ -25,7 +25,7 @@ func FilterCPM(ctx context.Context, nativeAuction *Auction) error {
 		return domain.ErrNoBid
 	}
 
-	minFloor := bid.MinFloor(nativeAuction.Auction, nativeAuction.BidRequest.Imp[0])
+	minFloor := bid.GateFloor(nativeAuction.Auction, nativeAuction.BidRequest.Imp[0])
 	kept := make([]Candidate, 0, len(nativeAuction.Candidates))
 	for _, item := range nativeAuction.Candidates {
 		item.Campaign = bid.StampRequestPrice(tr, nativeAuction.Auction, item.Campaign, nativeAuction.BidRequest)

@@ -76,7 +76,7 @@ func PickFundedCampaign(tr *trace.Collector, auction domain.Auction, campaigns [
 	idx := PickFunded(cpms, func(i int) bool {
 		price := BidPriceOf(auction, campaigns[i].CPM)
 		if price <= 0 {
-			price = campaigns[i].CPM
+			return false
 		}
 		id := uuid.NewString()
 		if !budget.Take(budget.Key{ID: id}, budget.QuoteOf(campaigns[i], price)) {

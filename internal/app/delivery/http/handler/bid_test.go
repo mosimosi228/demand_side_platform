@@ -337,7 +337,7 @@ func TestBidClick302FromBidDto(t *testing.T) {
 	}
 }
 
-func TestBidClickPing204(t *testing.T) {
+func TestBidTrackClick204(t *testing.T) {
 	book, mem := withBookStat(t, "http://dsp:8")
 	c := domain.Campaign{
 		BitID: 1, ID: uuid.New(), Payment: domain.PaymentPerClick, CPM: 3,
@@ -349,7 +349,7 @@ func TestBidClickPing204(t *testing.T) {
 	}
 	mem.Put(stat.BidDto{BidID: "bid-1", Advertise: "http://dsp:8"})
 	rr := httptest.NewRecorder()
-	BidClick(rr, httptest.NewRequest(http.MethodGet, "/bid/click?id=bid-1&ping=1", nil))
+	BidTrackClick(rr, httptest.NewRequest(http.MethodGet, "/bid/track/click?id=bid-1", nil))
 	if rr.Code != http.StatusNoContent {
 		t.Fatalf("code %d", rr.Code)
 	}
@@ -358,6 +358,27 @@ func TestBidClickPing204(t *testing.T) {
 	}
 	if book.OpenHold(budget.Key{ID: "bid-1"}).Click != 0 {
 		t.Fatal("click")
+	}
+}
+
+func TestBidClickPingRedirects(t *testing.T) {
+	_, mem := withBookStat(t, "http://dsp:8")
+	cr := uuid.New()
+	c := domain.Campaign{
+		BitID: 1,
+		Display: []domain.DisplayCreative{{
+			Creative: domain.Creative{ID: cr, TargetURL: "https://ok.example/land"},
+		}},
+	}
+	mem.Put(stat.BidDto{BidID: "bid-1", Advertise: "http://dsp:8", CreativeID: cr})
+	campaignstore.Replace(map[uint32]domain.Campaign{1: c})
+	rr := httptest.NewRecorder()
+	BidClick(rr, httptest.NewRequest(http.MethodGet, "/bid/click?id=bid-1&ping=1", nil))
+	if rr.Code != http.StatusFound {
+		t.Fatalf("code %d", rr.Code)
+	}
+	if loc := rr.Header().Get("Location"); loc != "https://ok.example/land" {
+		t.Fatalf("loc %s", loc)
 	}
 }
 

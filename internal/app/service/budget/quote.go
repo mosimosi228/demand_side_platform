@@ -45,9 +45,6 @@ func QuoteOf(c domain.Campaign, price float64) Quote {
 	}
 	if c.Limits.Set&(domain.LimitMoneyDay|domain.LimitMoneyAll) != 0 {
 		q.Money = Micros(price)
-		if q.Money < 1 {
-			q.Money = Micros(c.CPM)
-		}
 	}
 	if c.Limits.Set&(domain.LimitShowDay|domain.LimitShowAll) != 0 {
 		q.Show = 1

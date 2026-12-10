@@ -67,7 +67,7 @@ func primePurses(ctx context.Context, auctionID uuid.UUID, req *openrtb2.BidRequ
 		stamped := bid.StampRequestPrice(nil, auc, camp, req)
 		price := bid.BidPriceOf(auc, stamped.CPM)
 		if price <= 0 {
-			price = stamped.CPM
+			continue
 		}
 		micros := budget.Micros(price)
 		if micros > need[camp.OwnerID] {

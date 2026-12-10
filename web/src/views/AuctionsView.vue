@@ -26,6 +26,7 @@ import { useToast } from 'vue-toast-notification'
 import { api } from '@/api/client'
 import type { Auction } from '@/api/types'
 import { allowed } from '@/api/access'
+import { auctionAskURL } from '@/api/auctionAsk'
 import { demand } from '@/api/demand'
 import { AUCTION_TYPES, FORMAT_LABEL, FORMATS, PAYMENT_LABEL, STATUS_LABEL, STATUSES, TYPE_LABEL, money, titleOf, when } from '@/catalog'
 import { createdSortFilter } from '@/components/createdSort'
@@ -54,21 +55,38 @@ const columns: Column[] = [
   { key: 'created_at', header: 'Создан' },
 ]
 
-const actions = computed<Action<Auction>[]>(() =>
-  allowed('auction.delete')
-    ? [
-        {
-          id: 'delete',
-          label: 'Удалить',
-          class: 'btn-danger',
-          handler: async (item: Auction) => {
-            if (!window.confirm(`Удалить аукцион «${titleOf(item.title)}»?`)) return
-            await demand.auctions.remove(item.id)
-            toast.success('Аукцион удалён', { position: 'top-right' })
-            await table.value?.refresh()
-          },
-        },
-      ]
-    : [],
-)
+const actions = computed<Action<Auction>[]>(() => {
+  const list: Action<Auction>[] = []
+  if (allowed('auction.update')) {
+    list.push({
+      id: 'ask',
+      label: 'Ask',
+      handler: (item) => void copyAsk(item),
+    })
+  }
+  if (allowed('auction.delete')) {
+    list.push({
+      id: 'delete',
+      label: 'Удалить',
+      class: 'btn-danger',
+      handler: async (item: Auction) => {
+        if (!window.confirm(`Удалить аукцион «${titleOf(item.title)}»?`)) return
+        await demand.auctions.remove(item.id)
+        toast.success('Аукцион удалён', { position: 'top-right' })
+        await table.value?.refresh()
+      },
+    })
+  }
+  return list
+})
+
+async function copyAsk(item: Auction) {
+  try {
+    const url = await auctionAskURL(item.format, item.id)
+    await navigator.clipboard.writeText(url)
+    toast.success('Ссылка скопирована', { position: 'top-right' })
+  } catch {
+    toast.error('Не удалось скопировать ссылку', { position: 'top-right' })
+  }
+}
 </script>

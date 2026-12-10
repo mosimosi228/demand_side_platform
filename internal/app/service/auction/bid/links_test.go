@@ -91,8 +91,8 @@ func TestBuildVideoWrapperKeepsTag(t *testing.T) {
 	if !strings.Contains(adm, "https://ssp.example/vast.xml") || !strings.Contains(adm, "<Wrapper>") {
 		t.Fatalf("%s", adm)
 	}
-	if !strings.Contains(adm, "ClickTracking") || !strings.Contains(adm, "ping=1") {
-		t.Fatal("ping")
+	if !strings.Contains(adm, "ClickTracking") || !strings.Contains(adm, "/bid/track/click") || strings.Contains(adm, "ping=") {
+		t.Fatal("track")
 	}
 }
 

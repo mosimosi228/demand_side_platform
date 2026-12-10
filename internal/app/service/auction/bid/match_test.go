@@ -17,6 +17,17 @@ func TestMinFloorUsesHigherOfAuctionAndImp(t *testing.T) {
 	}
 }
 
+func TestGateFloorRaisesCampaignMinimum(t *testing.T) {
+	a := domain.Auction{Floor: 0}
+	if got := GateFloor(a, openrtb2.Imp{}); got != domain.MinCampaignCPM {
+		t.Fatalf("zero floor %v", got)
+	}
+	a.Floor = 2
+	if got := GateFloor(a, openrtb2.Imp{BidFloor: 0.5}); got != 2 {
+		t.Fatalf("auction floor %v", got)
+	}
+}
+
 func TestBidPriceOfFixedAndOpen(t *testing.T) {
 	if got := BidPriceOf(domain.Auction{Floor: 0.4, FixedPrice: true}, 2.5); got != 0.4 {
 		t.Fatalf("fixed price: %v", got)

@@ -50,6 +50,9 @@ func create(ctx context.Context, b *eventbuslocal.Bus, msg eventbus.Message) (an
 	if auction.Format != campaign.Format || auction.PaymentModel != campaign.PaymentModel {
 		return nil, fmt.Errorf("%w: формат и модель оплаты должны совпадать", domain.ErrValidation)
 	}
+	if err := coverAuctionFloor(ctx, campaign, auction.FloorPrice); err != nil {
+		return nil, err
+	}
 	if auction.IsPrivate {
 		if campaign.OwnerID == nil {
 			return nil, fmt.Errorf("%w: нет доступа к аукциону", domain.ErrValidation)
@@ -71,6 +74,28 @@ func create(ctx context.Context, b *eventbuslocal.Bus, msg eventbus.Message) (an
 	}
 	b.Fanout(eventbus.Message{Entity: domain.EntityCampaignAuction, EntityID: in.AuctionID})
 	return row, nil
+}
+
+func coverAuctionFloor(ctx context.Context, campaign *mapping.Campaign, floor float64) error {
+	if campaign == nil {
+		return fmt.Errorf("%w: кампания не найдена", domain.ErrValidation)
+	}
+	if err := domain.RejectCampaignBid(campaign.Cpm, floor); err != nil {
+		return err
+	}
+	prices, err := db.Q.ListCampaignPricesByCampaign(ctx, campaign.ID)
+	if err != nil {
+		return err
+	}
+	for _, row := range prices {
+		if row == nil {
+			continue
+		}
+		if err := domain.RejectCampaignBid(row.Price, floor); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func remove(ctx context.Context, b *eventbuslocal.Bus, msg eventbus.Message) (any, error) {

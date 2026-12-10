@@ -9,6 +9,7 @@ import (
 
 	"ad-network/demand/internal/app/service/auction/campaignstore"
 	"ad-network/demand/internal/app/service/auctionuser"
+	"ad-network/demand/internal/app/service/bidrule"
 	"ad-network/demand/internal/app/service/campaign/command"
 	"ad-network/demand/internal/app/service/campaign/query"
 	"ad-network/demand/internal/app/service/campaignhours"
@@ -93,6 +94,9 @@ func update(ctx context.Context, b *eventbuslocal.Bus, msg eventbus.Message) (an
 	}
 	if in.Format != before.Format {
 		return nil, fmt.Errorf("%w: формат не меняется", domain.ErrValidation)
+	}
+	if err := bidrule.Cover(ctx, in.ID, in.CPM); err != nil {
+		return nil, err
 	}
 	title, err := ensureTitle(ctx, in.OwnerID, before.Format, in.Title, before.ID, before.CreatedAt, false)
 	if err != nil {
