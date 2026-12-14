@@ -87,7 +87,7 @@
         >
           <div class="relative aspect-[1.91/1] bg-[#ece8f4]">
             <img v-if="nativeImages.image" :src="nativeImages.image" alt="" class="h-full w-full object-cover" />
-            <video v-else-if="nativeCard.videoUrl" :src="nativeCard.videoUrl" controls playsinline class="h-full w-full object-cover" />
+            <video v-else-if="nativeCard.videoUrl" :src="resolveMedia(nativeCard.videoUrl)" controls playsinline class="h-full w-full object-cover" />
             <span v-if="nativeCard.iconUrl" class="absolute bottom-2 left-2 h-10 w-10 overflow-hidden rounded-lg bg-white shadow">
               <img v-if="nativeImages.icon" :src="nativeImages.icon" alt="" class="h-full w-full object-cover" />
             </span>
@@ -141,7 +141,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { absoluteMedia, previewURL } from '@/api/preview'
+import { absoluteMedia, previewURL, resolveMedia } from '@/api/preview'
 import type { Format, OpenRTBBid } from '@/api/types'
 import { TAB_LABEL } from '@/catalog'
 

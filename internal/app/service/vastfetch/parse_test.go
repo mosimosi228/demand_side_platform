@@ -79,4 +79,10 @@ func TestIsUploadURL(t *testing.T) {
 	if IsUploadURL("https://ssp.example/vast.xml") {
 		t.Fatal("tag")
 	}
+	if !IsUploadURL("cdn://creatives/x.mp4") {
+		t.Fatal("cdn file")
+	}
+	if IsUploadURL("cdn://creatives/x.xml") {
+		t.Fatal("cdn xml")
+	}
 }

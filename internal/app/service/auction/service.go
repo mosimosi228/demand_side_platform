@@ -13,6 +13,7 @@ import (
 	"ad-network/demand/internal/app/service/auction/pipeline/video"
 	"ad-network/demand/internal/app/service/auction/trace"
 	"ad-network/demand/internal/app/service/stat"
+	"ad-network/demand/internal/app/service/targetdict"
 	"ad-network/demand/internal/domain"
 	"ad-network/demand/internal/infra/cache"
 	"ad-network/demand/internal/infra/ratelimit"
@@ -46,6 +47,17 @@ func Run(ctx context.Context, id uuid.UUID, bidRequest *openrtb2.BidRequest) (*o
 	}
 
 	ctx, err := dicts.Apply(ctx, bidRequest)
+	if errors.Is(err, targetdict.ErrNoCountry) {
+		if tr := trace.From(ctx); tr != nil {
+			tr.Record(trace.Step{
+				Code:           "country",
+				Title:          "Страна",
+				StoppedAuction: true,
+				Reason:         "Страна не определена",
+			})
+		}
+		return nil, nil
+	}
 	if errors.Is(err, domain.ErrNoBid) {
 		if tr := trace.From(ctx); tr != nil {
 			tr.Record(trace.Step{

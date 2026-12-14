@@ -15,6 +15,11 @@ import (
 
 const sharedUnknown = "Unknown"
 
+// ErrNoCountry means the bid request has no device.geo.country.
+// It wraps ErrValidation so callers that only check validation still match,
+// and the live auction turns it into a no-bid instead of HTTP 400.
+var ErrNoCountry = fmt.Errorf("%w: country", domain.ErrValidation)
+
 // Lookup переводит значения запроса в уже существующие id справочников без записи в БД и кеш.
 // Используется в тестовом прогоне, чтобы не создавать новые записи в справочниках.
 func Lookup(ctx context.Context, signals bidrequest.Signals) (domain.BidRequestFacts, error) {
@@ -24,7 +29,7 @@ func Lookup(ctx context.Context, signals bidrequest.Signals) (domain.BidRequestF
 		IsIPv6:          signals.IsIPv6,
 	}
 	if signals.Country == "" {
-		return facts, fmt.Errorf("%w: country", domain.ErrValidation)
+		return facts, ErrNoCountry
 	}
 
 	var err error
@@ -173,7 +178,7 @@ func Resolve(ctx context.Context, signals bidrequest.Signals) (domain.BidRequest
 		IsIPv6:          signals.IsIPv6,
 	}
 	if signals.Country == "" {
-		return facts, fmt.Errorf("%w: country", domain.ErrValidation)
+		return facts, ErrNoCountry
 	}
 
 	if db.Q == nil {

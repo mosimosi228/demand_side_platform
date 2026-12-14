@@ -23,6 +23,7 @@ type Config struct {
 	NATS       NATS       `yaml:"nats"`
 	ClickHouse ClickHouse `yaml:"clickhouse"`
 	CTR        CTR        `yaml:"ctr"`
+	Media      Media      `yaml:"media"`
 }
 
 // NATS — кластерный сброс кэша. Пустой url: только локальный Fanout.
@@ -67,6 +68,21 @@ type Postgres struct {
 // ClickHouse — склад статы. Пустой dsn: процесс стартует, ingest no-op.
 type ClickHouse struct {
 	DSN string `yaml:"dsn"`
+}
+
+// Media — хранилище загруженных креативов. Пустой cdn: файлы в data/uploads.
+type Media struct {
+	CDN CDN `yaml:"cdn"`
+}
+
+// CDN — S3-совместимый бакет. endpoint и bucket задаются вместе, иначе секция пустая.
+type CDN struct {
+	Endpoint   string `yaml:"endpoint"`
+	Bucket     string `yaml:"bucket"`
+	AccessKey  string `yaml:"access_key"`
+	SecretKey  string `yaml:"secret_key"`
+	PublicBase string `yaml:"public_base"`
+	Secure     bool   `yaml:"secure"`
 }
 
 // CTR — фоновая запись сглаженного CTR креативов.
@@ -116,6 +132,9 @@ func Load(path string) (Config, error) {
 		return Config{}, err
 	}
 	if err := fillCTR(&cfg.CTR); err != nil {
+		return Config{}, err
+	}
+	if err := fillMedia(&cfg.Media); err != nil {
 		return Config{}, err
 	}
 	cfg.ClickHouse.DSN = strings.TrimSpace(cfg.ClickHouse.DSN)
@@ -227,6 +246,24 @@ func fillCTR(c *CTR) error {
 		return errors.New("config: ctr.every must be > 0")
 	}
 	c.Interval = d
+	return nil
+}
+
+// CDNConfigured — в конфиге заданы endpoint и bucket, загрузки идут в бакет.
+func (c Config) CDNConfigured() bool {
+	return strings.TrimSpace(c.Media.CDN.Endpoint) != "" && strings.TrimSpace(c.Media.CDN.Bucket) != ""
+}
+
+func fillMedia(m *Media) error {
+	c := &m.CDN
+	c.Endpoint = strings.TrimSpace(c.Endpoint)
+	c.Bucket = strings.TrimSpace(c.Bucket)
+	c.AccessKey = strings.TrimSpace(c.AccessKey)
+	c.SecretKey = strings.TrimSpace(c.SecretKey)
+	c.PublicBase = strings.TrimSpace(c.PublicBase)
+	if (c.Endpoint == "") != (c.Bucket == "") {
+		return errors.New("config: media.cdn: endpoint и bucket задаются вместе")
+	}
 	return nil
 }
 

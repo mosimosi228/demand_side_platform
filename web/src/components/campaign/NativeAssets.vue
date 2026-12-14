@@ -109,6 +109,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useToast } from 'vue-toast-notification'
 import { demand } from '@/api/demand'
+import { resolveMedia } from '@/api/preview'
 import type { AssetKind, NativeAsset, NativeAssetType } from '@/api/types'
 import { IMAGE_KINDS, NUMBER_KINDS, TEXT_KINDS, splitList } from '@/catalog'
 import Field from '@/components/Field.vue'
@@ -166,10 +167,10 @@ function imageKind(kind: AssetKind) {
   return IMAGE_KINDS.has(kind)
 }
 function shown(row: Row) {
-  return row.preview || row.image_url
+  return row.preview || resolveMedia(row.image_url)
 }
 function videoShown(row: Row) {
-  return row.preview || row.vast_url
+  return row.preview || resolveMedia(row.vast_url)
 }
 function filled(row: Row) {
   if (textKind(row.kind)) return Boolean(row.text_value.trim())

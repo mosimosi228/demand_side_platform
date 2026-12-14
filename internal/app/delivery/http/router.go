@@ -83,6 +83,7 @@ func apiV1() http.Handler {
 			r.Post("/auth/email/send", handler.SendEmail)
 			r.Get("/users", handler.ListUsers)
 			r.Post("/uploads", handler.UploadMedia)
+			r.Get("/media-config", handler.MediaConfig)
 			r.Get("/remote-image", handler.RemoteImage)
 			r.With(mws.Paginate).Get("/auctions", handler.ListAuctions)
 

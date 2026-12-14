@@ -20,6 +20,7 @@ import (
 	creativehandler "ad-network/demand/internal/app/service/creative/handler"
 	"ad-network/demand/internal/app/service/ctr"
 	displaysettingshandler "ad-network/demand/internal/app/service/displaysettings/handler"
+	"ad-network/demand/internal/app/service/media"
 	nativeassethandler "ad-network/demand/internal/app/service/nativeasset/handler"
 	nativeassettypehandler "ad-network/demand/internal/app/service/nativeassettype/handler"
 	nativeeventtrackerhandler "ad-network/demand/internal/app/service/nativeeventtracker/handler"
@@ -38,7 +39,9 @@ import (
 	finance "ad-network/demand/modules/finance/adapter"
 	"context"
 	"errors"
+	"fmt"
 	"github.com/google/uuid"
+	"github.com/mosimosi228/kit/blob"
 	"github.com/mosimosi228/kit/eventbuslocal"
 	"github.com/mosimosi228/kit/iam"
 	"github.com/mosimosi228/kit/postgres"
@@ -87,16 +90,48 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	defer pool.Close()
 	db.Set(pool)
 
+	if cfg.CDNConfigured() {
+		cdn := cfg.Media.CDN
+		store, openErr := blob.Open(ctx, blob.Options{
+			Endpoint:   cdn.Endpoint,
+			Bucket:     cdn.Bucket,
+			AccessKey:  cdn.AccessKey,
+			SecretKey:  cdn.SecretKey,
+			PublicBase: cdn.PublicBase,
+			Secure:     cdn.Secure,
+		})
+		if openErr != nil {
+			return fmt.Errorf("media cdn: %w", openErr)
+		}
+		defer store.Close()
+		media.Init(store)
+	}
+
 	if err = finance.RequireMigrated(cfg.Postgres.DSN); err != nil {
 		return err
 	}
-	fin, err := finance.Open(ctx, pool, "modules/finance/config.yaml", cfg.NATS.Name)
+	settings, err := budget.ParseSettings(
+		cfg.Budget.Shards,
+		cfg.Budget.LossTTL,
+		cfg.Budget.WinTTL,
+		cfg.Budget.Tick,
+		cfg.Budget.DayTimezone,
+		cfg.Budget.Advertise,
+		cfg.Budget.Public,
+	)
+	if err != nil {
+		return err
+	}
+	fin, err := finance.Open(ctx, pool, "modules/finance/config.yaml", cfg.NATS.Name, finance.TTL{
+		Loss: settings.LossTTL,
+		Win:  settings.WinTTL,
+	})
 	if err != nil {
 		return err
 	}
 	defer fin.Close(context.Background())
 	auctionbid.UseWallet(finance.Reserve, finance.Release)
-	handler.UseWallet(finance.Release, noteShow, noteClick)
+	handler.UseWallet(finance.Release, finance.Win, noteShow, noteClick)
 	auctiontest.UseWallet(finance.Release)
 	auctiontest.UseFund(finance.Ensure)
 	infracache.Init()
@@ -114,19 +149,6 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		return err
 	}
 
-	settings, err := budget.ParseSettings(
-		cfg.Budget.Shards,
-		cfg.Budget.LossTTL,
-		cfg.Budget.WinTTL,
-		cfg.Budget.Tick,
-		cfg.Budget.DayTimezone,
-		cfg.Budget.Advertise,
-		cfg.Budget.Public,
-	)
-
-	if err != nil {
-		return err
-	}
 	if settings.DayLocation != nil {
 		usersettings.SetFallback(settings.DayLocation.String())
 	}

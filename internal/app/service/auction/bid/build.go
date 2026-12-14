@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"ad-network/demand/internal/app/service/budget"
+	"ad-network/demand/internal/app/service/media"
 	"ad-network/demand/internal/domain"
 	"github.com/google/uuid"
 	"github.com/prebid/openrtb/v20/openrtb2"
@@ -189,11 +190,7 @@ func buildVideoVAST(c domain.VideoCreative, base string, n budget.Notices) strin
 }
 
 func isUploadVideo(raw string) bool {
-	lower := strings.ToLower(strings.TrimSpace(raw))
-	if !strings.Contains(lower, "/media/") {
-		return false
-	}
-	return strings.Contains(lower, ".mp4") || strings.Contains(lower, ".webm")
+	return media.IsUploadVideo(raw)
 }
 
 func formatVASTDuration(seconds int32) string {

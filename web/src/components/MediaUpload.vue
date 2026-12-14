@@ -9,7 +9,7 @@
     <img v-else-if="kind === 'image' && shownURL && !open" :src="shownURL" alt="" class="max-h-40 rounded-xl" />
     <video
       v-else-if="kind === 'video' && (localPreview || url) && !open"
-      :src="localPreview || url"
+      :src="localPreview || resolvedURL"
       class="max-h-64 w-full rounded-xl bg-black"
       controls
       playsinline
@@ -64,7 +64,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { previewURL } from '@/api/preview'
+import { previewURL, resolveMedia } from '@/api/preview'
 import { IAB_BANNER_SIZES, IAB_VIDEO_SIZES, adSizeKey, findAdSize, nearestAdSize, type AdSize } from '@/catalog'
 import Field from '@/components/Field.vue'
 import SelectField from '@/components/SelectField.vue'
@@ -99,7 +99,8 @@ const error = ref('')
 const localFile = ref<File | null>(null)
 const localPreview = ref('')
 const remotePreview = ref('')
-const shownURL = computed(() => remotePreview.value || props.url || '')
+const resolvedURL = computed(() => resolveMedia(props.url || ''))
+const shownURL = computed(() => remotePreview.value || resolvedURL.value)
 const source = ref<HTMLImageElement | null>(null)
 const mime = ref(props.url ? props.mime || '' : '')
 const duration = ref<number | null>(props.duration ?? null)

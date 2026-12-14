@@ -18,13 +18,17 @@ import (
 )
 
 var walletLoss = func(id string) {}
+var walletWin = func(id string) {}
 var walletShow = func(id string, user, campaign uuid.UUID, payment domain.Payment, micros int64) {}
 var walletClick = func(id string, user, campaign uuid.UUID, payment domain.Payment, micros int64) {}
 
 // UseWallet подключает журнал кошелька. Формулы баланса остаются в модуле.
-func UseWallet(loss func(id string), show, click func(id string, user, campaign uuid.UUID, payment domain.Payment, micros int64)) {
+func UseWallet(loss, win func(id string), show, click func(id string, user, campaign uuid.UUID, payment domain.Payment, micros int64)) {
 	if loss != nil {
 		walletLoss = loss
+	}
+	if win != nil {
+		walletWin = win
 	}
 	if show != nil {
 		walletShow = show
@@ -171,6 +175,7 @@ func applyLocal(kind, id string, dto stat.BidDto) {
 	case "win":
 		b.ExtendWin(key)
 		stat.Notice(stat.KindNurl, key)
+		walletWin(id)
 	case "loss":
 		b.Release(key)
 		walletLoss(id)

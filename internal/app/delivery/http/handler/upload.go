@@ -21,8 +21,10 @@ import (
 	"strings"
 
 	"ad-network/demand/internal/app/delivery/http/answer"
+	"ad-network/demand/internal/app/service/media"
 	"ad-network/demand/internal/domain"
 
+	"github.com/go-chi/render"
 	"github.com/google/uuid"
 )
 
@@ -163,6 +165,15 @@ func UploadMedia(w http.ResponseWriter, r *http.Request) {
 	}
 
 	name := hex.EncodeToString(hasher.Sum(nil)) + ext
+	if media.Enabled() {
+		ref, putErr := media.Store(r.Context(), name, tmp, kind)
+		if putErr != nil {
+			_ = render.Render(w, r, answer.ErrBadGateway(putErr))
+			return
+		}
+		answer.JSON(w, r, map[string]string{"url": ref, "mime": kind})
+		return
+	}
 	finalPath := filepath.Join(uploadDir, name)
 	if _, statErr := os.Stat(finalPath); statErr == nil {
 		_ = os.Remove(tmp)

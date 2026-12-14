@@ -47,6 +47,7 @@ export async function allPages<T>(load: (page: number) => Promise<Page<T>>): Pro
 }
 
 export const demand = {
+  mediaConfig: () => api.get<{ cdn_base: string }>('/media-config'),
   uploads: {
     create: (file: File) => {
       const body = new FormData()

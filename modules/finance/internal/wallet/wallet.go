@@ -2,10 +2,14 @@ package wallet
 
 import (
 	"context"
+	"encoding/binary"
 	"fmt"
+	"log/slog"
 	"sync"
+	"sync/atomic"
 	"time"
 
+	"ad-network/demand/internal/expiry"
 	"ad-network/demand/modules/finance/internal/config"
 	"ad-network/demand/modules/finance/internal/outbox"
 	"ad-network/demand/modules/finance/internal/store"
@@ -26,11 +30,15 @@ type Wallet struct {
 	box   *outbox.Log
 	now   func() time.Time
 
-	mu     sync.Mutex
-	users  map[uuid.UUID]*acc
-	holdMu sync.Mutex
-	holds  map[string]hold
-	hits   []hit
+	lossTTL    int64
+	winTTL     int64
+	horizonSec int64
+	slots      int
+
+	users      sync.Map
+	holds      *expiry.Wheel[[16]byte, hold]
+	heldMicros atomic.Int64
+	expireN    atomic.Int64
 
 	stop     chan struct{}
 	wake     chan struct{}
@@ -45,45 +53,126 @@ type acc struct {
 	reserved  int64
 	unsettled int64
 	maxBid    int64
+	spent     []int64
+	spentSec  []int64
 }
 
 func (a *acc) available() int64 {
 	return a.lease - a.reserved - a.unsettled
 }
 
+// note пишет попытку ставки в секунду. Вызывать под a.mu.
+func (a *acc) note(nowSec, micros int64, slots int) {
+	if slots < 1 {
+		slots = 1
+	}
+	if len(a.spent) != slots {
+		a.spent = make([]int64, slots)
+		a.spentSec = make([]int64, slots)
+	}
+	i := 0
+	if nowSec > 0 {
+		i = int(nowSec % int64(slots))
+	}
+	if a.spentSec[i] != nowSec {
+		a.spentSec[i] = nowSec
+		a.spent[i] = 0
+	}
+	a.spent[i] += micros
+}
+
+func (a *acc) target(nowSec, horizonSec int64) int64 {
+	target := a.maxBid
+	var spent int64
+	for i := range a.spent {
+		at := a.spentSec[i]
+		if at == 0 || nowSec < at {
+			continue
+		}
+		if nowSec-at <= horizonSec {
+			spent += a.spent[i]
+		}
+	}
+	if spent > target {
+		target = spent
+	}
+	return target
+}
+
 type hold struct {
-	bid      string
+	acc      *acc
 	user     uuid.UUID
 	campaign uuid.UUID
 	payment  uint8
 	micros   int64
+	until    int64
+	won      bool
 }
 
-type hit struct {
-	at    time.Time
-	user  uuid.UUID
-	micro int64
-}
-
-// New собирает кошелёк. Open поднимает его на старте процесса.
-func New(cfg config.Config, st store.Store, box *outbox.Log) *Wallet {
+// New собирает кошелёк. loss и win — сроки резерва, те же, что у лимита кампании.
+func New(cfg config.Config, st store.Store, box *outbox.Log, loss, win time.Duration) *Wallet {
+	lossSec := secs(loss)
+	winSec := secs(win)
+	hSec, slots := horizonOf(cfg.Horizon)
 	return &Wallet{
-		cfg:   cfg,
-		store: st,
-		box:   box,
-		now:   time.Now,
-		users: map[uuid.UUID]*acc{},
-		holds: map[string]hold{},
-		stop:  make(chan struct{}),
-		wake:  make(chan struct{}, 1),
+		cfg:        cfg,
+		store:      st,
+		box:        box,
+		now:        time.Now,
+		lossTTL:    lossSec,
+		winTTL:     winSec,
+		horizonSec: hSec,
+		slots:      slots,
+		holds:      expiry.New[[16]byte, hold](256, time.Duration(lossSec+winSec)*time.Second, holdHash, time.Now().Unix()),
+		stop:       make(chan struct{}),
+		wake:       make(chan struct{}, 1),
 	}
 }
 
-// SetNow подменяет часы в тестах.
-func (w *Wallet) SetNow(now func() time.Time) {
-	if now != nil {
-		w.now = now
+func secs(d time.Duration) int64 {
+	if d <= 0 {
+		return 1
 	}
+	s := int64(d / time.Second)
+	if d%time.Second != 0 {
+		s++
+	}
+	if s < 1 {
+		return 1
+	}
+	return s
+}
+
+func horizonOf(d time.Duration) (int64, int) {
+	sec := int64(d / time.Second)
+	if d%time.Second != 0 {
+		sec++
+	}
+	if sec < 1 {
+		sec = 1
+	}
+	return sec, int(sec) + 1
+}
+
+func holdHash(k [16]byte) uint64 {
+	return binary.LittleEndian.Uint64(k[:8])
+}
+
+func keyOf(bid string) ([16]byte, bool) {
+	id, err := uuid.Parse(bid)
+	if err != nil {
+		return [16]byte{}, false
+	}
+	return [16]byte(id), true
+}
+
+// SetNow подменяет часы в тестах и подтягивает часы колеса.
+func (w *Wallet) SetNow(now func() time.Time) {
+	if now == nil {
+		return
+	}
+	w.now = now
+	w.holds.Sync(now().Unix())
 }
 
 // Boot читает порции и журнал до приёма ставок.
@@ -97,17 +186,23 @@ func (w *Wallet) Boot(ctx context.Context) error {
 		return err
 	}
 	for _, row := range leases {
-		w.account(row.UserID).lease += row.Micros
+		acc := w.account(row.UserID)
+		acc.mu.Lock()
+		acc.lease += row.Micros
+		acc.mu.Unlock()
 	}
 	for _, rec := range w.box.Pending() {
-		w.account(rec.User).unsettled += rec.Micros
+		acc := w.account(rec.User)
+		acc.mu.Lock()
+		acc.unsettled += rec.Micros
+		acc.mu.Unlock()
 	}
 	return nil
 }
 
-// Loop крутит пополнение порции, heartbeat, возврат протухших порций и минутную пачку.
+// Loop крутит пополнение порции, heartbeat, возврат протухших порций, минутную пачку и срок резерва.
 func (w *Wallet) Loop(ctx context.Context) {
-	w.wg.Add(4)
+	w.wg.Add(5)
 	go w.every(ctx, w.cfg.Refill, func() {
 		_ = w.Refill(ctx)
 		_ = w.Heartbeat(ctx)
@@ -120,6 +215,9 @@ func (w *Wallet) Loop(ctx context.Context) {
 	})
 	go w.every(ctx, w.cfg.OutboxSync, func() {
 		_ = w.box.Sync()
+	})
+	go w.every(ctx, time.Second, func() {
+		w.expire(w.now())
 	})
 }
 
@@ -142,12 +240,6 @@ func (w *Wallet) kickRefill() {
 	case w.wake <- struct{}{}:
 	default:
 	}
-}
-
-func (w *Wallet) noteHit(user uuid.UUID, micros int64) {
-	w.mu.Lock()
-	w.hits = append(w.hits, hit{at: w.now(), user: user, micro: micros})
-	w.mu.Unlock()
 }
 
 func (w *Wallet) every(ctx context.Context, every time.Duration, fn func()) {
@@ -181,43 +273,70 @@ func (w *Wallet) Shutdown(ctx context.Context) error {
 }
 
 func (w *Wallet) releaseAll() {
-	w.holdMu.Lock()
-	holds := w.holds
-	w.holds = map[string]hold{}
-	w.holdMu.Unlock()
-	for _, h := range holds {
-		acc := w.account(h.user)
-		acc.mu.Lock()
-		acc.reserved -= h.micros
-		if acc.reserved < 0 {
-			acc.reserved = 0
-		}
-		acc.mu.Unlock()
+	sums := map[*acc]int64{}
+	var freed int64
+	w.holds.Drain(func(_ [16]byte, h hold) {
+		sums[h.acc] += h.micros
+		freed += h.micros
+	})
+	for a, m := range sums {
+		w.unreserve(a, m)
+	}
+	if freed != 0 {
+		w.heldMicros.Add(-freed)
 	}
 }
 
 func (w *Wallet) account(id uuid.UUID) *acc {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	row := w.users[id]
-	if row == nil {
-		row = &acc{}
-		w.users[id] = row
+	if v, ok := w.users.Load(id); ok {
+		return v.(*acc)
 	}
-	return row
+	row := &acc{}
+	actual, _ := w.users.LoadOrStore(id, row)
+	return actual.(*acc)
 }
 
 func (w *Wallet) ids() []uuid.UUID {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	out := make([]uuid.UUID, 0, len(w.users))
-	for id := range w.users {
-		out = append(out, id)
-	}
+	out := make([]uuid.UUID, 0)
+	w.users.Range(func(key, _ any) bool {
+		out = append(out, key.(uuid.UUID))
+		return true
+	})
 	return out
 }
 
+func (w *Wallet) put(k [16]byte, h hold, until int64) bool {
+	h.until = until
+	if !w.holds.Put(k, h, until) {
+		return false
+	}
+	w.heldMicros.Add(h.micros)
+	return true
+}
+
+func (w *Wallet) drop(k [16]byte) (hold, bool) {
+	h, ok := w.holds.Delete(k)
+	if !ok {
+		return hold{}, false
+	}
+	w.heldMicros.Add(-h.micros)
+	return h, true
+}
+
+func (w *Wallet) unreserve(a *acc, micros int64) {
+	if a == nil || micros == 0 {
+		return
+	}
+	a.mu.Lock()
+	a.reserved -= micros
+	if a.reserved < 0 {
+		a.reserved = 0
+	}
+	a.mu.Unlock()
+}
+
 // Reserve занимает цену в порции этой ноды. В базу и журнал не пишет.
+// ID ставки — uuid. Повтор того же id ничего не добавляет.
 func (w *Wallet) Reserve(user, campaign uuid.UUID, bid string, payment uint8, micros int64) bool {
 	if micros <= 0 {
 		return true
@@ -225,49 +344,67 @@ func (w *Wallet) Reserve(user, campaign uuid.UUID, bid string, payment uint8, mi
 	if user == uuid.Nil || bid == "" {
 		return false
 	}
-	w.noteHit(user, micros)
+	k, ok := keyOf(bid)
+	if !ok {
+		return false
+	}
+	if _, exists := w.holds.Get(k); exists {
+		return true
+	}
 	acc := w.account(user)
 	acc.mu.Lock()
-	defer acc.mu.Unlock()
 	if micros > acc.maxBid {
 		acc.maxBid = micros
 	}
-	w.holdMu.Lock()
-	if _, ok := w.holds[bid]; ok {
-		w.holdMu.Unlock()
-		return true
-	}
+	acc.note(w.now().Unix(), micros, w.slots)
 	if acc.available() < micros {
-		w.holdMu.Unlock()
+		acc.mu.Unlock()
 		w.kickRefill()
 		return false
 	}
 	acc.reserved += micros
-	w.holds[bid] = hold{bid: bid, user: user, campaign: campaign, payment: payment, micros: micros}
-	w.holdMu.Unlock()
+	acc.mu.Unlock()
+
+	h := hold{
+		acc: acc, user: user, campaign: campaign, payment: payment, micros: micros,
+		until: w.now().Unix() + w.lossTTL,
+	}
+	if !w.put(k, h, h.until) {
+		w.unreserve(acc, micros)
+		return true
+	}
 	return true
+}
+
+// Win переносит срок на win_ttl. Повторный вызов и nurl после просрочки ничего не делают.
+func (w *Wallet) Win(bid string) {
+	k, ok := keyOf(bid)
+	if !ok {
+		return
+	}
+	until := w.now().Unix() + w.winTTL
+	w.holds.Update(k, func(h *hold, cur int64) (int64, bool) {
+		if h.won {
+			h.until = cur
+			return cur, true
+		}
+		h.won = true
+		h.until = until
+		return until, true
+	})
 }
 
 // Release снимает резерв. Повторный вызов ничего не меняет.
 func (w *Wallet) Release(bid string) {
-	if bid == "" {
-		return
-	}
-	w.holdMu.Lock()
-	h, ok := w.holds[bid]
+	k, ok := keyOf(bid)
 	if !ok {
-		w.holdMu.Unlock()
 		return
 	}
-	delete(w.holds, bid)
-	w.holdMu.Unlock()
-	acc := w.account(h.user)
-	acc.mu.Lock()
-	acc.reserved -= h.micros
-	if acc.reserved < 0 {
-		acc.reserved = 0
+	h, ok := w.drop(k)
+	if !ok {
+		return
 	}
-	acc.mu.Unlock()
+	w.unreserve(h.acc, h.micros)
 }
 
 // CommitShow пишет журнал, если кампания платит за показ.
@@ -284,45 +421,53 @@ func (w *Wallet) commit(kind, bid string, user, campaign uuid.UUID, payment uint
 	if bid == "" || !pays(payment, kind) {
 		return nil
 	}
-	w.holdMu.Lock()
-	h, held := w.holds[bid]
-	if held {
-		if !pays(h.payment, kind) {
-			w.holdMu.Unlock()
+	k, ok := keyOf(bid)
+	if !ok {
+		return nil
+	}
+	var saved hold
+	matched := false
+	found := w.holds.Update(k, func(h *hold, until int64) (int64, bool) {
+		h.until = until
+		saved = *h
+		matched = pays(h.payment, kind)
+		return until, true
+	})
+	held := false
+	if found {
+		if !matched {
 			return nil
 		}
-		delete(w.holds, bid)
-		user, campaign, micros = h.user, h.campaign, h.micros
+		if _, ok := w.drop(k); ok {
+			held = true
+			user, campaign, micros = saved.user, saved.campaign, saved.micros
+		}
 	}
-	w.holdMu.Unlock()
 	if micros <= 0 || user == uuid.Nil {
 		if held {
-			w.putHold(h)
+			w.put(k, saved, saved.until)
 		}
 		return nil
 	}
-	ok, err := w.box.Append(outbox.Record{
+	wrote, err := w.box.Append(outbox.Record{
 		Bid: bid, Kind: kind, User: user, Campaign: campaign, Micros: micros,
 	})
 	if err != nil {
 		if held {
-			w.putHold(h)
+			w.put(k, saved, saved.until)
 		}
 		return err
 	}
-	if !ok {
+	if !wrote {
 		if held {
-			acc := w.account(h.user)
-			acc.mu.Lock()
-			acc.reserved -= h.micros
-			if acc.reserved < 0 {
-				acc.reserved = 0
-			}
-			acc.mu.Unlock()
+			w.unreserve(saved.acc, saved.micros)
 		}
 		return nil
 	}
 	acc := w.account(user)
+	if held && saved.acc != nil {
+		acc = saved.acc
+	}
 	acc.mu.Lock()
 	if held {
 		acc.reserved -= micros
@@ -335,12 +480,6 @@ func (w *Wallet) commit(kind, bid string, user, campaign uuid.UUID, payment uint
 	return nil
 }
 
-func (w *Wallet) putHold(h hold) {
-	w.holdMu.Lock()
-	w.holds[h.bid] = h
-	w.holdMu.Unlock()
-}
-
 func pays(payment uint8, kind string) bool {
 	switch kind {
 	case KindShow:
@@ -349,6 +488,30 @@ func pays(payment uint8, kind string) bool {
 		return payment == PayClick
 	default:
 		return false
+	}
+}
+
+// Expire снимает резервы, срок которых наступил. В базу не пишет.
+func (w *Wallet) Expire(now time.Time) {
+	w.expire(now)
+}
+
+func (w *Wallet) expire(now time.Time) {
+	sums := map[*acc]int64{}
+	var freed int64
+	w.holds.Advance(now.Unix(), func(_ [16]byte, h *hold) (int64, bool) {
+		sums[h.acc] += h.micros
+		freed += h.micros
+		return 0, false
+	})
+	for a, m := range sums {
+		w.unreserve(a, m)
+	}
+	if freed != 0 {
+		w.heldMicros.Add(-freed)
+	}
+	if w.expireN.Add(1)%60 == 0 {
+		slog.Info("finance holds", "count", w.holds.Len(), "micros", w.heldMicros.Load())
 	}
 }
 
@@ -378,11 +541,11 @@ func (w *Wallet) Refill(ctx context.Context) error {
 	w.refillMu.Lock()
 	defer w.refillMu.Unlock()
 	now := w.now()
-	hits := w.recent(now)
+	sec := now.Unix()
 	for _, id := range w.ids() {
 		acc := w.account(id)
 		acc.mu.Lock()
-		need := acc.target(hits, id) - acc.available()
+		need := acc.target(sec, w.horizonSec) - acc.available()
 		if need < 0 {
 			need = 0
 		}
@@ -436,33 +599,6 @@ func (w *Wallet) Ensure(ctx context.Context, user uuid.UUID, micros int64) error
 	return nil
 }
 
-func (a *acc) target(hits []hit, id uuid.UUID) int64 {
-	target := a.maxBid
-	var spent int64
-	for _, item := range hits {
-		if item.user == id {
-			spent += item.micro
-		}
-	}
-	if spent > target {
-		target = spent
-	}
-	return target
-}
-
-func (w *Wallet) recent(now time.Time) []hit {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	out := make([]hit, 0, len(w.hits))
-	for _, item := range w.hits {
-		if now.Sub(item.at) <= w.cfg.Horizon {
-			out = append(out, item)
-		}
-	}
-	w.hits = out
-	return out
-}
-
 // Heartbeat продлевает свои порции.
 func (w *Wallet) Heartbeat(ctx context.Context) error {
 	return w.store.Heartbeat(ctx, w.cfg.Node, w.now(), w.cfg.LeaseTTL)
@@ -480,13 +616,13 @@ func (w *Wallet) ReturnIdle(ctx context.Context) error {
 
 func (w *Wallet) returnIdle(ctx context.Context, keepCushion bool) error {
 	now := w.now()
-	hits := w.recent(now)
+	sec := now.Unix()
 	for _, id := range w.ids() {
 		acc := w.account(id)
 		acc.mu.Lock()
 		idle := acc.available()
 		if keepCushion {
-			idle -= acc.target(hits, id)
+			idle -= acc.target(sec, w.horizonSec)
 		}
 		if idle < 0 {
 			idle = 0

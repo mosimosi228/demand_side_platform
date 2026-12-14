@@ -4,6 +4,7 @@ import (
 	"context"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"ad-network/demand/internal/domain"
 	fincfg "ad-network/demand/modules/finance/internal/config"
@@ -24,8 +25,14 @@ type Runtime struct {
 
 var current atomic.Pointer[wallet.Wallet]
 
+// TTL — сроки резерва. Те же loss_ttl и win_ttl, что у лимита кампании.
+type TTL struct {
+	Loss time.Duration
+	Win  time.Duration
+}
+
 // Open читает config.yaml модуля, поднимает журнал и порции до приёма ставок.
-func Open(ctx context.Context, pool *postgres.Pool, configPath, node string) (*Runtime, error) {
+func Open(ctx context.Context, pool *postgres.Pool, configPath, node string, ttl TTL) (*Runtime, error) {
 	cfg, err := fincfg.Load(configPath, node)
 	if err != nil {
 		return nil, err
@@ -34,7 +41,7 @@ func Open(ctx context.Context, pool *postgres.Pool, configPath, node string) (*R
 	if err != nil {
 		return nil, err
 	}
-	w := wallet.New(cfg, store.NewPostgres(pool), box)
+	w := wallet.New(cfg, store.NewPostgres(pool), box, ttl.Loss, ttl.Win)
 	if err = w.Boot(ctx); err != nil {
 		_ = box.Close()
 		return nil, err
@@ -89,6 +96,13 @@ func Reserve(user, campaign uuid.UUID, bid string, payment domain.Payment, micro
 func Release(bid string) {
 	if w := current.Load(); w != nil {
 		w.Release(bid)
+	}
+}
+
+// Win переносит резерв на win_ttl. Деньги не двигает.
+func Win(bid string) {
+	if w := current.Load(); w != nil {
+		w.Win(bid)
 	}
 }
 

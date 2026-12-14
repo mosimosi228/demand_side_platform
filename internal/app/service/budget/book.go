@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"ad-network/demand/internal/domain"
+	"ad-network/demand/internal/expiry"
 	"github.com/google/uuid"
 )
 
@@ -28,6 +29,9 @@ type camp struct {
 	tookMoney atomic.Int64
 	tookShow  atomic.Int64
 	tookClick atomic.Int64
+	heldMoney atomic.Int64
+	heldShow  atomic.Int64
+	heldClick atomic.Int64
 	zone      string
 	shardDay  time.Time
 }
@@ -50,7 +54,7 @@ type Book struct {
 	mu       sync.Mutex
 	camps    map[uint32]*camp
 	byID     map[uuid.UUID]*camp
-	holds    *ring
+	holds    *expiry.Wheel[string, slot]
 	clock    time.Time
 	day      time.Time
 }
@@ -64,7 +68,7 @@ func New(settings Settings, lease Lease) *Book {
 		lease:    lease,
 		camps:    map[uint32]*camp{},
 		byID:     map[uuid.UUID]*camp{},
-		holds:    newRing(),
+		holds:    expiry.New[string, slot](256, settings.LossTTL+settings.WinTTL, holdKey, now.Unix()),
 		clock:    now,
 		day:      truncateDay(now),
 	}
@@ -88,7 +92,9 @@ func (b *Book) Now() time.Time {
 func (b *Book) Advance(d time.Duration) {
 	b.mu.Lock()
 	b.clock = b.clock.Add(d)
+	now := b.clock
 	b.mu.Unlock()
+	b.syncClock(now)
 }
 
 // SetTime ставит часы. День, который уже сброшен, вперёд не двигает:
@@ -103,6 +109,14 @@ func (b *Book) SetTime(t time.Time) {
 		b.day = day
 	}
 	b.mu.Unlock()
+	b.syncClock(t)
+}
+
+func (b *Book) syncClock(now time.Time) {
+	if b == nil || b.holds == nil {
+		return
+	}
+	b.holds.Sync(now.Unix())
 }
 
 func (b *Book) today() time.Time {
@@ -401,18 +415,19 @@ type grab struct {
 }
 
 func (b *Book) occupy(c *camp, key Key, q Quote) bool {
-	if s := b.holds.get(key); s != nil {
+	if _, ok := b.holds.Get(key.String()); ok {
 		return true
 	}
 	place, ok := b.occupyMeters(c, q)
 	if !ok {
 		return false
 	}
-	until := b.Now().Unix() + int64(b.settings.LossTTL.Seconds())
-	if until <= b.Now().Unix() {
-		until = b.Now().Unix() + 1
+	now := b.Now().Unix()
+	until := now + int64(b.settings.LossTTL.Seconds())
+	if until <= now {
+		until = now + 1
 	}
-	b.holds.put(&slot{
+	s := slot{
 		key:       key,
 		bitID:     c.bitID,
 		day:       b.today(),
@@ -423,15 +438,22 @@ func (b *Book) occupy(c *camp, key Key, q Quote) bool {
 		openClick: q.Click,
 		until:     until,
 		place:     place,
-	})
+	}
+	if !b.holds.Put(key.String(), s, until) {
+		b.refund(c, place, q.Money, q.Show, q.Click)
+		return true
+	}
 	if q.Money > 0 {
 		c.tookMoney.Add(q.Money)
+		c.heldMoney.Add(q.Money)
 	}
 	if q.Show > 0 {
 		c.tookShow.Add(q.Show)
+		c.heldShow.Add(q.Show)
 	}
 	if q.Click > 0 {
 		c.tookClick.Add(q.Click)
+		c.heldClick.Add(q.Click)
 	}
 	return true
 }
@@ -500,34 +522,58 @@ func (b *Book) occupyMeters(c *camp, q Quote) (places, bool) {
 	return place, true
 }
 
-func (b *Book) refund(c *camp, s *slot, money, show, click int64) {
-	if c == nil || s == nil {
+func (b *Book) refund(c *camp, place places, money, show, click int64) {
+	if c == nil {
 		return
 	}
 	if money > 0 {
 		if c.moneyDay != nil {
-			c.moneyDay.give(s.place.moneyDay, money)
+			c.moneyDay.give(place.moneyDay, money)
 		}
 		if c.moneyAll != nil {
-			c.moneyAll.give(s.place.moneyAll, money)
+			c.moneyAll.give(place.moneyAll, money)
 		}
 	}
 	if show > 0 {
 		if c.showDay != nil {
-			c.showDay.give(s.place.showDay, show)
+			c.showDay.give(place.showDay, show)
 		}
 		if c.showAll != nil {
-			c.showAll.give(s.place.showAll, show)
+			c.showAll.give(place.showAll, show)
 		}
 	}
 	if click > 0 {
 		if c.clickDay != nil {
-			c.clickDay.give(s.place.clickDay, click)
+			c.clickDay.give(place.clickDay, click)
 		}
 		if c.clickAll != nil {
-			c.clickAll.give(s.place.clickAll, click)
+			c.clickAll.give(place.clickAll, click)
 		}
 	}
+}
+
+func addHeld(c *camp, money, show, click int64) {
+	if c == nil {
+		return
+	}
+	if money != 0 {
+		c.heldMoney.Add(money)
+	}
+	if show != 0 {
+		c.heldShow.Add(show)
+	}
+	if click != 0 {
+		c.heldClick.Add(click)
+	}
+}
+
+type giveBack struct {
+	bit   uint32
+	day   time.Time
+	place places
+	money int64
+	show  int64
+	click int64
 }
 
 func (b *Book) campBit(bit uint32) *camp {
@@ -536,42 +582,64 @@ func (b *Book) campBit(bit uint32) *camp {
 	return b.camps[bit]
 }
 
+func (b *Book) winUntil() int64 {
+	return b.Now().Unix() + int64(b.settings.WinTTL.Seconds())
+}
+
 // ExtendWin переносит срок. Суммы не меняет.
 func (b *Book) ExtendWin(key Key) {
-	s := b.holds.get(key)
-	if s == nil || s.seenWin {
+	if !key.Ok() {
 		return
 	}
-	s.seenWin = true
-	s.until = b.Now().Unix() + int64(b.settings.WinTTL.Seconds())
-	b.holds.put(s)
+	until := b.winUntil()
+	b.holds.Update(key.String(), func(s *slot, cur int64) (int64, bool) {
+		if s.seenWin {
+			return cur, true
+		}
+		s.seenWin = true
+		s.until = until
+		return until, true
+	})
 }
 
 // Release возвращает открытый остаток на шарды, если день ещё сегодняшний.
 func (b *Book) Release(key Key) {
-	s := b.holds.get(key)
-	if s == nil || s.seenLoss {
+	if !key.Ok() {
 		return
 	}
-	s.seenLoss = true
-	b.releaseSlot(s)
+	today := b.today()
+	until := b.winUntil()
+	var back *giveBack
+	b.holds.Update(key.String(), func(s *slot, cur int64) (int64, bool) {
+		if s.seenLoss {
+			return cur, true
+		}
+		s.seenLoss = true
+		if s.openMoney == 0 && s.openShow == 0 && s.openClick == 0 {
+			s.until = until
+			return until, true
+		}
+		back = &giveBack{
+			bit: s.bitID, day: s.day, place: s.place,
+			money: s.openMoney, show: s.openShow, click: s.openClick,
+		}
+		s.openMoney, s.openShow, s.openClick = 0, 0, 0
+		s.until = until
+		return until, true
+	})
+	b.give(back, today)
 }
 
-func (b *Book) releaseSlot(s *slot) {
-	if s == nil {
+func (b *Book) give(back *giveBack, today time.Time) {
+	if back == nil {
 		return
 	}
-	c := b.campBit(s.bitID)
-	if s.openMoney == 0 && s.openShow == 0 && s.openClick == 0 {
-		s.until = b.Now().Unix() + int64(b.settings.WinTTL.Seconds())
-		return
-	}
-	if c != nil && sameDay(s.day, b.today()) {
-		b.refund(c, s, s.openMoney, s.openShow, s.openClick)
+	c := b.campBit(back.bit)
+	addHeld(c, -back.money, -back.show, -back.click)
+	if c != nil && sameDay(back.day, today) {
+		b.refund(c, back.place, back.money, back.show, back.click)
 		b.refreshStop(c)
 	}
-	s.openMoney, s.openShow, s.openClick = 0, 0, 0
-	s.until = b.Now().Unix() + int64(b.settings.WinTTL.Seconds())
 }
 
 func sameDay(a, b time.Time) bool {
@@ -580,91 +648,141 @@ func sameDay(a, b time.Time) bool {
 
 // CommitShow закрывает показ и, при оплате за показ, деньги.
 func (b *Book) CommitShow(key Key) {
-	s := b.holds.get(key)
-	if s != nil && s.seenShow {
-		return
-	}
-	if s != nil && !s.closed {
-		s.seenShow = true
-		s.openShow = 0
-		if s.payment == domain.PaymentPerShow {
-			s.openMoney = 0
-		}
-		s.until = b.Now().Unix() + int64(b.settings.WinTTL.Seconds())
-		b.holds.put(s)
-		return
-	}
-	b.late(key, true, false)
+	b.commit(key, true)
 }
 
 // CommitClick закрывает клик и, при оплате за клик, деньги.
 func (b *Book) CommitClick(key Key) {
-	s := b.holds.get(key)
-	if s != nil && s.seenClick {
+	b.commit(key, false)
+}
+
+func (b *Book) commit(key Key, show bool) {
+	if !key.Ok() {
 		return
 	}
-	if s != nil && !s.closed {
-		s.seenClick = true
-		s.openClick = 0
-		if s.payment == domain.PaymentPerClick {
-			s.openMoney = 0
+	until := b.winUntil()
+	const (
+		actMiss = iota
+		actSeen
+		actClosed
+		actDone
+	)
+	act := actMiss
+	var bit uint32
+	var money, nShow, nClick int64
+	found := b.holds.Update(key.String(), func(s *slot, cur int64) (int64, bool) {
+		seen := s.seenClick
+		if show {
+			seen = s.seenShow
 		}
-		s.until = b.Now().Unix() + int64(b.settings.WinTTL.Seconds())
-		b.holds.put(s)
+		if seen {
+			act = actSeen
+			return cur, true
+		}
+		if s.closed {
+			act = actClosed
+			return cur, true
+		}
+		act = actDone
+		bit = s.bitID
+		if show {
+			s.seenShow = true
+			nShow = s.openShow
+			s.openShow = 0
+			if s.payment == domain.PaymentPerShow {
+				money = s.openMoney
+				s.openMoney = 0
+			}
+		} else {
+			s.seenClick = true
+			nClick = s.openClick
+			s.openClick = 0
+			if s.payment == domain.PaymentPerClick {
+				money = s.openMoney
+				s.openMoney = 0
+			}
+		}
+		s.until = until
+		return until, true
+	})
+	if !found || act == actClosed {
+		b.late(key, show, !show)
 		return
 	}
-	b.late(key, false, true)
+	if act == actDone {
+		addHeld(b.campBit(bit), -money, -nShow, -nClick)
+	}
 }
 
 func (b *Book) late(key Key, show, click bool) {
-	s := b.holds.get(key)
-	if s == nil {
+	if !key.Ok() {
 		return
 	}
-	if show && s.seenShow {
+	today := b.today()
+	until := b.winUntil()
+	var q Quote
+	var bit uint32
+	proceed := false
+	found := b.holds.Update(key.String(), func(s *slot, cur int64) (int64, bool) {
+		if (show && s.seenShow) || (click && s.seenClick) {
+			return cur, true
+		}
+		if !sameDay(s.day, today) {
+			if show {
+				s.seenShow = true
+			}
+			if click {
+				s.seenClick = true
+			}
+			return cur, true
+		}
+		q = s.quote
+		bit = s.bitID
+		proceed = true
+		return cur, true
+	})
+	if !found || !proceed {
 		return
 	}
-	if click && s.seenClick {
+	if show {
+		q.Click = 0
+		if q.Payment != domain.PaymentPerShow {
+			q.Money = 0
+		}
+	}
+	if click {
+		q.Show = 0
+		if q.Payment != domain.PaymentPerClick {
+			q.Money = 0
+		}
+	}
+	c := b.campBit(bit)
+	if c == nil {
 		return
 	}
-	if !sameDay(s.day, b.today()) {
+	place, ok := b.occupyMeters(c, q)
+	if !ok {
+		c.stopped.Store(true)
+		return
+	}
+	won := false
+	b.holds.Update(key.String(), func(s *slot, cur int64) (int64, bool) {
+		if (show && s.seenShow) || (click && s.seenClick) {
+			return cur, true
+		}
 		if show {
 			s.seenShow = true
 		}
 		if click {
 			s.seenClick = true
 		}
-		return
+		s.until = until
+		won = true
+		return until, true
+	})
+	if !won {
+		b.refund(c, place, q.Money, q.Show, q.Click)
 	}
-	q := s.quote
-	if show {
-		q.Click = 0
-		if s.payment != domain.PaymentPerShow {
-			q.Money = 0
-		}
-	}
-	if click {
-		q.Show = 0
-		if s.payment != domain.PaymentPerClick {
-			q.Money = 0
-		}
-	}
-	c := b.campBit(s.bitID)
-	if c == nil {
-		return
-	}
-	if _, ok := b.occupyMeters(c, q); !ok {
-		c.stopped.Store(true)
-		return
-	}
-	if show {
-		s.seenShow = true
-	}
-	if click {
-		s.seenClick = true
-	}
-	s.until = b.Now().Unix() + int64(b.settings.WinTTL.Seconds())
-	b.holds.put(s)
 }
 
 func (b *Book) refreshStop(c *camp) {
@@ -755,8 +873,8 @@ func (b *Book) LiveMoney(bitID uint32) int {
 
 // OpenHold — сколько ещё открыто в удержании.
 func (b *Book) OpenHold(key Key) Quote {
-	s := b.holds.get(key)
-	if s == nil {
+	s, ok := b.holds.Get(key.String())
+	if !ok {
 		return Quote{}
 	}
 	return Quote{Money: s.openMoney, Show: s.openShow, Click: s.openClick, Payment: s.payment}
@@ -764,15 +882,26 @@ func (b *Book) OpenHold(key Key) Quote {
 
 func (b *Book) expire(now time.Time) {
 	sec := now.Unix()
-	for _, s := range b.holds.due(sec) {
+	today := truncateDay(now.In(b.DayLocation()))
+	win := sec + int64(b.settings.WinTTL.Seconds())
+	var backs []giveBack
+	b.holds.Advance(sec, func(_ string, s *slot) (int64, bool) {
 		if s.closed {
-			b.holds.drop(s.key)
-			continue
+			return 0, false
 		}
-		b.releaseSlot(s)
+		if s.openMoney != 0 || s.openShow != 0 || s.openClick != 0 {
+			backs = append(backs, giveBack{
+				bit: s.bitID, day: s.day, place: s.place,
+				money: s.openMoney, show: s.openShow, click: s.openClick,
+			})
+		}
+		s.openMoney, s.openShow, s.openClick = 0, 0, 0
 		s.closed = true
-		s.until = sec + int64(b.settings.WinTTL.Seconds())
-		b.holds.put(s)
+		s.until = win
+		return win, true
+	})
+	for i := range backs {
+		b.give(&backs[i], today)
 	}
 }
 
@@ -1094,9 +1223,24 @@ func (b *Book) SetMoneyAll(bitID uint32, v int64) {
 
 // Shutdown возвращает свободные шарды и открытые удержания. Незакрытый Take не становится списанием.
 func (b *Book) Shutdown(ctx context.Context) error {
-	for _, s := range b.holds.open() {
-		b.releaseSlot(s)
+	today := b.today()
+	var backs []giveBack
+	b.holds.Range(func(_ string, s *slot) {
+		if s.closed {
+			return
+		}
+		if s.openMoney == 0 && s.openShow == 0 && s.openClick == 0 {
+			return
+		}
+		backs = append(backs, giveBack{
+			bit: s.bitID, day: s.day, place: s.place,
+			money: s.openMoney, show: s.openShow, click: s.openClick,
+		})
+		s.openMoney, s.openShow, s.openClick = 0, 0, 0
 		s.closed = true
+	})
+	for i := range backs {
+		b.give(&backs[i], today)
 	}
 	b.mu.Lock()
 	camps := make([]*camp, 0, len(b.camps))

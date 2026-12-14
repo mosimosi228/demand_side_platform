@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { api } from '@/api/client'
+import { loadMediaConfig } from '@/api/preview'
 
 export type Me = {
   id: string
@@ -36,8 +37,9 @@ export function ensureMe() {
   if (!loading) {
     loading = api
       .get<Me>('/auth/me')
-      .then(({ data }) => {
+      .then(async ({ data }) => {
         me.value = { ...data, permissions: data.permissions ?? [] }
+        await loadMediaConfig()
       })
       .finally(() => {
         loading = null

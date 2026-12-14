@@ -43,7 +43,7 @@ func (b *Book) Snapshot(ctx context.Context, c domain.Campaign) Snapshot {
 	if x != nil {
 		dayFree = Quote{Money: totalOf(x.moneyDay), Show: totalOf(x.showDay), Click: totalOf(x.clickDay)}
 		allFree = Quote{Money: totalOf(x.moneyAll), Show: totalOf(x.showAll), Click: totalOf(x.clickAll)}
-		held = b.holds.held(x.bitID)
+		held = Quote{Money: x.heldMoney.Load(), Show: x.heldShow.Load(), Click: x.heldClick.Load()}
 		stopped = x.stopped.Load()
 		c.Limits = x.caps
 	}

@@ -133,6 +133,7 @@ import BrandLockup from '@/components/BrandLockup.vue'
 import { allowed, allowedAny, currentMe, forgetMe } from '@/api/access'
 import { api } from '@/api/client'
 import { demand } from '@/api/demand'
+import { loadMediaConfig } from '@/api/preview'
 import { clearSession, session } from '@/api/session'
 import { managerLink, managerName, managerTelegram } from '@/brand'
 import { money } from '@/catalog'
@@ -175,6 +176,7 @@ onMounted(async () => {
   await nextTick()
   showActiveDock()
   try {
+    await loadMediaConfig()
     const profile = await demand.profile.get()
     setProfileZone(profile.timezone)
   } catch {

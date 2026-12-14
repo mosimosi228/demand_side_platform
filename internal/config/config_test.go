@@ -74,6 +74,9 @@ func TestDistFileLoads(t *testing.T) {
 	if cfg.CTR.Enabled || cfg.CTR.Every != "5m" || cfg.CTR.Interval != 5*time.Minute {
 		t.Fatalf("ctr %+v", cfg.CTR)
 	}
+	if cfg.CDNConfigured() {
+		t.Fatal("dist cdn")
+	}
 }
 
 func TestBudgetPublicRequired(t *testing.T) {
@@ -313,5 +316,61 @@ budget:
 `)
 	if _, err := Load(p); err == nil || !strings.Contains(err.Error(), "loss_ttl") {
 		t.Fatal("ttl")
+	}
+}
+
+func TestMediaCDNEmpty(t *testing.T) {
+	p := writeCfg(t, `
+listen: 127.0.0.1:1
+postgres:
+  dsn: postgres://x
+`+origins())
+	cfg, err := Load(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.CDNConfigured() {
+		t.Fatal("empty cdn")
+	}
+}
+
+func TestMediaCDNBoth(t *testing.T) {
+	p := writeCfg(t, `
+listen: 127.0.0.1:1
+postgres:
+  dsn: postgres://x
+media:
+  cdn:
+    endpoint: https://s3.example.com
+    bucket: creatives
+    access_key: key
+    secret_key: secret
+    public_base: https://cdn.example.com
+    secure: true
+`+origins())
+	cfg, err := Load(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.CDNConfigured() {
+		t.Fatal("cdn off")
+	}
+	if cfg.Media.CDN.Endpoint != "https://s3.example.com" || cfg.Media.CDN.Bucket != "creatives" || cfg.Media.CDN.PublicBase != "https://cdn.example.com" || !cfg.Media.CDN.Secure {
+		t.Fatalf("%+v", cfg.Media.CDN)
+	}
+}
+
+func TestMediaCDNEndpointOnly(t *testing.T) {
+	p := writeCfg(t, `
+listen: 127.0.0.1:1
+postgres:
+  dsn: postgres://x
+media:
+  cdn:
+    endpoint: https://s3.example.com
+`+origins())
+	_, err := Load(p)
+	if err == nil || !strings.Contains(err.Error(), "endpoint и bucket") {
+		t.Fatal(err)
 	}
 }

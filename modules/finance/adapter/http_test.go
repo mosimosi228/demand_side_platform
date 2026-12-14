@@ -44,7 +44,7 @@ func TestHTTPBalanceHistoryAndMoves(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = box.Close() })
-	w := wallet.New(config.Defaults("node"), store.NewMemory(), box)
+	w := wallet.New(config.Defaults("node"), store.NewMemory(), box, 5*time.Second, 30*time.Minute)
 	w.SetNow(func() time.Time { return time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC) })
 	Use(w)
 	reg := provider.New()

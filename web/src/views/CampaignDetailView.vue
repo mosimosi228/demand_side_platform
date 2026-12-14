@@ -407,7 +407,8 @@ async function loadThumbs() {
           next[item.id] = row.image_url ? await previewURL(row.image_url) : ''
         } else if (format === 'native') {
           const assets = await demand.assets.list(item.id)
-          next[item.id] = assets.find((asset) => asset.image_url)?.image_url || ''
+          const raw = assets.find((asset) => asset.image_url)?.image_url || ''
+          next[item.id] = raw ? await previewURL(raw) : ''
         } else {
           next[item.id] = ''
         }

@@ -200,6 +200,7 @@ import { useToast } from 'vue-toast-notification'
 import { allPages, demand } from '@/api/demand'
 import type { Creative, Format, Status, TabBehavior } from '@/api/types'
 import { allowed } from '@/api/access'
+import { resolveMedia } from '@/api/preview'
 import { AD_POSITIONS, IAB_BANNER_SIZES, STATUS_LABEL, TAB_LABEL, TABS, VIDEO_LINEAR, VIDEO_PLACEMENTS, adSizeKey, findAdSize, splitList, statusChoices, statusFieldLocked, targetOptionLabel } from '@/catalog'
 import TargetSelect from '@/components/TargetSelect.vue'
 import NativeAssets from '@/components/campaign/NativeAssets.vue'
@@ -333,7 +334,8 @@ function escapeAttr(value: string) {
 
 function bannerMarkup() {
   const href = escapeAttr(display.redirect_url.trim() || 'https://')
-  const src = escapeAttr(display.image_url.trim())
+  const stored = display.image_url.trim()
+  const src = escapeAttr(resolveMedia(stored) || stored)
   const alt = escapeAttr(display.alt_text.trim())
   const pixels = splitList(display.pixels)
     .map((url) => `<img src="${escapeAttr(url)}" width="1" height="1" alt="">`)
@@ -368,8 +370,13 @@ function onVideoMeta(meta: { mime: string; width: number; height: number; durati
 }
 
 function isVideoFileURL(url: string) {
+  const raw = url.trim()
+  if (raw.toLowerCase().startsWith('cdn://')) {
+    const path = raw.slice(6).split(/[?#]/)[0].toLowerCase()
+    return path.endsWith('.mp4') || path.endsWith('.webm')
+  }
   try {
-    const path = new URL(url, 'http://local').pathname.toLowerCase()
+    const path = new URL(raw, 'http://local').pathname.toLowerCase()
     return path.includes('/media/') && (path.endsWith('.mp4') || path.endsWith('.webm'))
   } catch {
     return false

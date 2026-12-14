@@ -2,14 +2,16 @@ package campaignstore
 
 import (
 	"context"
+	"log/slog"
 	"math/big"
 	"strings"
 
 	"ad-network/demand/internal/app/service/budget"
+	"ad-network/demand/internal/app/service/media"
 	"ad-network/demand/internal/app/service/usersettings"
 	"ad-network/demand/internal/domain"
 	"ad-network/demand/internal/infra/db"
-	"ad-network/demand/internal/infra/db/maps"
+	mapping "ad-network/demand/internal/infra/db/maps"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -91,8 +93,15 @@ func Reload(ctx context.Context) error {
 		}
 	}
 	assetsByCreative := make(map[uuid.UUID][]domain.NativeAsset, len(nativeRows))
+	brokenMedia := map[uuid.UUID]struct{}{}
 	for _, a := range assetRows {
 		if a == nil {
+			continue
+		}
+		imageURL, okImage := resolveOrSkip(strVal(a.ImageUrl))
+		vastURL, okVast := resolveOrSkip(strVal(a.VastUrl))
+		if !okImage || !okVast {
+			brokenMedia[a.CreativeID] = struct{}{}
 			continue
 		}
 		assetsByCreative[a.CreativeID] = append(assetsByCreative[a.CreativeID], domain.NativeAsset{
@@ -102,11 +111,11 @@ func Reload(ctx context.Context) error {
 			Required: a.Required,
 			Text:     strVal(a.TextValue),
 			Number:   numericVal(a.NumberValue),
-			ImageURL: strVal(a.ImageUrl),
+			ImageURL: imageURL,
 			Width:    int4Val(a.ImageWidth),
 			Height:   int4Val(a.ImageHeight),
 			Mime:     strVal(a.MimeType),
-			VastURL:  strVal(a.VastUrl),
+			VastURL:  vastURL,
 		})
 	}
 	trackersByCreative := make(map[uuid.UUID][]domain.NativeTracker, len(nativeRows))
@@ -232,7 +241,12 @@ func Reload(ctx context.Context) error {
 		case domain.FormatVideo:
 			vc := domain.VideoCreative{Creative: base}
 			if s, ok := videoByCreative[cr.ID]; ok {
-				vc.VastURL = s.VastUrl
+				vastURL, okURL := resolveOrSkip(s.VastUrl)
+				if !okURL {
+					slog.Warn("creative skipped: cdn not configured", "creative", cr.ID)
+					continue
+				}
+				vc.VastURL = vastURL
 				vc.Mimes = append([]string(nil), s.MimeTypes...)
 				vc.Duration = int4Val(s.Duration)
 				vc.Width = int4Val(s.Width)
@@ -251,9 +265,14 @@ func Reload(ctx context.Context) error {
 		case domain.FormatDisplay:
 			dc := domain.DisplayCreative{Creative: base}
 			if s, ok := displayByCreative[cr.ID]; ok {
+				imageURL, okURL := resolveOrSkip(strVal(s.ImageUrl))
+				if !okURL {
+					slog.Warn("creative skipped: cdn not configured", "creative", cr.ID)
+					continue
+				}
 				dc.Width = s.Width
 				dc.Height = s.Height
-				dc.ImageURL = strVal(s.ImageUrl)
+				dc.ImageURL = imageURL
 				dc.Mime = strVal(s.MimeType)
 				dc.Alt = strVal(s.AltText)
 				dc.IframeURL = strVal(s.IframeUrl)
@@ -263,6 +282,10 @@ func Reload(ctx context.Context) error {
 			c.Display = append(c.Display, dc)
 
 		case domain.FormatNative:
+			if _, bad := brokenMedia[cr.ID]; bad {
+				slog.Warn("creative skipped: cdn not configured", "creative", cr.ID)
+				continue
+			}
 			nc := domain.NativeCreative{
 				Creative: base,
 				Version:  "1.2",
@@ -289,6 +312,12 @@ func Reload(ctx context.Context) error {
 		b.ApplyAll(All())
 	}
 	return nil
+}
+
+// resolveOrSkip разворачивает cdn:// в публичный URL.
+// false — ключ CDN, а хранилище не настроено: креатив в торги не идёт.
+func resolveOrSkip(raw string) (string, bool) {
+	return media.Resolve(raw)
 }
 
 func strVal(v *string) string {

@@ -948,6 +948,7 @@
 import {computed, nextTick, onBeforeUnmount, onMounted, ref, useSlots, watch, type Component} from 'vue'
 import {useMediaQuery} from '@vueuse/core'
 import type {AxiosInstance} from 'axios'
+import {resolveMedia as resolveCdnMedia} from '@/api/preview'
 
 type T = any
 
@@ -2407,7 +2408,7 @@ const resolveMedia = (item: T, col: Column): Record<string, any> | null => {
 }
 
 const mediaUrlFrom = (media: Record<string, any> | null): string => {
-  const path = String(media?.storage_url || media?.url || '')
+  const path = resolveCdnMedia(String(media?.storage_url || media?.url || ''))
   if (!path) return ''
   if (/^https?:\/\//i.test(path)) return path
   const baseURL = String((props.client as any)?.defaults?.baseURL || '')
