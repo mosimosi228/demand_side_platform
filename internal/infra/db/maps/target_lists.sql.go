@@ -383,7 +383,7 @@ func (q *Queries) GetOrCreateTargetBrowserVersion(ctx context.Context, arg GetOr
 const getOrCreateTargetCarrier = `-- name: GetOrCreateTargetCarrier :one
 INSERT INTO target_carriers (name, country_id)
 VALUES ($1, $2)
-ON CONFLICT (name, country_id) DO UPDATE
+ON CONFLICT (name, COALESCE(country_id, 0)) DO UPDATE
     SET name = target_carriers.name
 RETURNING id, name, country_id, status
 `
@@ -473,7 +473,7 @@ func (q *Queries) GetOrCreateTargetDeviceModel(ctx context.Context, name string)
 const getOrCreateTargetISP = `-- name: GetOrCreateTargetISP :one
 INSERT INTO target_isps (name, country_id)
 VALUES ($1, $2)
-ON CONFLICT (name, country_id) DO UPDATE
+ON CONFLICT (name, COALESCE(country_id, 0)) DO UPDATE
     SET name = target_isps.name
 RETURNING id, name, country_id, status
 `

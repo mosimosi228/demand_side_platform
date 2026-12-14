@@ -20,7 +20,7 @@ ALTER TABLE target_isps
     ADD COLUMN status status_type NOT NULL DEFAULT 'active';
 
 CREATE UNIQUE INDEX target_isps_name_country_key
-    ON target_isps (name, country_id) NULLS NOT DISTINCT;
+    ON target_isps (name, COALESCE(country_id, 0));
 
 ALTER TABLE target_carriers
     DROP CONSTRAINT target_carriers_name_key,
@@ -28,7 +28,7 @@ ALTER TABLE target_carriers
     ADD COLUMN status status_type NOT NULL DEFAULT 'active';
 
 CREATE UNIQUE INDEX target_carriers_name_country_key
-    ON target_carriers (name, country_id) NULLS NOT DISTINCT;
+    ON target_carriers (name, COALESCE(country_id, 0));
 
 ALTER TABLE target_operating_systems
     ADD COLUMN status status_type NOT NULL DEFAULT 'active';

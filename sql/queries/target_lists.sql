@@ -12,7 +12,7 @@ ORDER BY name, code;
 -- name: GetOrCreateTargetISP :one
 INSERT INTO target_isps (name, country_id)
 VALUES ($1, $2)
-ON CONFLICT (name, country_id) DO UPDATE
+ON CONFLICT (name, COALESCE(country_id, 0)) DO UPDATE
     SET name = target_isps.name
 RETURNING *;
 
@@ -23,7 +23,7 @@ ORDER BY name;
 -- name: GetOrCreateTargetCarrier :one
 INSERT INTO target_carriers (name, country_id)
 VALUES ($1, $2)
-ON CONFLICT (name, country_id) DO UPDATE
+ON CONFLICT (name, COALESCE(country_id, 0)) DO UPDATE
     SET name = target_carriers.name
 RETURNING *;
 
