@@ -43,6 +43,56 @@ func TestBuildDisplayAbsoluteMediaAndClick(t *testing.T) {
 	}
 }
 
+func TestBuildDisplayExpandsPixel(t *testing.T) {
+	withPublicBook(t)
+	req := &openrtb2.BidRequest{
+		ID:  "r",
+		Imp: []openrtb2.Imp{{ID: "i"}},
+		Device: &openrtb2.Device{
+			Geo: &openrtb2.Geo{Country: "us"},
+		},
+	}
+	resp := BuildDisplayResponse(req, domain.Campaign{OwnerID: uuid.New(), Payment: domain.PaymentPerShow}, domain.DisplayCreative{
+		Creative: domain.Creative{ID: uuid.New(), TargetURL: "https://offer.example/go?country={country}"},
+		Width:    300,
+		Height:   250,
+		ImageURL: "http://localhost/media/banner.jpg",
+		Pixels:   []byte(`["https://px.example/i?country={country}&cost={cost}"]`),
+	}, 3, "bid-1", false)
+	adm := resp.SeatBid[0].Bid[0].AdM
+	if !strings.Contains(adm, "https://px.example/i?country=US&amp;cost=0.003") {
+		t.Fatalf("pixel %s", adm)
+	}
+	if strings.Contains(adm, "{country}") || strings.Contains(adm, "https://offer.example/go") {
+		t.Fatalf("template leaked %s", adm)
+	}
+	if !strings.Contains(adm, "/bid/click") {
+		t.Fatal("click")
+	}
+}
+
+func TestBuildPreviewExpandsLanding(t *testing.T) {
+	withPublicBook(t)
+	req := &openrtb2.BidRequest{
+		ID:     "r",
+		Imp:    []openrtb2.Imp{{ID: "i"}},
+		Device: &openrtb2.Device{Geo: &openrtb2.Geo{Country: "us"}},
+	}
+	resp := BuildDisplayResponse(req, domain.Campaign{OwnerID: uuid.New()}, domain.DisplayCreative{
+		Creative: domain.Creative{ID: uuid.New(), TargetURL: "https://offer.example/go?country={country}"},
+		Width:    300,
+		Height:   250,
+		ImageURL: "http://localhost/media/banner.jpg",
+	}, 1, "bid-1", true)
+	adm := resp.SeatBid[0].Bid[0].AdM
+	if !strings.Contains(adm, "https://offer.example/go?country=US") {
+		t.Fatalf("landing %s", adm)
+	}
+	if strings.Contains(adm, "{country}") || strings.Contains(adm, "/bid/click") {
+		t.Fatalf("%s", adm)
+	}
+}
+
 func TestBuildDisplayIframeKeepsForeignClick(t *testing.T) {
 	withPublicBook(t)
 	req := &openrtb2.BidRequest{ID: "r", Imp: []openrtb2.Imp{{ID: "i"}}}

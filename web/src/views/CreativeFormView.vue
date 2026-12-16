@@ -44,7 +44,7 @@
         <h2 class="font-display text-xl">Переход</h2>
         <div class="grid items-end gap-4 sm:grid-cols-2">
           <Field label="URL перехода" hint="Куда редиректить после клика.">
-            <input v-model="url.redirect_url" class="input" type="url" required placeholder="https://" />
+            <MacroField v-model="url.redirect_url" required placeholder="https://" />
           </Field>
           <Field label="Открытие" hint="Сразу 302 или промежуточная страница.">
             <SelectField v-model="url.tab_behavior" :options="tabOptions" :allow-empty="false" />
@@ -103,11 +103,11 @@
             <input v-model.number="video.skip_after" class="input" type="number" min="0" required />
           </Field>
           <Field label="Клик по ролику" hint="Необязательный URL.">
-            <input v-model="video.redirect_url" class="input" type="url" placeholder="https://" />
+            <MacroField v-model="video.redirect_url" placeholder="https://" />
           </Field>
         </div>
         <Field label="Пиксели показа" hint="URL по одному в строке.">
-          <textarea v-model="video.pixels" class="input min-h-20" placeholder="https://" />
+          <MacroField v-model="video.pixels" multiline placeholder="https://" />
         </Field>
       </template>
 
@@ -133,7 +133,7 @@
           />
           <div class="grid items-end gap-4 sm:grid-cols-2">
             <Field label="Клик" hint="URL перехода с баннера.">
-              <input v-model="display.redirect_url" class="input" type="url" required placeholder="https://" />
+              <MacroField v-model="display.redirect_url" required placeholder="https://" />
             </Field>
             <Field label="Alt" hint="Текст, если картинка не загрузилась.">
               <input v-model="display.alt_text" class="input" />
@@ -166,17 +166,17 @@
           <p v-else-if="editing" class="text-sm text-white/45">Превью iframe есть у сохранённого активного или выключенного объявления.</p>
         </template>
         <Field label="Пиксели показа" hint="URL по одному в строке.">
-          <textarea v-model="display.pixels" class="input min-h-20" placeholder="https://" />
+          <MacroField v-model="display.pixels" multiline placeholder="https://" />
         </Field>
       </template>
 
       <template v-else-if="format === 'native'">
         <h2 class="font-display text-xl">Native</h2>
         <Field label="Ссылка" hint="Куда ведёт клик по объявлению.">
-          <input v-model="native.link_url" class="input" type="url" required placeholder="https://" />
+          <MacroField v-model="native.link_url" required placeholder="https://" />
         </Field>
         <Field label="Click trackers" hint="URL по одному в строке.">
-          <textarea v-model="native.clicktrackers" class="input min-h-20" placeholder="https://" />
+          <MacroField v-model="native.clicktrackers" multiline placeholder="https://" />
         </Field>
         <NativeAssets
           ref="nativeAssets"
@@ -206,6 +206,7 @@ import TargetSelect from '@/components/TargetSelect.vue'
 import NativeAssets from '@/components/campaign/NativeAssets.vue'
 import DateField from '@/components/DateField.vue'
 import Field from '@/components/Field.vue'
+import MacroField from '@/components/MacroField.vue'
 import MediaUpload from '@/components/MediaUpload.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import SelectField from '@/components/SelectField.vue'
@@ -446,7 +447,14 @@ function lines(value: unknown) {
 function pixels(raw: string) {
   const text = raw.trim()
   if (!text) return null
-  if (text.startsWith('[') || text.startsWith('{')) return JSON.parse(text)
+  if (text.startsWith('[') || text.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(text)
+      if (parsed && typeof parsed === 'object') return parsed
+    } catch {
+      // список URL, в котором есть макрос
+    }
+  }
   return splitList(text)
 }
 

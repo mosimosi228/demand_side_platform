@@ -3,7 +3,7 @@ package request
 // CreateURLSettings — настройки URL-креатива.
 type CreateURLSettings struct {
 	CreativeID  string `json:"creative_id" validate:"required,uuid4"`
-	RedirectURL string `json:"redirect_url" validate:"required,url"`
+	RedirectURL string `json:"redirect_url" validate:"required"`
 	TabBehavior string `json:"tab_behavior" validate:"required,oneof=redirect_302 intermediate_page"`
 }
 

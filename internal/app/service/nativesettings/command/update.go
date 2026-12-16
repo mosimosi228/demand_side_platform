@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"ad-network/demand/internal/app/bus"
+	"ad-network/demand/internal/app/service/auction/bid"
 	"ad-network/demand/internal/domain"
 	"ad-network/demand/internal/infra/db/maps"
 	"github.com/google/uuid"
@@ -17,7 +18,7 @@ import (
 func Update(ctx context.Context, in CreateInput) (*mapping.NativeCreativeSetting, error) {
 	in.NativeVersion = strings.TrimSpace(in.NativeVersion)
 	in.LinkURL = strings.TrimSpace(in.LinkURL)
-	if in.CreativeID == uuid.Nil || in.NativeVersion == "" || in.LinkURL == "" {
+	if in.CreativeID == uuid.Nil || in.NativeVersion == "" || in.LinkURL == "" || !bid.TemplateURL(in.LinkURL) {
 		return nil, fmt.Errorf("%w: native settings", domain.ErrValidation)
 	}
 	res, err := bus.Submit(ctx, eventbus.Message{

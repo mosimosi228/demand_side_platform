@@ -54,6 +54,7 @@ type BidDto struct {
 	Day             time.Time
 	EventAt         time.Time `json:"event_at,omitempty"`
 	Advertise       string    `json:"advertise,omitempty"`
+	Landing         string    `json:"landing,omitempty"`
 }
 
 // Event — строка stat_event. user_id только здесь.

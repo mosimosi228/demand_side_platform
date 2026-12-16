@@ -4,7 +4,7 @@ package request
 type CreateNativeSettings struct {
 	CreativeID    string   `json:"creative_id" validate:"required,uuid4"`
 	NativeVersion string   `json:"native_version" validate:"required"`
-	LinkURL       string   `json:"link_url" validate:"required,url"`
+	LinkURL       string   `json:"link_url" validate:"required"`
 	Clicktrackers []string `json:"clicktrackers"`
 }
 

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"ad-network/demand/internal/app/bus"
+	"ad-network/demand/internal/app/service/auction/bid"
 	"ad-network/demand/internal/app/service/vastfetch"
 	"ad-network/demand/internal/domain"
 	"ad-network/demand/internal/infra/db/maps"
@@ -94,6 +95,9 @@ func int4From(v int32) pgtype.Int4 {
 func validVideo(in CreateInput) error {
 	if in.CreativeID == uuid.Nil || in.VastURL == "" || in.SkipAfter < 0 || in.Placement < 1 || in.Placement > 5 || (in.Linearity != 1 && in.Linearity != 2) {
 		return fmt.Errorf("%w: video settings", domain.ErrValidation)
+	}
+	if in.RedirectURL != nil && strings.TrimSpace(*in.RedirectURL) != "" && !bid.TemplateURL(*in.RedirectURL) {
+		return fmt.Errorf("%w: redirect_url", domain.ErrValidation)
 	}
 	return nil
 }

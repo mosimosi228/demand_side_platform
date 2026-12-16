@@ -225,6 +225,9 @@ func writeInternal(w http.ResponseWriter, r *http.Request, kind string) {
 }
 
 func landingOfDTO(dto stat.BidDto) (string, bool) {
+	if dto.Landing != "" {
+		return dto.Landing, true
+	}
 	if dto.CreativeID == uuid.Nil {
 		return "", false
 	}

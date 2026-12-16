@@ -337,6 +337,52 @@ func TestBidClick302FromBidDto(t *testing.T) {
 	}
 }
 
+func TestBidClickUsesSnapshotLanding(t *testing.T) {
+	_, mem := withBookStat(t, "http://dsp:8")
+	cr := uuid.New()
+	c := domain.Campaign{
+		BitID: 1,
+		Display: []domain.DisplayCreative{{
+			Creative: domain.Creative{ID: cr, TargetURL: "https://ok.example/land?site={site_id}"},
+		}},
+	}
+	mem.Put(stat.BidDto{
+		BidID: "bid-1", Advertise: "http://dsp:8", CreativeID: cr,
+		Landing: "https://snap.example/go?site=s1",
+	})
+	campaignstore.Replace(map[uint32]domain.Campaign{1: c})
+	rr := httptest.NewRecorder()
+	BidClick(rr, httptest.NewRequest(http.MethodGet, "/bid/click?id=bid-1", nil))
+	if rr.Code != http.StatusFound {
+		t.Fatalf("code %d", rr.Code)
+	}
+	if loc := rr.Header().Get("Location"); loc != "https://snap.example/go?site=s1" {
+		t.Fatalf("loc %s", loc)
+	}
+}
+
+func TestBidDirectUsesSnapshotLanding(t *testing.T) {
+	_, mem := withBookStat(t, "http://dsp:8")
+	cr := uuid.New()
+	c := domain.Campaign{
+		BitID: 1,
+		URL: []domain.URLCreative{{
+			Creative:    domain.Creative{ID: cr, TargetURL: "https://ok.example/land"},
+			RedirectURL: "https://ok.example/go",
+		}},
+	}
+	mem.Put(stat.BidDto{
+		BidID: "bid-1", Advertise: "http://dsp:8", CreativeID: cr,
+		Landing: "https://snap.example/direct",
+	})
+	campaignstore.Replace(map[uint32]domain.Campaign{1: c})
+	rr := httptest.NewRecorder()
+	BidDirect(rr, httptest.NewRequest(http.MethodGet, "/bid/direct?id=bid-1", nil))
+	if loc := rr.Header().Get("Location"); loc != "https://snap.example/direct" {
+		t.Fatalf("loc %s code %d", loc, rr.Code)
+	}
+}
+
 func TestBidTrackClick204(t *testing.T) {
 	book, mem := withBookStat(t, "http://dsp:8")
 	c := domain.Campaign{

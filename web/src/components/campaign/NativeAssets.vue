@@ -73,7 +73,7 @@
     <p v-else class="text-sm text-white/45">Ассетов пока нет</p>
 
     <Field label="Пиксели показа" hint="Срабатывают при показе native. URL по одному в строке.">
-      <textarea v-model="impressions" class="input min-h-20" placeholder="https://" />
+      <MacroField v-model="impressions" multiline placeholder="https://" />
     </Field>
 
     <div class="flex gap-3 overflow-x-auto pb-1">
@@ -113,6 +113,7 @@ import { resolveMedia } from '@/api/preview'
 import type { AssetKind, NativeAsset, NativeAssetType } from '@/api/types'
 import { IMAGE_KINDS, NUMBER_KINDS, TEXT_KINDS, splitList } from '@/catalog'
 import Field from '@/components/Field.vue'
+import MacroField from '@/components/MacroField.vue'
 import MediaUpload from '@/components/MediaUpload.vue'
 
 const props = defineProps<{ campaignId: string; creativeId: string; linkUrl?: string; clicktrackers?: string }>()

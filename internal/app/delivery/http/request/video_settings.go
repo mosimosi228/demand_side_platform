@@ -11,7 +11,7 @@ type CreateVideoSettings struct {
 	Width       *int32          `json:"width" validate:"omitempty,gt=0"`
 	Height      *int32          `json:"height" validate:"omitempty,gt=0"`
 	SkipAfter   int32           `json:"skip_after" validate:"gte=0"`
-	RedirectURL *string         `json:"redirect_url" validate:"omitempty,url"`
+	RedirectURL *string         `json:"redirect_url"`
 	IsVPAID     bool            `json:"is_vpaid"`
 	Pixels      json.RawMessage `json:"pixels"`
 	Placement   int32           `json:"placement" validate:"gte=1,lte=5"`

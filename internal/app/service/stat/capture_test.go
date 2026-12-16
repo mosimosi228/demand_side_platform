@@ -123,6 +123,50 @@ func TestOnBidSpendFollowsBidPrice(t *testing.T) {
 	}
 }
 
+func TestOnBidStoresLandingOnlyWithMacro(t *testing.T) {
+	mem := NewMemory(time.Minute)
+	withRuntime(t, &Lookup{Local: mem}, NewBuffer(&recSink{}, 10, 10))
+	camp := uuid.MustParse("11111111-1111-1111-1111-111111111111")
+	macroID := uuid.MustParse("22222222-2222-2222-2222-222222222222")
+	plainID := uuid.MustParse("33333333-3333-3333-3333-333333333333")
+	campaignstore.Replace(map[uint32]domain.Campaign{
+		1: {
+			BitID:   1,
+			ID:      camp,
+			Payment: domain.PaymentPerShow,
+			Display: []domain.DisplayCreative{
+				{Creative: domain.Creative{ID: macroID, TargetURL: "https://land.example/go?site={site_id}&c={cost}"}},
+				{Creative: domain.Creative{ID: plainID, TargetURL: "https://land.example/plain"}},
+			},
+		},
+	})
+	t.Cleanup(func() { campaignstore.Replace(nil) })
+	req := &openrtb2.BidRequest{
+		ID:   "r1",
+		Imp:  []openrtb2.Imp{{ID: "i1"}},
+		Site: &openrtb2.Site{ID: "site 1"},
+	}
+	send := func(id string, creative uuid.UUID) BidDto {
+		t.Helper()
+		OnBid(context.Background(), domain.Auction{ID: uuid.New(), Format: domain.FormatDisplay, Payment: domain.PaymentPerShow}, req, &openrtb2.BidResponse{
+			SeatBid: []openrtb2.SeatBid{{Bid: []openrtb2.Bid{{
+				ID: id, ImpID: "i1", CID: camp.String(), CrID: creative.String(), Price: 3,
+			}}}},
+		})
+		snap, ok := mem.Get(id)
+		if !ok {
+			t.Fatalf("missing %s", id)
+		}
+		return snap
+	}
+	if got := send("macro", macroID); got.Landing != "https://land.example/go?site=site%201&c=0.003" {
+		t.Fatalf("landing %s", got.Landing)
+	}
+	if got := send("plain", plainID); got.Landing != "" {
+		t.Fatalf("plain landing %s", got.Landing)
+	}
+}
+
 func TestNoticeNurl(t *testing.T) {
 	local := eventbuslocal.Open(eventbuslocal.Options{})
 	t.Cleanup(func() { _ = local.Close() })

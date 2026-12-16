@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"ad-network/demand/internal/app/service/auction/bid"
 	"ad-network/demand/internal/app/service/auction/campaignstore"
 	"ad-network/demand/internal/app/service/auction/pipeline/dicts"
 	"ad-network/demand/internal/app/service/auction/trace"
@@ -97,7 +98,17 @@ func snapshotOf(ctx context.Context, rt *Runtime, auction domain.Auction, req *o
 		Day:             day,
 		EventAt:         time.Now().UTC(),
 		Advertise:       advertise,
+		Landing:         landingOf(crID, req, bid.Price, payment),
 	}
+}
+
+// landingOf запоминает раскрытую посадку, только если в шаблоне есть макрос.
+func landingOf(creativeID uuid.UUID, req *openrtb2.BidRequest, price float64, pay domain.Payment) string {
+	tpl, ok := campaignstore.TargetURL(creativeID)
+	if !ok || !bid.Has(tpl) {
+		return ""
+	}
+	return bid.Expand(tpl, req, price, pay)
 }
 
 func u8(v uint64) uint8 {

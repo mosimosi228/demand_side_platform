@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"ad-network/demand/internal/app/bus"
+	"ad-network/demand/internal/app/service/auction/bid"
 	"ad-network/demand/internal/domain"
 	"ad-network/demand/internal/infra/db/maps"
 	"github.com/google/uuid"
@@ -24,7 +25,7 @@ type CreateInput struct {
 // Create сохраняет трекер события и возвращает строку.
 func Create(ctx context.Context, in CreateInput) (*mapping.NativeCreativeEventtracker, error) {
 	in.URL = strings.TrimSpace(in.URL)
-	if in.CreativeID == uuid.Nil || in.Event < 1 || in.Method < 1 || in.URL == "" {
+	if in.CreativeID == uuid.Nil || in.Event < 1 || in.Method < 1 || in.URL == "" || !bid.TemplateURL(in.URL) {
 		return nil, fmt.Errorf("%w: eventtracker", domain.ErrValidation)
 	}
 	res, err := bus.Submit(ctx, eventbus.Message{
