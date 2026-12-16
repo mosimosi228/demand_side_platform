@@ -68,6 +68,7 @@ const (
 	EntityCampaignPrice              = "campaign_price"
 	EntitySource                     = "source"
 	EntityStat                       = "stat"
+	EntityTargetDict                 = "target_dict"
 
 	MetaOp     = "op"
 	MetaInput  = "input"

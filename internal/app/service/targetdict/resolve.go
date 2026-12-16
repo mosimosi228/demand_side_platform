@@ -100,13 +100,7 @@ func Lookup(ctx context.Context, signals bidrequest.Signals) (domain.BidRequestF
 		}
 	}
 
-	if facts.Client, err = lookupOnly("client", signals.Browser, func() (int64, error) {
-		row, err := db.Q.GetTargetBrowserByName(ctx, signals.Browser)
-		if err != nil || row == nil {
-			return 0, err
-		}
-		return live(row.ID, row.Status)
-	}); err != nil {
+	if facts.Client, err = lookupBrowser(ctx, signals.Browser, signals.BrowserBase); err != nil {
 		return facts, err
 	}
 
@@ -153,8 +147,8 @@ func lookupOnly(dimension, key string, load func() (int64, error)) (uint64, erro
 	if key == "" {
 		return 0, nil
 	}
-	if id, ok := peek(dimension, key); ok {
-		return id, nil
+	if id, err, ok := peek(dimension, key); ok {
+		return id, err
 	}
 	if db.Q == nil {
 		return 0, nil
@@ -217,7 +211,7 @@ func Resolve(ctx context.Context, signals bidrequest.Signals) (domain.BidRequest
 		return facts, err
 	}
 
-	if facts.Client, err = browser(ctx, signals.Browser); err != nil {
+	if facts.Client, err = browser(ctx, signals.Browser, signals.BrowserBase); err != nil {
 		return facts, err
 	}
 
@@ -380,13 +374,34 @@ func operatingSystemVersion(ctx context.Context, osID uint64, version string) (u
 	})
 }
 
-func browser(ctx context.Context, name string) (uint64, error) {
+func lookupBrowser(ctx context.Context, name, base string) (uint64, error) {
+	id, err := lookupBrowserName(ctx, name)
+	if err != nil || id > 0 || base == "" || base == name {
+		return id, err
+	}
+	return lookupBrowserName(ctx, base)
+}
+
+func lookupBrowserName(ctx context.Context, name string) (uint64, error) {
+	return lookupOnly("client", name, func() (int64, error) {
+		row, err := db.Q.GetTargetBrowserByName(ctx, name)
+		if err != nil || row == nil {
+			return 0, err
+		}
+		return live(row.ID, row.Status)
+	})
+}
+
+func browser(ctx context.Context, name, base string) (uint64, error) {
 	return cached("client", name, func() (uint64, error) {
 		if err := ready(); err != nil {
 			return 0, err
 		}
 
-		row, err := db.Q.GetOrCreateTargetBrowser(ctx, name)
+		row, err := db.Q.ClaimTargetBrowser(ctx, mapping.ClaimTargetBrowserParams{
+			Name: name,
+			Base: base,
+		})
 
 		if err != nil || row == nil {
 			return 0, err

@@ -12,6 +12,64 @@ import (
 	"github.com/prebid/openrtb/v20/openrtb2"
 )
 
+func TestAlignClient(t *testing.T) {
+	web := false
+	app := true
+
+	brand, inApp, origin, webview, err := alignClient("Facebook (Webview)", false, originRandom, nil)
+	if err != nil || brand != "Facebook" || inApp || origin != originRandom || !webview {
+		t.Fatalf("webview %q inApp=%v origin=%s webview=%v err=%v", brand, inApp, origin, webview, err)
+	}
+
+	brand, inApp, origin, webview, err = alignClient("Chrome (App)", false, originRandom, nil)
+	if err != nil || brand != "Chrome" || !inApp || origin != originSpecified || webview {
+		t.Fatalf("app %q inApp=%v origin=%s webview=%v err=%v", brand, inApp, origin, webview, err)
+	}
+	if _, _, _, _, err = alignClient("Chrome (App)", false, originSpecified, &web); !errors.Is(err, domain.ErrValidation) {
+		t.Fatal(err)
+	}
+
+	brand, inApp, origin, webview, err = alignClient("Safari (Browser)", true, originRandom, nil)
+	if err != nil || brand != "Safari" || inApp || origin != originSpecified || webview {
+		t.Fatalf("browser %q inApp=%v origin=%s webview=%v err=%v", brand, inApp, origin, webview, err)
+	}
+	if _, _, _, _, err = alignClient("Safari (Browser)", true, originSpecified, &app); !errors.Is(err, domain.ErrValidation) {
+		t.Fatal(err)
+	}
+
+	brand, inApp, _, webview, err = alignClient("Chrome", true, originRandom, nil)
+	if err != nil || brand != "Chrome" || !inApp || webview {
+		t.Fatalf("legacy %q inApp=%v webview=%v err=%v", brand, inApp, webview, err)
+	}
+}
+
+func TestClientFitsInventory(t *testing.T) {
+	if !clientFits("Facebook (Webview)", false) || !clientFits("Facebook (Webview)", true) {
+		t.Fatal("webview")
+	}
+	if clientFits("Chrome (Browser)", true) || !clientFits("Chrome (Browser)", false) {
+		t.Fatal("browser")
+	}
+	if !clientFits("Safari (App)", true) || clientFits("Safari (App)", false) {
+		t.Fatal("app")
+	}
+	if !clientFits("Chrome", true) || !clientFits("Chrome", false) {
+		t.Fatal("legacy")
+	}
+}
+
+func TestMarkWebviewKeepsISP(t *testing.T) {
+	device := &openrtb2.Device{Ext: []byte(`{"isp":"Rostelecom"}`)}
+	markWebview(device)
+	var ext map[string]any
+	if err := json.Unmarshal(device.Ext, &ext); err != nil {
+		t.Fatal(err)
+	}
+	if ext["isp"] != "Rostelecom" || ext["is_webview"] != float64(1) {
+		t.Fatalf("%#v", ext)
+	}
+}
+
 func TestAttachInventoryXOR(t *testing.T) {
 	web := &openrtb2.BidRequest{}
 	attachInventory(web, false, "site-1", "pub.example", []string{"IAB2"})

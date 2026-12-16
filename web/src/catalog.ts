@@ -221,7 +221,7 @@ export const TARGET_DIMENSIONS: TargetDimension[] = [
   { key: 'is_mobile_network', label: 'Тип сети', hint: 'Мобильная сеть или Wi‑Fi / провод', formats: ALL, options: NET },
   { key: 'os', label: 'ОС', hint: 'Операционная система', formats: ALL, options: NONE },
   { key: 'os_version', label: 'Версия ОС', hint: 'Версия операционной системы', formats: ALL, options: NONE },
-  { key: 'client', label: 'Браузер', hint: 'Браузер или приложение', formats: ALL, options: NONE },
+  { key: 'client', label: 'Браузер', hint: '(App) — реклама в приложении, (Webview) — встроенный браузер приложения, (Browser) — обычный браузер. Признак webview присылает биржа', formats: ALL, options: NONE },
   {
     key: 'device_type',
     label: 'Тип устройства',

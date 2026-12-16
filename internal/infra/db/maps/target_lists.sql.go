@@ -11,6 +11,55 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const claimTargetBrowser = `-- name: ClaimTargetBrowser :one
+WITH existing AS (
+    SELECT id, name, status FROM target_browsers
+    WHERE target_browsers.name = $1
+),
+renamed AS (
+    UPDATE target_browsers
+    SET name = $1
+    WHERE target_browsers.name = $2
+      AND NOT EXISTS (SELECT 1 FROM existing)
+    RETURNING id, name, status
+),
+inserted AS (
+    INSERT INTO target_browsers AS browsers (name)
+    SELECT $1
+    WHERE NOT EXISTS (SELECT 1 FROM existing)
+      AND NOT EXISTS (SELECT 1 FROM renamed)
+    ON CONFLICT (name) DO UPDATE
+        SET name = browsers.name
+    RETURNING id, name, status
+)
+SELECT id, name, status FROM existing
+UNION ALL
+SELECT id, name, status FROM renamed
+UNION ALL
+SELECT id, name, status FROM inserted
+LIMIT 1
+`
+
+type ClaimTargetBrowserParams struct {
+	Name string `json:"name"`
+	Base string `json:"base"`
+}
+
+type ClaimTargetBrowserRow struct {
+	ID     int64      `json:"id"`
+	Name   string     `json:"name"`
+	Status StatusType `json:"status"`
+}
+
+// name — имя с суффиксом, base — бренд без суффикса.
+// Сначала готовая строка, иначе старая строка без суффикса забирается с тем же id, иначе создаётся новая.
+func (q *Queries) ClaimTargetBrowser(ctx context.Context, arg ClaimTargetBrowserParams) (*ClaimTargetBrowserRow, error) {
+	row := q.db.QueryRow(ctx, claimTargetBrowser, arg.Name, arg.Base)
+	var i ClaimTargetBrowserRow
+	err := row.Scan(&i.ID, &i.Name, &i.Status)
+	return &i, err
+}
+
 const countTargetBrowserVersions = `-- name: CountTargetBrowserVersions :one
 SELECT count(*)
 FROM target_browser_versions v

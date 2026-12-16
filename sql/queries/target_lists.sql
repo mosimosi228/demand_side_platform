@@ -49,6 +49,36 @@ ON CONFLICT (name) DO UPDATE
     SET name = target_browsers.name
 RETURNING *;
 
+-- name: ClaimTargetBrowser :one
+-- name — имя с суффиксом, base — бренд без суффикса.
+-- Сначала готовая строка, иначе старая строка без суффикса забирается с тем же id, иначе создаётся новая.
+WITH existing AS (
+    SELECT * FROM target_browsers
+    WHERE target_browsers.name = sqlc.arg(name)
+),
+renamed AS (
+    UPDATE target_browsers
+    SET name = sqlc.arg(name)
+    WHERE target_browsers.name = sqlc.arg(base)
+      AND NOT EXISTS (SELECT 1 FROM existing)
+    RETURNING *
+),
+inserted AS (
+    INSERT INTO target_browsers AS browsers (name)
+    SELECT sqlc.arg(name)
+    WHERE NOT EXISTS (SELECT 1 FROM existing)
+      AND NOT EXISTS (SELECT 1 FROM renamed)
+    ON CONFLICT (name) DO UPDATE
+        SET name = browsers.name
+    RETURNING *
+)
+SELECT * FROM existing
+UNION ALL
+SELECT * FROM renamed
+UNION ALL
+SELECT * FROM inserted
+LIMIT 1;
+
 -- name: ListTargetBrowsers :many
 SELECT * FROM target_browsers
 ORDER BY name;

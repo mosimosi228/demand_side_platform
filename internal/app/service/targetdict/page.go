@@ -7,11 +7,13 @@ import (
 	"math"
 	"strings"
 
+	"ad-network/demand/internal/app/bus"
 	"ad-network/demand/internal/domain"
 	"ad-network/demand/internal/infra/db"
 	"ad-network/demand/internal/infra/db/maps"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+	kitevent "github.com/mosimosi228/kit/eventbus"
 )
 
 const (
@@ -104,6 +106,7 @@ func Rename(ctx context.Context, dimension string, id int64, name string) (Entry
 			return Entry{}, fmt.Errorf("%w: target dictionary", domain.ErrNotFound)
 		}
 
+		publishForget(dimCountry, row.Code)
 		return Entry{ID: row.ID, Code: row.Code, Name: row.Name, Status: string(row.Status)}, nil
 	default:
 		row, err := db.Q.UpdateTargetDeviceLanguageName(ctx, mapping.UpdateTargetDeviceLanguageNameParams{ID: id, Name: name})
@@ -116,6 +119,7 @@ func Rename(ctx context.Context, dimension string, id int64, name string) (Entry
 			return Entry{}, fmt.Errorf("%w: target dictionary", domain.ErrNotFound)
 		}
 
+		publishForget(dimDeviceLang, row.Code)
 		return Entry{ID: row.ID, Code: row.Code, Name: row.Name, Status: string(row.Status)}, nil
 	}
 }
@@ -140,63 +144,63 @@ func SetStatus(ctx context.Context, dimension string, id int64, status mapping.S
 		if err != nil {
 			return Entry{}, db.MapRead(err)
 		}
-		Forget(dimCountry, row.Code)
+		publishForget(dimCountry, row.Code)
 		return Entry{ID: row.ID, Code: row.Code, Name: row.Name, Status: string(row.Status)}, nil
 	case dimISP:
 		row, err := db.Q.UpdateTargetISPStatus(ctx, mapping.UpdateTargetISPStatusParams{ID: id, Status: status})
 		if err != nil {
 			return Entry{}, db.MapRead(err)
 		}
-		Forget(dimISP, placeKey(uintID(row.CountryID), row.Name))
+		publishForget(dimISP, placeKey(uintID(row.CountryID), row.Name))
 		return Entry{ID: row.ID, Name: row.Name, Status: string(row.Status)}, nil
 	case dimCarrier:
 		row, err := db.Q.UpdateTargetCarrierStatus(ctx, mapping.UpdateTargetCarrierStatusParams{ID: id, Status: status})
 		if err != nil {
 			return Entry{}, db.MapRead(err)
 		}
-		Forget(dimCarrier, placeKey(uintID(row.CountryID), row.Name))
+		publishForget(dimCarrier, placeKey(uintID(row.CountryID), row.Name))
 		return Entry{ID: row.ID, Name: row.Name, Status: string(row.Status)}, nil
 	case dimOS:
 		row, err := db.Q.UpdateTargetOperatingSystemStatus(ctx, mapping.UpdateTargetOperatingSystemStatusParams{ID: id, Status: status})
 		if err != nil {
 			return Entry{}, db.MapRead(err)
 		}
-		Forget(dimOS, row.Name)
+		publishForget(dimOS, row.Name)
 		return Entry{ID: row.ID, Name: row.Name, Status: string(row.Status)}, nil
 	case dimOSVersion:
 		row, err := db.Q.UpdateTargetOperatingSystemVersionStatus(ctx, mapping.UpdateTargetOperatingSystemVersionStatusParams{ID: id, Status: status})
 		if err != nil {
 			return Entry{}, db.MapRead(err)
 		}
-		Forget(dimOSVersion, placeKey(uint64(row.OsID), row.Version))
+		publishForget(dimOSVersion, placeKey(uint64(row.OsID), row.Version))
 		return Entry{ID: row.ID, Version: row.Version, Status: string(row.Status)}, nil
 	case dimClient:
 		row, err := db.Q.UpdateTargetBrowserStatus(ctx, mapping.UpdateTargetBrowserStatusParams{ID: id, Status: status})
 		if err != nil {
 			return Entry{}, db.MapRead(err)
 		}
-		Forget(dimClient, row.Name)
+		publishForget(dimClient, row.Name)
 		return Entry{ID: row.ID, Name: row.Name, Status: string(row.Status)}, nil
 	case dimClientVersion:
 		row, err := db.Q.UpdateTargetBrowserVersionStatus(ctx, mapping.UpdateTargetBrowserVersionStatusParams{ID: id, Status: status})
 		if err != nil {
 			return Entry{}, db.MapRead(err)
 		}
-		Forget(dimClientVersion, placeKey(uint64(row.BrowserID), row.Version))
+		publishForget(dimClientVersion, placeKey(uint64(row.BrowserID), row.Version))
 		return Entry{ID: row.ID, Version: row.Version, Status: string(row.Status)}, nil
 	case dimDeviceModel:
 		row, err := db.Q.UpdateTargetDeviceModelStatus(ctx, mapping.UpdateTargetDeviceModelStatusParams{ID: id, Status: status})
 		if err != nil {
 			return Entry{}, db.MapRead(err)
 		}
-		Forget(dimDeviceModel, row.Name)
+		publishForget(dimDeviceModel, row.Name)
 		return Entry{ID: row.ID, Name: row.Name, Status: string(row.Status)}, nil
 	default:
 		row, err := db.Q.UpdateTargetDeviceLanguageStatus(ctx, mapping.UpdateTargetDeviceLanguageStatusParams{ID: id, Status: status})
 		if err != nil {
 			return Entry{}, db.MapRead(err)
 		}
-		Forget(dimDeviceLang, row.Code)
+		publishForget(dimDeviceLang, row.Code)
 		return Entry{ID: row.ID, Code: row.Code, Name: row.Name, Status: string(row.Status)}, nil
 	}
 }
@@ -220,7 +224,7 @@ func Remove(ctx context.Context, dimension string, id int64) error {
 		row, delErr := db.Q.DeleteTargetCountry(ctx, id)
 		err = removed(delErr)
 		if err == nil && row != nil {
-			Forget(dimCountry, row.Code)
+			publishForget(dimCountry, row.Code)
 		}
 	case dimISP:
 		row, delErr := db.Q.DeleteTargetISP(ctx, id)
@@ -238,37 +242,37 @@ func Remove(ctx context.Context, dimension string, id int64) error {
 		row, delErr := db.Q.DeleteTargetOperatingSystem(ctx, id)
 		err = removed(delErr)
 		if err == nil && row != nil {
-			Forget(dimOS, row.Name)
+			publishForget(dimOS, row.Name)
 		}
 	case dimOSVersion:
 		row, delErr := db.Q.DeleteTargetOperatingSystemVersion(ctx, id)
 		err = removed(delErr)
 		if err == nil && row != nil {
-			Forget(dimOSVersion, placeKey(uint64(row.OsID), row.Version))
+			publishForget(dimOSVersion, placeKey(uint64(row.OsID), row.Version))
 		}
 	case dimClient:
 		row, delErr := db.Q.DeleteTargetBrowser(ctx, id)
 		err = removed(delErr)
 		if err == nil && row != nil {
-			Forget(dimClient, row.Name)
+			publishForget(dimClient, row.Name)
 		}
 	case dimClientVersion:
 		row, delErr := db.Q.DeleteTargetBrowserVersion(ctx, id)
 		err = removed(delErr)
 		if err == nil && row != nil {
-			Forget(dimClientVersion, placeKey(uint64(row.BrowserID), row.Version))
+			publishForget(dimClientVersion, placeKey(uint64(row.BrowserID), row.Version))
 		}
 	case dimDeviceModel:
 		row, delErr := db.Q.DeleteTargetDeviceModel(ctx, id)
 		err = removed(delErr)
 		if err == nil && row != nil {
-			Forget(dimDeviceModel, row.Name)
+			publishForget(dimDeviceModel, row.Name)
 		}
 	default:
 		row, delErr := db.Q.DeleteTargetDeviceLanguage(ctx, id)
 		err = removed(delErr)
 		if err == nil && row != nil {
-			Forget(dimDeviceLang, row.Code)
+			publishForget(dimDeviceLang, row.Code)
 		}
 	}
 	return err
@@ -288,10 +292,23 @@ func removed(err error) error {
 	return mapped
 }
 
+// publishForget снимает ключ здесь и просит остальные ноды сделать то же.
+// В EntityID измерение и ключ через NUL: кластер пересылает только Entity и EntityID.
+func publishForget(dimension, key string) {
+	Forget(dimension, key)
+	if dimension == "" || key == "" {
+		return
+	}
+	bus.Fanout(kitevent.Message{
+		Entity:   domain.EntityTargetDict,
+		EntityID: dimension + "\x00" + key,
+	})
+}
+
 func forgetPlace(dimension string, country pgtype.Int8, name string) {
-	Forget(dimension, placeKey(uintID(country), name))
+	publishForget(dimension, placeKey(uintID(country), name))
 	if !country.Valid && name == sharedUnknown {
-		Forget(dimension, "shared")
+		publishForget(dimension, "shared")
 	}
 }
 

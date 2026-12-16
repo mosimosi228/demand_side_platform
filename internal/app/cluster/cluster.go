@@ -8,6 +8,7 @@ import (
 	"ad-network/demand/internal/app/service/auction/campaignstore"
 	"ad-network/demand/internal/app/service/campaignlist"
 	"ad-network/demand/internal/app/service/campaignprice"
+	"ad-network/demand/internal/app/service/targetdict"
 	"ad-network/demand/internal/app/service/targetfilter/bitmap"
 	"ad-network/demand/internal/domain"
 	infracache "ad-network/demand/internal/infra/cache"
@@ -36,6 +37,7 @@ var catalogEntities = []string{
 	domain.EntityCampaignList,
 	domain.EntityCampaignPrice,
 	domain.EntitySource,
+	domain.EntityTargetDict,
 }
 
 // Bind вешает NATS-издатель на локальный Fanout и обработчики пира на шину кластера.
@@ -72,6 +74,8 @@ func Apply(self string, msg kitevent.Message) {
 		infracache.InvalidateAuction(idUUID(msg.EntityID))
 	case domain.EntitySource:
 		infracache.InvalidateSource(idString(msg.EntityID))
+	case domain.EntityTargetDict:
+		targetdict.ForgetEntity(idString(msg.EntityID))
 	case domain.EntityCampaign:
 		reloadStore(ctx)
 		reloadFilter(ctx)
@@ -98,6 +102,7 @@ func ReloadAll() {
 	reloadPrices(ctx)
 	reloadFilter(ctx)
 	infracache.InvalidateAll()
+	targetdict.ForgetAll()
 }
 
 func reloadStore(ctx context.Context) {

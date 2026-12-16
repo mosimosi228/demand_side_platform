@@ -16,6 +16,7 @@ type Signals struct {
 	Carrier        string
 	OS             string
 	OSV            string
+	BrowserBase    string
 	Browser        string
 	BrowserVersion string
 	Model          string
@@ -40,7 +41,8 @@ func SignalsOf(bidRequest *openrtb2.BidRequest) Signals {
 			signals.Country = upper(device.Geo.Country)
 		}
 
-		signals.ISP = ispOf(device)
+		isp, webview := deviceExtOf(device)
+		signals.ISP = isp
 		signals.Carrier = trim(device.Carrier)
 		signals.OS = trim(device.OS)
 		signals.OSV = versionKey(device.OSV)
@@ -68,27 +70,48 @@ func SignalsOf(bidRequest *openrtb2.BidRequest) Signals {
 			signals.Model = suaModel
 		}
 
-		signals.Browser = browser
+		signals.BrowserBase = browser
+		signals.Browser = SuffixedName(browser, clientKind(IsInApp(bidRequest), webview))
 		signals.BrowserVersion = versionKey(version)
 	}
 
 	return signals
 }
 
-func ispOf(device *openrtb2.Device) string {
+// deviceExtOf читает isp и is_webview одним разбором.
+// webview == nil — поля нет или значение не 0/1 и не true/false. Запрос из-за этого не теряется.
+func deviceExtOf(device *openrtb2.Device) (isp string, webview *bool) {
 	if device == nil || len(device.Ext) == 0 {
-		return ""
+		return "", nil
 	}
 
 	var ext struct {
-		ISP string `json:"isp"`
+		ISP       string          `json:"isp"`
+		IsWebview json.RawMessage `json:"is_webview"`
 	}
 
 	if err := json.Unmarshal(device.Ext, &ext); err != nil {
-		return ""
+		return "", nil
 	}
 
-	return trim(ext.ISP)
+	return trim(ext.ISP), webviewOf(ext.IsWebview)
+}
+
+func webviewOf(raw json.RawMessage) *bool {
+	value := strings.TrimSpace(string(raw))
+	if value == "" || value == "null" {
+		return nil
+	}
+	var flag bool
+	switch value {
+	case "1", "true":
+		flag = true
+	case "0", "false":
+		flag = false
+	default:
+		return nil
+	}
+	return &flag
 }
 
 func browserOf(sua *openrtb2.UserAgent) (browser, version, platform, model string) {

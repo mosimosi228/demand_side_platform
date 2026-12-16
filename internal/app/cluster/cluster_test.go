@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"ad-network/demand/internal/app/service/auction/campaignstore"
+	"ad-network/demand/internal/app/service/targetdict"
 	"ad-network/demand/internal/domain"
 	infracache "ad-network/demand/internal/infra/cache"
 	nsevent "ad-network/demand/internal/infra/eventbus"
@@ -47,6 +48,34 @@ func TestApplyPeerInvalidatesAuction(t *testing.T) {
 	}
 	if loaded != 2 {
 		t.Fatalf("loaded %d want 2", loaded)
+	}
+}
+
+func TestApplyPeerForgetsTargetDict(t *testing.T) {
+	const key = "Chrome (Browser)"
+	targetdict.Seed("client", key, 9)
+	t.Cleanup(func() { targetdict.Forget("client", key) })
+	Apply("peer", kitevent.Message{
+		Entity:   domain.EntityTargetDict,
+		EntityID: "client\x00" + key,
+		Meta:     map[string]any{domain.MetaFrom: "writer"},
+	})
+	if targetdict.Held("client", key) {
+		t.Fatal("peer left the key")
+	}
+}
+
+func TestApplySelfKeepsTargetDict(t *testing.T) {
+	const key = "Chrome (App)"
+	targetdict.Seed("client", key, 4)
+	t.Cleanup(func() { targetdict.Forget("client", key) })
+	Apply("n1", kitevent.Message{
+		Entity:   domain.EntityTargetDict,
+		EntityID: "client\x00" + key,
+		Meta:     map[string]any{domain.MetaFrom: "n1"},
+	})
+	if !targetdict.Held("client", key) {
+		t.Fatal("self cleared the key")
 	}
 }
 

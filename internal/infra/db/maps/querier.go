@@ -17,6 +17,9 @@ type Querier interface {
 	BlockCreativesByAuctionOwner(ctx context.Context, arg BlockCreativesByAuctionOwnerParams) error
 	CampaignClearsActiveAuctionFloor(ctx context.Context, campaignID uuid.UUID) (bool, error)
 	CampaignHasActiveAuction(ctx context.Context, campaignID uuid.UUID) (bool, error)
+	// name — имя с суффиксом, base — бренд без суффикса.
+	// Сначала готовая строка, иначе старая строка без суффикса забирается с тем же id, иначе создаётся новая.
+	ClaimTargetBrowser(ctx context.Context, arg ClaimTargetBrowserParams) (*ClaimTargetBrowserRow, error)
 	CountAttachableAuctions(ctx context.Context, arg CountAttachableAuctionsParams) (int64, error)
 	CountAuctionUsers(ctx context.Context, auctionID uuid.UUID) (int64, error)
 	CountAuctions(ctx context.Context, arg CountAuctionsParams) (int64, error)

@@ -32,7 +32,7 @@ func TestSignalsOf(t *testing.T) {
 	if got.Country != "USA" || got.ISP != "Rostelecom" || got.Carrier != "MTS" || got.OS != "Android" {
 		t.Fatalf("geo %#v", got)
 	}
-	if got.Browser != "Chrome" || got.BrowserVersion != "120.0" || got.Model != "Samsung A10" || got.Language != "en" {
+	if got.BrowserBase != "Chrome" || got.Browser != "Chrome (Browser)" || got.BrowserVersion != "120.0" || got.Model != "Samsung A10" || got.Language != "en" {
 		t.Fatalf("client %#v", got)
 	}
 	if !got.IsMobile || !got.IsIPv6 || got.DeviceType != 4 {
@@ -82,7 +82,7 @@ func TestSignalsCutsOSAndBrowserVersion(t *testing.T) {
 			},
 		},
 	})
-	if got.OSV != "18.7" || got.Browser != "Chrome" || got.BrowserVersion != "131.0" {
+	if got.OSV != "18.7" || got.BrowserBase != "Chrome" || got.Browser != "Chrome (Browser)" || got.BrowserVersion != "131.0" {
 		t.Fatalf("%#v", got)
 	}
 }
@@ -98,8 +98,98 @@ func TestSignalsEmptyVersionStaysEmpty(t *testing.T) {
 			},
 		},
 	})
-	if got.OSV != "" || got.Browser != "Safari" || got.BrowserVersion != "" {
+	if got.OSV != "" || got.BrowserBase != "Safari" || got.Browser != "Safari (Browser)" || got.BrowserVersion != "" {
 		t.Fatalf("%#v", got)
+	}
+}
+
+func TestSignalsClientKind(t *testing.T) {
+	sua := &openrtb2.UserAgent{Browsers: []openrtb2.BrandVersion{{Brand: "Facebook", Version: []string{"1"}}}}
+	cases := []struct {
+		name string
+		req  *openrtb2.BidRequest
+		want string
+		base string
+	}{
+		{
+			name: "webview site",
+			req: &openrtb2.BidRequest{
+				Site:   &openrtb2.Site{Domain: "news.example"},
+				Device: &openrtb2.Device{SUA: sua, Ext: []byte(`{"isp":"Rostelecom","is_webview":1}`)},
+			},
+			base: "Facebook",
+			want: "Facebook (Webview)",
+		},
+		{
+			name: "webview app",
+			req: &openrtb2.BidRequest{
+				App:    &openrtb2.App{Bundle: "com.facebook.katana"},
+				Device: &openrtb2.Device{SUA: sua, Ext: []byte(`{"is_webview":true}`)},
+			},
+			base: "Facebook",
+			want: "Facebook (Webview)",
+		},
+		{
+			name: "app flag off",
+			req: &openrtb2.BidRequest{
+				App:    &openrtb2.App{Bundle: "com.example"},
+				Device: &openrtb2.Device{SUA: sua, Ext: []byte(`{"is_webview":0}`)},
+			},
+			base: "Facebook",
+			want: "Facebook (App)",
+		},
+		{
+			name: "site flag off",
+			req: &openrtb2.BidRequest{
+				Site:   &openrtb2.Site{},
+				Device: &openrtb2.Device{SUA: sua, Ext: []byte(`{"is_webview":false}`)},
+			},
+			base: "Facebook",
+			want: "Facebook (Browser)",
+		},
+		{
+			name: "app field missing",
+			req: &openrtb2.BidRequest{
+				App:    &openrtb2.App{Bundle: "com.example"},
+				Device: &openrtb2.Device{SUA: sua, Ext: []byte(`{"isp":"MTS"}`)},
+			},
+			base: "Facebook",
+			want: "Facebook (App)",
+		},
+		{
+			name: "site field missing",
+			req: &openrtb2.BidRequest{
+				Site:   &openrtb2.Site{},
+				Device: &openrtb2.Device{SUA: sua},
+			},
+			base: "Facebook",
+			want: "Facebook (Browser)",
+		},
+		{
+			name: "garbage flag",
+			req: &openrtb2.BidRequest{
+				Site:   &openrtb2.Site{},
+				Device: &openrtb2.Device{SUA: sua, Ext: []byte(`{"is_webview":"yes"}`)},
+			},
+			base: "Facebook",
+			want: "Facebook (Browser)",
+		},
+		{
+			name: "empty brand",
+			req: &openrtb2.BidRequest{
+				App:    &openrtb2.App{Bundle: "com.example"},
+				Device: &openrtb2.Device{Ext: []byte(`{"is_webview":1}`)},
+			},
+		},
+	}
+	for _, tc := range cases {
+		got := SignalsOf(tc.req)
+		if got.BrowserBase != tc.base || got.Browser != tc.want {
+			t.Fatalf("%s: base %q browser %q", tc.name, got.BrowserBase, got.Browser)
+		}
+		if tc.name == "webview site" && got.ISP != "Rostelecom" {
+			t.Fatalf("isp %q", got.ISP)
+		}
 	}
 }
 

@@ -11,6 +11,7 @@ import (
 	"ad-network/demand/internal/domain"
 	"ad-network/demand/internal/infra/db"
 	mapping "ad-network/demand/internal/infra/db/maps"
+	"ad-network/demand/utils/bidrequest"
 	"github.com/google/uuid"
 	"github.com/prebid/openrtb/v20/adcom1"
 	"github.com/prebid/openrtb/v20/openrtb2"
@@ -146,11 +147,11 @@ func BuildRequest(ctx context.Context, auctionID uuid.UUID, in Params) (builtReq
 	applied.add("device_type", "Тип устройства", strconv.Itoa(int(dt)), dtOrigin)
 
 	inApp, inAppOrigin := pickBool(in.IsInApp)
-	applied.add("is_in_app", "In-app / In-web", inventoryLabel(inApp), inAppOrigin)
-
-	if err := fillDictTargets(ctx, device, in, &applied); err != nil {
+	inApp, inAppOrigin, err = fillDictTargets(ctx, device, in, &applied, inApp, inAppOrigin)
+	if err != nil {
 		return builtRequest{}, err
 	}
+	applied.add("is_in_app", "In-app / In-web", inventoryLabel(inApp), inAppOrigin)
 
 	siteID, siteOrigin := pickString(strings.TrimSpace(in.SiteID), sampleSites)
 	spotID, spotOrigin := pickString(strings.TrimSpace(in.SpotID), sampleSpots)
@@ -245,10 +246,10 @@ func attachInventory(req *openrtb2.BidRequest, inApp bool, siteID, domain string
 	}
 }
 
-func fillDictTargets(ctx context.Context, device *openrtb2.Device, in Params, applied *applied) error {
+func fillDictTargets(ctx context.Context, device *openrtb2.Device, in Params, applied *applied, inApp bool, inAppOrigin string) (bool, string, error) {
 	countries, err := db.Q.ListTargetCountries(ctx)
 	if err != nil {
-		return err
+		return inApp, inAppOrigin, err
 	}
 	if code, name, origin := pickDict(in.CountryID, countries, func(r *mapping.TargetCountry) (int64, string, string) {
 		if r == nil {
@@ -264,7 +265,7 @@ func fillDictTargets(ctx context.Context, device *openrtb2.Device, in Params, ap
 
 	isps, err := db.Q.ListTargetISPs(ctx)
 	if err != nil {
-		return err
+		return inApp, inAppOrigin, err
 	}
 	if name, label, origin := pickDict(in.ISPID, isps, func(r *mapping.TargetIsp) (int64, string, string) {
 		if r == nil {
@@ -281,7 +282,7 @@ func fillDictTargets(ctx context.Context, device *openrtb2.Device, in Params, ap
 
 	carriers, err := db.Q.ListTargetCarriers(ctx)
 	if err != nil {
-		return err
+		return inApp, inAppOrigin, err
 	}
 	if name, label, origin := pickDict(in.CarrierID, carriers, func(r *mapping.TargetCarrier) (int64, string, string) {
 		if r == nil {
@@ -297,7 +298,7 @@ func fillDictTargets(ctx context.Context, device *openrtb2.Device, in Params, ap
 
 	oses, err := db.Q.ListTargetOperatingSystems(ctx)
 	if err != nil {
-		return err
+		return inApp, inAppOrigin, err
 	}
 	if name, label, origin := pickDict(in.OSID, oses, func(r *mapping.TargetOperatingSystem) (int64, string, string) {
 		if r == nil {
@@ -313,7 +314,7 @@ func fillDictTargets(ctx context.Context, device *openrtb2.Device, in Params, ap
 
 	models, err := db.Q.ListTargetDeviceModels(ctx)
 	if err != nil {
-		return err
+		return inApp, inAppOrigin, err
 	}
 	if name, label, origin := pickDict(in.DeviceModelID, models, func(r *mapping.TargetDeviceModel) (int64, string, string) {
 		if r == nil {
@@ -329,7 +330,7 @@ func fillDictTargets(ctx context.Context, device *openrtb2.Device, in Params, ap
 
 	langs, err := db.Q.ListTargetDeviceLanguages(ctx)
 	if err != nil {
-		return err
+		return inApp, inAppOrigin, err
 	}
 	if code, label, origin := pickDict(in.DeviceLangID, langs, func(r *mapping.TargetDeviceLanguage) (int64, string, string) {
 		if r == nil {
@@ -343,17 +344,17 @@ func fillDictTargets(ctx context.Context, device *openrtb2.Device, in Params, ap
 		applied.add("device_lang_id", "Язык", "", originEmpty)
 	}
 
-	return fillBrowser(ctx, device, in, applied)
+	return fillBrowser(ctx, device, in, applied, inApp, inAppOrigin)
 }
 
-func fillBrowser(ctx context.Context, device *openrtb2.Device, in Params, applied *applied) error {
+func fillBrowser(ctx context.Context, device *openrtb2.Device, in Params, applied *applied, inApp bool, inAppOrigin string) (bool, string, error) {
 	versions, err := db.Q.ListTargetBrowserVersionDetails(ctx)
 	if err != nil {
-		return err
+		return inApp, inAppOrigin, err
 	}
 	browsers, err := db.Q.ListTargetBrowsers(ctx)
 	if err != nil {
-		return err
+		return inApp, inAppOrigin, err
 	}
 
 	var brand, version, brandOrigin, verOrigin string
@@ -392,9 +393,21 @@ func fillBrowser(ctx context.Context, device *openrtb2.Device, in Params, applie
 		}
 	}
 	if brand == "" && in.ClientID == nil && in.ClientVersionID == nil {
-		if row, ok := pickOne(nonNil(versions)); ok && row != nil {
+		fitVersions := versions[:0]
+		for _, row := range versions {
+			if row != nil && clientFits(row.BrowserName, inApp) {
+				fitVersions = append(fitVersions, row)
+			}
+		}
+		fitBrowsers := browsers[:0]
+		for _, row := range browsers {
+			if row != nil && clientFits(row.Name, inApp) {
+				fitBrowsers = append(fitBrowsers, row)
+			}
+		}
+		if row, ok := pickOne(fitVersions); ok && row != nil {
 			brand, version, brandOrigin, verOrigin = row.BrowserName, row.Version, originRandom, originRandom
-		} else if browser, ok := pickOne(nonNil(browsers)); ok && browser != nil {
+		} else if browser, ok := pickOne(fitBrowsers); ok && browser != nil {
 			brand, brandOrigin = browser.Name, originRandom
 			verOrigin = originEmpty
 		} else {
@@ -405,14 +418,79 @@ func fillBrowser(ctx context.Context, device *openrtb2.Device, in Params, applie
 	applied.add("client_id", "Браузер", brand, emptyIf(brandOrigin, brand))
 	applied.add("client_version_id", "Версия браузера", version, emptyIf(verOrigin, version))
 	if brand == "" {
-		return nil
+		return inApp, inAppOrigin, nil
+	}
+	suaBrand, nextInApp, nextOrigin, webview, err := alignClient(brand, inApp, inAppOrigin, in.IsInApp)
+	if err != nil {
+		return inApp, inAppOrigin, err
+	}
+	if webview {
+		markWebview(device)
 	}
 	var parts []string
 	if version != "" {
 		parts = strings.Split(version, ".")
 	}
-	device.SUA = &openrtb2.UserAgent{Browsers: []openrtb2.BrandVersion{{Brand: brand, Version: parts}}}
-	return nil
+	device.SUA = &openrtb2.UserAgent{Browsers: []openrtb2.BrandVersion{{Brand: suaBrand, Version: parts}}}
+	return nextInApp, nextOrigin, nil
+}
+
+// clientFits оставляет случайный выбор совместимым с in-app или in-web.
+// Имя без суффикса подходит обоим: так вели себя старые строки справочника.
+func clientFits(name string, inApp bool) bool {
+	_, kind, ok := bidrequest.SplitClientName(name)
+	if !ok {
+		return true
+	}
+	switch kind {
+	case bidrequest.ClientWebview:
+		return true
+	case bidrequest.ClientApp:
+		return inApp
+	case bidrequest.ClientBrowser:
+		return !inApp
+	default:
+		return true
+	}
+}
+
+// alignClient ставит app или site по суффиксу и отделяет бренд для sua.
+// Явный In-app / In-web, который противоречит (App) или (Browser), — ошибка.
+// (Webview) оставляет выбор формы и ставит device.ext.is_webview.
+func alignClient(fullName string, inApp bool, origin string, specified *bool) (string, bool, string, bool, error) {
+	base, kind, ok := bidrequest.SplitClientName(fullName)
+	if !ok {
+		return strings.TrimSpace(fullName), inApp, origin, false, nil
+	}
+	switch kind {
+	case bidrequest.ClientApp:
+		if specified != nil && !*specified {
+			return "", false, "", false, fmt.Errorf("%w: клиент (App) только для in-app", domain.ErrValidation)
+		}
+		return base, true, originSpecified, false, nil
+	case bidrequest.ClientBrowser:
+		if specified != nil && *specified {
+			return "", false, "", false, fmt.Errorf("%w: клиент (Browser) только для in-web", domain.ErrValidation)
+		}
+		return base, false, originSpecified, false, nil
+	case bidrequest.ClientWebview:
+		return base, inApp, origin, true, nil
+	default:
+		return base, inApp, origin, false, nil
+	}
+}
+
+func markWebview(device *openrtb2.Device) {
+	ext := map[string]any{}
+	if len(device.Ext) > 0 {
+		_ = json.Unmarshal(device.Ext, &ext)
+	}
+	ext["is_webview"] = 1
+	raw, err := json.Marshal(ext)
+	if err != nil {
+		return
+	}
+	device.Ext = raw
 }
 
 func requestPos(in Params) (*adcom1.PlacementPosition, string, string, error) {
