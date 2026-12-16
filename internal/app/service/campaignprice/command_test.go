@@ -30,7 +30,7 @@ func TestPrepareRejectsEmptySiteZeroAndDuplicate(t *testing.T) {
 	if _, err := Prepare([]Row{{SiteID: "s", Price: 0}}); !errors.Is(err, domain.ErrValidation) {
 		t.Fatalf("zero %v", err)
 	}
-	if _, err := Prepare([]Row{{SiteID: "s", Price: 0.05}}); !errors.Is(err, domain.ErrValidation) {
+	if _, err := Prepare([]Row{{SiteID: "s", Price: 0.0005}}); !errors.Is(err, domain.ErrValidation) {
 		t.Fatalf("below min %v", err)
 	}
 	if _, err := Prepare([]Row{

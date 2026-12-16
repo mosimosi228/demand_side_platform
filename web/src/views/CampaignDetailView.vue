@@ -41,8 +41,8 @@
             <Field label="Как чередовать объявления">
               <SelectField v-model="form.creative_rotation_type" :options="rotationOptions" :allow-empty="false" />
             </Field>
-            <Field label="Ставка (CPM, $)" hint="Минимум 0.1000 CPM, шаг 0.0001, и не ниже самого высокого floor уже привязанных аукционов. Победитель выпадает по доле ставки.">
-              <input v-model.number="form.cpm" class="input" type="number" min="0.1" step="0.0001" required />
+            <Field label="Ставка (CPM, $)" hint="Минимум 0.0010 CPM, шаг 0.0001, и не ниже самого высокого floor уже привязанных аукционов. Победитель выпадает по доле ставки.">
+              <input v-model.number="form.cpm" class="input" type="number" min="0.001" step="0.0001" required />
               <p v-if="cpmError" class="mt-1.5 text-sm text-red-300">{{ cpmError }}</p>
             </Field>
           </div>

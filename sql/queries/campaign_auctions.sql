@@ -34,7 +34,7 @@ SELECT EXISTS (
     JOIN campaigns AS c ON c.id = ca.campaign_id
     WHERE ca.campaign_id = $1
       AND a.status = 'active'
-      AND c.cpm >= 0.1
+      AND c.cpm >= 0.001
       AND c.cpm >= a.floor_price
 );
 

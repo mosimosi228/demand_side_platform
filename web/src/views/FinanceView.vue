@@ -43,12 +43,7 @@
         <div class="card space-y-4">
           <BalanceFigures v-if="balance" compact :row="balance" />
           <Field label="Пользователь">
-            <select v-model="userId" class="input" required>
-              <option value="" disabled>Выберите человека</option>
-              <option v-for="person in people" :key="person.id" :value="person.id">
-                {{ person.username || person.email }}
-              </option>
-            </select>
+            <SelectField v-model="userId" :options="peopleOptions" :allow-empty="false" placeholder="Найдите человека" />
           </Field>
           <Field label="Сумма" :hint="freeHint">
             <input v-model="amount" class="input font-mono" type="text" inputmode="decimal" required placeholder="0.000" />
@@ -74,9 +69,16 @@ import BalanceFigures from '@/components/BalanceFigures.vue'
 import DataTable, { type Column } from '@/components/DataTable.vue'
 import Field from '@/components/Field.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import SelectField, { type SelectOption } from '@/components/SelectField.vue'
 import { partsOf, refreshOwnBalance } from '@/ownBalance'
 
 const people = ref<Person[]>([])
+const peopleOptions = computed<SelectOption<string>[]>(() =>
+  people.value.map((person) => ({
+    value: person.id,
+    title: person.username && person.email ? `${person.username} · ${person.email}` : person.username || person.email,
+  })),
+)
 const userId = ref('')
 const amount = ref('')
 const comment = ref('')

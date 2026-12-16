@@ -22,7 +22,7 @@ func validCampaign(cpm float64) CreateInput {
 }
 
 func TestCreateRejectsNonPositiveCPM(t *testing.T) {
-	for _, cpm := range []float64{0, -1, 0.05, 0.10001} {
+	for _, cpm := range []float64{0, -1, 0.0005, 0.10001} {
 		_, err := Create(context.Background(), validCampaign(cpm))
 		if !errors.Is(err, domain.ErrValidation) {
 			t.Fatalf("cpm %v: %v", cpm, err)

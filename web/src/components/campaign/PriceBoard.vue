@@ -13,7 +13,7 @@
           <input v-model="row.spot_id" class="input" placeholder="ID спота" />
         </Field>
         <Field label="Ставка (CPM, $)">
-          <input v-model.number="row.price" class="input" type="number" min="0.1" step="0.0001" placeholder="0.1000" required />
+          <input v-model.number="row.price" class="input" type="number" min="0.001" step="0.0001" placeholder="0.0010" required />
         </Field>
         <button type="button" class="btn btn-ghost" @click="rows.splice(index, 1)">Убрать</button>
       </div>

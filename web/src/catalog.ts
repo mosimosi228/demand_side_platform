@@ -374,7 +374,7 @@ export function money(value: number | null | undefined): string {
 }
 
 export function bidStepError(value: number): string {
-  if (!Number.isFinite(value) || value < 0.1) return 'Ставка не ниже 0.1000 CPM, шаг 0.0001.'
+  if (!Number.isFinite(value) || value < 0.001) return 'Ставка не ниже 0.0010 CPM, шаг 0.0001.'
   const scaled = value * 10000
   if (Math.abs(scaled - Math.round(scaled)) > 1e-6) return 'Шаг ставки 0.0001.'
   return ''

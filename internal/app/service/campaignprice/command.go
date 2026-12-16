@@ -23,7 +23,7 @@ type Row struct {
 	Price  float64 `json:"price"`
 }
 
-// Prepare снимает пробелы и отвергает пустую площадку, ставку ниже 0.1 или не на шаге 0.0001 и повтор ключа.
+// Prepare снимает пробелы и отвергает пустую площадку, ставку ниже 0.001 или не на шаге 0.0001 и повтор ключа.
 func Prepare(in []Row) ([]Row, error) {
 	out := make([]Row, 0, len(in))
 	seen := make(map[string]struct{}, len(in))
